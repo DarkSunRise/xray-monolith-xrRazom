@@ -234,6 +234,18 @@ return; "Last save" sends `SendPeerLoadLastSaveRequest()` (see [Saves](#saves)).
 **Quit ends the session first.** `OnMessageQuitGame` / `OnMessageQuitWin` call `EndSession` (under
 `pcall`) before the base body, so the other side sees an application close, not a timeout.
 
+**Any other disconnect ends it too, on either side.** Every co-op exit leaves the live world (fresh
+rejoin, ChangeLevel on either side, `SESSION_RESET`) or ends the session (the menu exits, a session
+loss, an accepted join trial) before its `disconnect`, so it takes the world Down first. The one
+exception is a host save load, which keeps the world live until the unload; its
+`XrrHostTransition` phase is SaveLoading from the load gate on. Any other world not Down (live, or
+still entering) in `CLevel::net_Stop` is going down under a mod's bare `disconnect`, such as GAMMA's
+BusyHands "Return to Main Menu": `XrrNetManager::on_level_net_stop` ends the session there, while the
+level stands (`tests/peer_bare_disconnect.lua`). On the host that sends `SESSION_RESET`, so its peers
+leave as on a menu quit †. A console `quit` takes the same path. Not covered: a same-level `load`
+never reaches `net_Stop`, so BusyHands' "load tempsave" is not seen; and a host bare `disconnect`
+inside a save-loaded world before its first update is taken for the load.
+
 ## Connect: the HELLO checks
 
 1. **Peer:** the GNS connection comes up. The link's poll thread sends `HELLO` (protocol version,
@@ -1214,8 +1226,9 @@ An empty map is `len 0`; a cross-level transition passes no record, so it is alw
 2. At world ready (`XrrNetManager::tick_peer_world_entry`: game live, no world sync pending)
    `xrr_peer_mdata_fire_if_ready` fires the `save_state` prime once and arms the sweep.
 3. At every `LOAD_LEVEL` and at session end, `xrr_peer_mdata_send` fires the prime, then sweeps; the
-   level change then disarms; only session end clears the cache. A skipped session-end boundary is an
-   error line.
+   level change then disarms; only session end clears the cache. A boundary with no live world
+   (`xrr_world_ready`) is skipped: `save_state` bodies such as Anti Lag's read `level.name()`, an AV
+   with no level. A skipped session-end boundary is an error line.
 
 **Which keys are exact.** A mod that keeps its live table in m_data and mutates it (alias class, e.g.
 `haru_skills`' `skills_levels`) is exact to 5 s plus the round trip; the world-ready prime is what

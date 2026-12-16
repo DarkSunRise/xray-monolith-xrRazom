@@ -549,6 +549,21 @@ void XrrNetManager::end_objects()
     xrr_lifetime_end(XrrLifetime::Objects);
 }
 
+// Every co-op exit takes the world Down or ends the session before its disconnect, except a
+// host save load, whose peers follow the host into the loaded world. Any other world not Down
+// here, live or still entering, is going down under a mod's bare "disconnect". Ended as the
+// wrapped menu exits end it: ahead of the unload.
+void XrrNetManager::on_level_net_stop()
+{
+    if (!is_session_active() || m_world_live == XrrWorldLive::Down)
+        return;
+    if (m_is_host && xrr_host_transition().save_loading())
+        return;
+    Msg("[xrRazom] %s world unloading outside a co-op transition — ending the session",
+        m_is_host ? "host" : "peer");
+    end_session();
+}
+
 // Runs before the engine unloads the current level.
 void XrrNetManager::on_host_level_change(u16 target_gvid, u32 target_lvid,
                                          const Fvector& target_pos,
