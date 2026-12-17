@@ -245,10 +245,57 @@ local next_index = {}
 local callback_order = {}
 local callback_constraints = {}
 
+-- Fast path: almost no callback uses before/after constraints. While none of a
+-- name's registered callbacks has any, the full sort would order them by tier and
+-- then registration order, so the priority is computed directly as
+-- tier * CALLBACK_TIER_SPAN + registration order and set/unset skip
+-- callback_reorder(). Without this, mods that register and unregister per object
+-- (HUD markers, binders) pay a quadratic sort over hundreds of actor_on_update
+-- listeners each time. constrained_count[name] counts the registered callbacks
+-- whose before or after list is not empty; while it is above zero the full sort
+-- runs as before.
+local CALLBACK_TIER_SPAN = 2 ^ 40
+local constrained_count = {}
+
 for name,v in pairs(intercepts) do
 	next_index[name] = 1
 	callback_order[name] = {}
 	callback_constraints[name] = {}
+	constrained_count[name] = 0
+end
+
+local function callback_rule_constrained(rule)
+	return rule ~= nil and (next(rule.before) ~= nil or next(rule.after) ~= nil)
+end
+
+local function callback_fast_priority(name, func_or_userdata)
+	local rule = callback_constraints[name][func_or_userdata]
+	local tier = rule and rule.priority or CALLBACKS_NORMAL
+	return tier * CALLBACK_TIER_SPAN + callback_order[name][func_or_userdata]
+end
+
+-- Rewrite every priority of a name in fast-path form, after its last constrained
+-- callback is gone and the values are still the dense ranks of the full sort.
+local function callback_renumber_fast(name)
+	local callbacks = intercepts[name]
+	local order = callback_order[name]
+	for func_or_userdata in pairs(callbacks) do
+		if not order[func_or_userdata] then
+			order[func_or_userdata] = next_index[name]
+			next_index[name] = next_index[name] + 1
+		end
+		callbacks[func_or_userdata] = callback_fast_priority(name, func_or_userdata)
+	end
+end
+
+local function callback_count_constrained(name)
+	local count = 0
+	for func_or_userdata, rule in pairs(callback_constraints[name]) do
+		if callback_rule_constrained(rule) then
+			count = count + 1
+		end
+	end
+	return count
 end
 
 local function callback_priority_name(priority)
@@ -500,6 +547,7 @@ function callback_add(name)
 		next_index[name] = 1
 		callback_order[name] = {}
 		callback_constraints[name] = {}
+		constrained_count[name] = 0
 	else
 		printf("![axr_main callback_add] callback %s already exists!",name)
 		callstack()
@@ -558,6 +606,22 @@ function callback_set(name, func_or_userdata, before_funcs, after_funcs, priorit
 		after = normalized_after
 	}
 
+	local old_count = constrained_count[name]
+	local new_count = old_count
+		- (callback_rule_constrained(old_constraint) and 1 or 0)
+		+ (callback_rule_constrained(callback_constraints[name][func_or_userdata]) and 1 or 0)
+	if new_count == 0 then
+		-- No constraints left or added: tier and registration order decide, and
+		-- no ordering can be rejected, so there is nothing to roll back.
+		if old_count == 0 then
+			intercepts[name][func_or_userdata] = callback_fast_priority(name, func_or_userdata)
+		else
+			callback_renumber_fast(name)
+		end
+		constrained_count[name] = 0
+		return
+	end
+
 	-- New callbacks need to be visible to callback_reorder(). Existing callbacks
 	-- keep their old numeric priority until the proposed graph is validated.
 	if not was_registered then
@@ -575,6 +639,8 @@ function callback_set(name, func_or_userdata, before_funcs, after_funcs, priorit
 
 		printf("![axr_main callback_set] rejected callback for %s: %s", tostring(func_or_userdata), name, reorder_error)
 		callstack()
+	else
+		constrained_count[name] = new_count
 	end
 end
 
@@ -583,6 +649,12 @@ function callback_unset(name,func_or_userdata)
 		intercepts[name][func_or_userdata] = nil
 		callback_order[name][func_or_userdata] = nil
 		callback_constraints[name][func_or_userdata] = nil
+
+		-- Fast path: with no constraints anywhere, removal leaves the others in
+		-- order and no constraint list can reference this callback.
+		if constrained_count[name] == 0 then
+			return
+		end
 
 		-- Functions may be intentionally referenced while unregistered so they can
 		-- be registered again later and reactivate forward constraints. LuaBind
@@ -593,6 +665,14 @@ function callback_unset(name,func_or_userdata)
 				callback_remove_constraint_target(rule.before, func_or_userdata)
 				callback_remove_constraint_target(rule.after, func_or_userdata)
 			end
+		end
+
+		-- Recount: the removed callback and the scrubbed lists may both have
+		-- carried the last constraints.
+		constrained_count[name] = callback_count_constrained(name)
+		if constrained_count[name] == 0 then
+			callback_renumber_fast(name)
+			return
 		end
 
 		local ok, reorder_error = callback_reorder(name)
