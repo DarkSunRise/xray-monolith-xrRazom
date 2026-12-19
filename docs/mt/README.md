@@ -24,7 +24,8 @@ gate. **†** = not confirmed in-game.
 | [06_2026.8.16-8.17.md](upstream/06_2026.8.16-8.17.md) | actor visibility move, DXML/font/frameline UI |
 | [07_2026.9.12.md](upstream/07_2026.9.12.md) | sound hooks, the destroy queue under the before-render lock, `jit.profile` |
 | [08_2026.10.11.md](upstream/08_2026.10.11.md) | the current base, merged `91ae14ff9`: spawn-overlay fingerprint, `axr_main` ordering |
-| [09_2026.11.27.md](upstream/09_2026.11.27.md) † | **merged `e42b7a15b` on `upstream/modded-exes-2026.11.27`, not tested**: five releases in one merge, the v145 toolset, attachments, the test list |
+| [09_2026.11.27.md](upstream/09_2026.11.27.md) | merged `e42b7a15b`: five releases in one merge, the v145 toolset, attachments |
+| [10_2026.12.19.md](upstream/10_2026.12.19.md) † | **merged `cc812ec42` on `upstream/modded-exes-2026.12.19`, not tested**: DLSS/Streamline + FSR3, SSS 24/24.1 & Shader Bus, grass instancing, upstreamed X6/X42/X43/X44 |
 
 MT engine behaviour, by subject:
 - [threads-timing.md](../engine/threads-timing.md): the frame and its worker threads; which xrRazom
