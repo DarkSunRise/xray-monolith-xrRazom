@@ -1,0 +1,92 @@
+local show = false
+local reported = false
+
+local mode_names = {
+    { "Grass, trees and cut-out objects", "Hashed alpha on everything this option covers. Default." },
+    { "Grass only", "Trees and cut-out objects keep the stock hard alpha edge." },
+    { "Trees and cut-out objects only", "Grass keeps the stock hard alpha edge." },
+    { "Off", "Everything keeps the stock hard alpha edge." },
+}
+
+local dial_names = {
+    grass = { "Grass strength", "How wide the dithered edge of grass is. 0 = stock hard edge, 1 = full hashed alpha." },
+    trees = { "Tree strength", "How wide the dithered edge of tree branches and leaves is. 0 = stock hard edge, 1 = full hashed alpha." },
+    objects = { "Cut-out object strength", "Fences, nets, bushes built into the level and other alpha-tested objects. They follow the tree switch. 0 = stock hard edge, 1 = full hashed alpha." },
+}
+
+local function tip(text)
+    if ImGui.IsItemHovered() then
+        ImGui.BeginTooltip()
+        ImGui.TextUnformatted(text)
+        ImGui.EndTooltip()
+    end
+end
+
+local function render_body()
+    local m = atmos_hashed_alpha_mcm
+    if not m then
+        ImGui.TextColored(fcolor():set(1, 0.85, 0.3, 1), "atmos_hashed_alpha_mcm.script not loaded")
+        return
+    end
+    if not shader_bus then
+        ImGui.TextColored(fcolor():set(1, 0.85, 0.3, 1), "No shader bus in this exe: the defaults in hashed_alpha.h stay in use")
+    end
+
+    if ImGui.Button("Reset to defaults##halpha_rst", vector2():set(0, 0)) then
+        m.set_value(m.mode.key, m.mode.def)
+        for _, d in ipairs(m.dials) do
+            m.set_value(d.key, d.def)
+        end
+        m.apply_now()
+    end
+
+    ImGui.Separator()
+    ImGui.TextUnformatted("Hashed alpha applies to")
+    local cur = m.get_mode()
+    for i, n in ipairs(mode_names) do
+        local mode = i - 1
+        if ImGui.Button((mode == cur and "[x] " or "[ ] ") .. n[1] .. "##halpha_mode" .. mode, vector2():set(0, 0)) then
+            m.set_value(m.mode.key, mode)
+            m.apply_now()
+        end
+        tip(n[2])
+    end
+
+    ImGui.Separator()
+    for _, d in ipairs(m.dials) do
+        local v = m.get_dial(d.key)
+        local changed, nv = ImGui.SliderFloat(string.format("%s (default %.2f)##halpha_%s", dial_names[d.key][1], d.def, d.key), v, d.min, d.max, "%.2f", 0)
+        if changed and type(nv) == "number" and nv == nv then
+            m.set_value(d.key, math.max(d.min, math.min(d.max, nv)))
+            m.apply_now()
+        end
+        tip(dial_names[d.key][2] .. "\nDrag to change, Ctrl+click to type a value.")
+    end
+end
+
+local function render_window()
+    ImGui.SetNextWindowSize(vector2():set(560, 360), ImGuiCond.FirstUseEver)
+    local expanded, visible = ImGui.Begin("Atmospherics Hashed Alpha", show, ImGuiWindowFlags.None)
+    show = visible
+    if expanded then
+        local ok, err = pcall(render_body)
+        if not ok and not reported then
+            reported = true
+            printf("(atmos hashed alpha imgui) error: %s", tostring(err))
+        end
+    end
+    ImGui.End()
+end
+
+if ImGui and ImGui.Groups then
+    ImGui.Groups.Main.Widget(function()
+        if show then
+            render_window()
+        end
+    end)
+
+    ImGui.Groups.Mods.Widget(function()
+        local _
+        _, show = ImGui.MenuItem("Atmospherics Hashed Alpha", nil, show, true)
+    end)
+end

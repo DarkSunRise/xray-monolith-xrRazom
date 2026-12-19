@@ -46,6 +46,7 @@ $XrrMods = @(
     [pscustomobject]@{ Key = 'xrmpe'; Dir = 'xAGNA';           Db = '';                                Bundle = 'Slim'; Fingerprint = $true;  Mo2Name = 'xrRazom xrMPE Animations'; NoGamma = $false }
     [pscustomobject]@{ Key = 'mas';   Dir = 'MAS';             Db = '20_mas_gamedata.db0';             Bundle = 'None'; Fingerprint = $true;  Mo2Name = 'xrRazom MAS';              NoGamma = $false }
     [pscustomobject]@{ Key = 'devtools'; Dir = 'DevTools';     Db = '30_devtools_gamedata.db0';        Bundle = 'None'; Fingerprint = $false; Mo2Name = 'xrRazom DevTools';         NoGamma = $false }
+    [pscustomobject]@{ Key = 'grass';    Dir = 'GAMMA Grass Instancing'; Db = '';                    Bundle = 'None'; Fingerprint = $false; Mo2Name = 'xrRazom GAMMA Grass Instancing'; NoGamma = $false }
 )
 
 # The one MO2 entry an end user has to manage, and the pre-2026-07-19 entry that

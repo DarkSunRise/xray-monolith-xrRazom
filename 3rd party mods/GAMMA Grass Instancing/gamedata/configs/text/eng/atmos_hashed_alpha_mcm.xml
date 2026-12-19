@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<string_table>
+
+	<string id="ui_mcm_menu_atmos_halpha">
+		<text>Atmospherics Hashed Alpha</text>
+	</string>
+	<string id="ui_mcm_atmos_halpha_title">
+		<text>Hashed alpha for grass, trees and cut-out objects ( also in ImGui &gt; Mods )</text>
+	</string>
+	<string id="ui_mcm_atmos_halpha_mode">
+		<text>Hashed alpha applies to</text>
+	</string>
+	<string id="ui_mcm_atmos_halpha_mode_desc">
+		<text>Where the dithered alpha edge is used. Everything else keeps the stock hard edge. Cut-out objects ( fences, nets, bushes built into the level ) follow the tree switch.</text>
+	</string>
+	<string id="ui_mcm_lst_atmos_halpha_both">
+		<text>Grass, trees and cut-out objects</text>
+	</string>
+	<string id="ui_mcm_lst_atmos_halpha_grass">
+		<text>Grass only</text>
+	</string>
+	<string id="ui_mcm_lst_atmos_halpha_trees">
+		<text>Trees and cut-out objects only</text>
+	</string>
+	<string id="ui_mcm_lst_atmos_halpha_off">
+		<text>Off</text>
+	</string>
+	<string id="ui_mcm_atmos_halpha_grass">
+		<text>Grass strength</text>
+	</string>
+	<string id="ui_mcm_atmos_halpha_grass_desc">
+		<text>How wide the dithered edge of grass is. 0 = stock hard edge, 1 = full hashed alpha. Default 1.</text>
+	</string>
+	<string id="ui_mcm_atmos_halpha_trees">
+		<text>Tree strength</text>
+	</string>
+	<string id="ui_mcm_atmos_halpha_trees_desc">
+		<text>How wide the dithered edge of tree branches and leaves is. 0 = stock hard edge, 1 = full hashed alpha. Default 1.</text>
+	</string>
+	<string id="ui_mcm_atmos_halpha_objects">
+		<text>Cut-out object strength</text>
+	</string>
+	<string id="ui_mcm_atmos_halpha_objects_desc">
+		<text>Fences, nets, bushes built into the level and other alpha-tested objects. 0 = stock hard edge, 1 = full hashed alpha. Default 1.</text>
+	</string>
+</string_table>
