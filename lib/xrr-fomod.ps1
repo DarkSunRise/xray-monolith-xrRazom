@@ -106,8 +106,11 @@ function New-XrrFomod {
             Get-XrrFomodPlugin -Item $s.install.gamma   -Inner @((& $flag 'gamma' 'On'),  (& $type 'Optional')))
     }
 
-    if ($Options.Count) {
-        $plugins = foreach ($o in $Options) {
+    $regularOptions = @($Options | Where-Object { -not ($_.PSObject.Properties['GammaOnly'] -and $_.GammaOnly) })
+    $gammaOptions   = @($Options | Where-Object { $_.PSObject.Properties['GammaOnly'] -and $_.GammaOnly })
+
+    if ($regularOptions.Count) {
+        $plugins = foreach ($o in $regularOptions) {
             $item = $s.addons.options.PSObject.Properties[$o.Name]
             if (-not $item) { throw "No installer text for option '$($o.Name)' in $XrrFomodStrings" }
             $sub   = if ($o.Gamedata) { 'gamedata' } else { 'db' }
@@ -134,6 +137,24 @@ function New-XrrFomod {
             Get-XrrFomodPlugin -Item $item.Value -Inner $inner
         }
         $steps += Get-XrrFomodStep -Page $s.addons -GroupType 'SelectAny' -Plugins @($plugins)
+    }
+
+    if ($gammaOptions.Count) {
+        $plugins = foreach ($o in $gammaOptions) {
+            $item = $s.addons.options.PSObject.Properties[$o.Name]
+            if (-not $item) { throw "No installer text for option '$($o.Name)' in $XrrFomodStrings" }
+            $sub   = if ($o.Gamedata) { 'gamedata' } else { 'db' }
+            $inner = @(
+                '<files>'
+                "  <folder source=`"options\$([System.Security.SecurityElement]::Escape($o.Name))\$sub`" destination=`"$sub`"/>"
+                '</files>'
+                (& $type 'Optional'))
+            Get-XrrFomodPlugin -Item $item.Value -Inner $inner
+        }
+        $steps += Get-XrrFomodStep -Page $s.gamma_addons -GroupType 'SelectAny' -Visible @(
+            '<visible>'
+            '  <flagDependency flag="gamma" value="On"/>'
+            '</visible>') -Plugins @($plugins)
     }
 
     $steps += Get-XrrFomodStep -Page $s.finish -GroupType 'SelectAll' -Plugins @(

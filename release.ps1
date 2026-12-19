@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Assemble the public xrRazom release: the Slim and/or Full-Bundle zip.
 
@@ -150,8 +150,9 @@ if ($SkipBuild) {
 
 # ── Assemble ─────────────────────────────────────────────────────────────────
 
-$mcm  = Join-Path $xrr.ThirdPartyMods "$XrrMcmDir\gamedata"
-$work = Join-Path $xrr.Root '_build\_release_work'
+$mcm   = Join-Path $xrr.ThirdPartyMods "$XrrMcmDir\gamedata"
+$grass = Get-XrrMod -Key 'grass' -Xrr $xrr
+$work  = Join-Path $xrr.Root '_build\_release_work'
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 if (-not (Test-Path $OutDir)) { New-Item -Path $OutDir -ItemType Directory -Force | Out-Null }
 
@@ -176,6 +177,7 @@ function New-Bundle([string]$name, [string]$tier) {
                                            Gamedata = $(if ($m.Path) { '' } else { $m.Gamedata }) }
         }
     }
+    $options += [pscustomobject]@{ Name = $grass.Dir; NoGamma = $false; GammaOnly = $true; Gamedata = $grass.Gamedata; Db0 = '' }
 
     $dest = New-XrrStage -Xrr $xrr -Dest (Join-Path $work $name) -Configs $configs `
                          -GamedataDirs ($loose + (Get-XrrFlatGamedata -Xrr $xrr)) -Db0Paths $db0 -Options $options -GammaDirs $gamma
