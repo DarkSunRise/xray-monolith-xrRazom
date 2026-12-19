@@ -53,6 +53,9 @@
 #include "CustomDevice.h"
 #include "CharacterPhysicsSupport.h"
 #include "ph_shell_interface.h"
+#include "alife_simulator.h"
+#include "alife_object_registry.h"
+#include "xrServer_Objects_ALife_Items.h"
 
 class CScriptBinderObject;
 
@@ -750,7 +753,10 @@ void CScriptGameObject::set_bone_visible(u16 bone_id, bool bVisibility, bool bRe
 		CCharacterPhysicsSupport* phys = holder->character_physics_support();
 
 		if (phys)
-			phys->RecreateSkeleton();
+		{
+			// Rebuilding the physics shell resets its ragdoll pose and can make the model jump
+			// phys->RecreateSkeleton();
+		}
 		else if (holder->m_pPhysicsShell && holder->m_pPhysicsShell->isActive())
 		{
 			// CPhysicObject needs spawn data to recreate its shell; preserve it here.
@@ -1082,6 +1088,14 @@ void CScriptGameObject::SetCondition(float val)
 	val -= inventory_item->GetCondition();
 	inventory_item->ChangeCondition(val);
 
+	// Mirror it on the server entity so saves and offline switches keep it
+	if (ai().get_alife())
+	{
+		CSE_ALifeInventoryItem* server_item = smart_cast<CSE_ALifeInventoryItem*>(ai().alife().objects().object(object().ID(), true));
+		if (server_item)
+			server_item->m_fCondition = inventory_item->GetCondition();
+	}
+
 	// xrRazom: read back, since ChangeCondition may clamp. A discrete write also
 	// covers companion and NPC-ruck items.
 	xrr_on_item_condition_set(object().ID(), inventory_item->GetCondition(), true /*discrete write*/);
@@ -1121,6 +1135,36 @@ void CScriptGameObject::SetPsyFactor(float val)
 		return;
 	}
 	pda->m_psy_factor = val;
+}
+
+// Added by Ncenka - allow to change PDA brightness
+void CScriptGameObject::SetPdaBrightness(float value)
+{
+    CPda* pda = smart_cast<CPda*>(&object());
+    if (!pda)
+        return;
+
+    pda->SetPdaBrightness(value);
+}
+
+// Added by Ncenka - allow to change PDA brightness
+float CScriptGameObject::GetPdaBrightness() const
+{
+    CPda* pda = smart_cast<CPda*>(&object());
+    if (!pda)
+        return 1.f;
+
+    return pda->GetPdaBrightness();
+}
+
+// Added by Ncenka - allow to change PDA brightness
+void CScriptGameObject::ResetPdaBrightness()
+{
+    CPda* pda = smart_cast<CPda*>(&object());
+    if (!pda)
+        return;
+
+    pda->ResetPdaBrightness();
 }
 
 // Added by Ncenka - allow turn on/off devices
