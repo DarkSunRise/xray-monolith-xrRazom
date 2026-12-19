@@ -230,6 +230,7 @@ void CBurer::Load(LPCSTR section)
 #endif
 
 	m_force_gravi_attack = false;
+	m_request_gravi_attack = false;
 
 	PostLoad(section);
 }

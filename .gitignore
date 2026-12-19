@@ -8,6 +8,7 @@
 .claude/settings.json
 .claude/worktrees
 .claude/memory
+!.coderabbit.yaml
 
 # per-machine build script overrides (test install paths, MSBuild location)
 build.local.ps1
@@ -26,6 +27,10 @@ _build/
 # Steamworks SDK: Valve's, installed by tools/setup_steamworks.ps1
 3rd party/gns/include/steam/
 3rd party/steamworks/
+# Keep the Streamline import library while ignoring other x64 build outputs.
+!/src/3rd party/streamline-sdk-v2.11.1/lib/x64/
+/src/3rd party/streamline-sdk-v2.11.1/lib/x64/*
+!/src/3rd party/streamline-sdk-v2.11.1/lib/x64/sl.interposer.lib
 **/.vs/
 *.pdb
 *.ilk

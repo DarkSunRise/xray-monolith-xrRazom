@@ -25,6 +25,9 @@ void CStateBloodsuckerVampireExecuteAbstract::initialize()
 	m_action = eActionPrepare;
 	time_vampire_started = 0;
 
+	// Consume a script force so it fires exactly one grab (else it would re-grab past the cooldown).
+	object->m_force_vampire = false;
+
 	object->set_visibility_state(CAI_Bloodsucker::full_visibility);
 	object->xrr_ability = MA_BLOODSUCKER_VAMPIRE;
 
@@ -206,10 +209,19 @@ bool xrr_vampire_can_grab(const CEntityAlive* e, void* ctx)
 TEMPLATE_SPECIALIZATION
 bool CStateBloodsuckerVampireExecuteAbstract::check_start_conditions()
 {
-	if (!object->done_enough_hits_before_vampire())
+	// Script veto: a hard block regardless of everything else.
+	if (object->get_veto_vampire())
 		return false;
 
-	if (!object->WantVampire())
+	// Script force bypasses the two PACING gates (warm-up hits, want accumulator) but never the
+	// feasibility (range, facing, LOS) or safety (actor-only, not-controlling, no input handler) gates
+	// below - a forced grab still only fires when the bloodsucker could physically grab the actor.
+	const bool force = object->get_force_vampire();
+
+	if (!force && !object->done_enough_hits_before_vampire())
+		return false;
+
+	if (!force && !object->WantVampire())
 		return false;
 
 	if (object->CControlledActor::is_controlling())

@@ -79,11 +79,12 @@ namespace R_dsgraph
 		ShaderElement* pSE = nullptr;
 		bool b_hud_mode = false;
 		float fov = 0.f;
+		u32 bus_tag = 0;
 
         DSGraphItem(T key, float _ssa, IRenderable* obj, dxRender_Visual* vis,
-            Fmatrix* mat, ShaderElement* se, bool hud, float custom_fov = 0.f)
+            Fmatrix* mat, ShaderElement* se, bool hud, float custom_fov = 0.f, u32 tag = 0)
             : sortKey(key), ssa(_ssa), pObject(obj), pVisual(vis),
-            pMatrix(mat), pSE(se), b_hud_mode(hud), fov(custom_fov) {
+            pMatrix(mat), pSE(se), b_hud_mode(hud), fov(custom_fov), bus_tag(tag) {
         }
 
         bool operator<(const DSGraphItem& other) const noexcept
@@ -265,6 +266,10 @@ namespace R_dsgraph
 		mapDSGraphItems<float, false> mapScopeHUD;
 		mapDSGraphItems<float, false> mapScopeCamAttached;
 		mapDSGraphItems<float, false> mapScopeCamAttachedSorted;
+
+        mapDSGraphItems<float, false> mapScopeHUDFix;
+        mapDSGraphItems<float, false> HUDMask;
+        mapDSGraphItems<float, false> afterUpscaling;
 #endif
 		template<bool free = true>
 		IC void clear_graph(RenderQueueArray& queue, u32 _priority)
@@ -352,6 +357,10 @@ namespace R_dsgraph
 				mapScopeCamAttachedSorted.clear_and_free();
 				mapScopeHUD.clear_and_free();
 				mapScopeHUDSorted.clear_and_free();
+
+                mapScopeHUDFix.clear_and_free();
+                HUDMask.clear_and_free();
+                afterUpscaling.clear_and_free();
 #endif
 			}
 			else
@@ -380,6 +389,10 @@ namespace R_dsgraph
 				mapScopeCamAttachedSorted.clear();
 				mapScopeHUD.clear();
 				mapScopeHUDSorted.clear();
+
+                mapScopeHUDFix.clear();
+                HUDMask.clear();
+                afterUpscaling.clear();
 #endif
 			}
 		}

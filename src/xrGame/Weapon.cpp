@@ -1546,7 +1546,7 @@ bool CWeapon::NeedBlendAnm()
 	if (IsZoomed() && psDeviceFlags2.test(rsAimSway))
 		return true;
 
-	if (psDeviceFlags2.test(rsBlendMoveAnims))
+	if (blend_move_anims_enabled())
 		return true;
 	
 	return inherited::NeedBlendAnm();
@@ -2107,6 +2107,9 @@ void CWeapon::HUD_VisualBulletUpdate(bool force, int force_idx)
 
 bool CWeapon::IsGrenadeLauncherAttached() const
 {
+	if (!m_bUseEngineAttachments)
+		return false;
+
 	return (ALife::eAddonAttachable == m_eGrenadeLauncherStatus &&
 			0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher)) ||
 		ALife::eAddonPermanent == m_eGrenadeLauncherStatus;
@@ -2114,6 +2117,9 @@ bool CWeapon::IsGrenadeLauncherAttached() const
 
 bool CWeapon::IsScopeAttached() const
 {
+	if (!m_bUseEngineAttachments)
+		return false;
+
 	return (ALife::eAddonAttachable == m_eScopeStatus &&
 		0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonScope)) ||
 		ALife::eAddonPermanent == m_eScopeStatus;
@@ -2121,6 +2127,9 @@ bool CWeapon::IsScopeAttached() const
 
 bool CWeapon::IsSilencerAttached() const
 {
+	if (!m_bUseEngineAttachments)
+		return false;
+
 	return (ALife::eAddonAttachable == m_eSilencerStatus &&
 		0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer)) ||
 		ALife::eAddonPermanent == m_eSilencerStatus;
@@ -2128,16 +2137,25 @@ bool CWeapon::IsSilencerAttached() const
 
 bool CWeapon::GrenadeLauncherAttachable()
 {
+	if (!m_bUseEngineAttachments)
+		return false;
+
 	return (ALife::eAddonAttachable == m_eGrenadeLauncherStatus);
 }
 
 bool CWeapon::ScopeAttachable()
 {
+	if (!m_bUseEngineAttachments)
+		return false;
+
 	return (ALife::eAddonAttachable == m_eScopeStatus);
 }
 
 bool CWeapon::SilencerAttachable()
 {
+	if (!m_bUseEngineAttachments)
+		return false;
+
 	return (ALife::eAddonAttachable == m_eSilencerStatus);
 }
 
@@ -2407,6 +2425,15 @@ void CWeapon::OnZoomIn()
 	}
 
 	g_player_hud->updateMovementLayerState();
+}
+
+void CWeapon::SetScopeAliveDetector(LPCSTR s)
+{
+	m_zoom_params.m_sUseBinocularVision = s;
+	xr_delete(m_zoom_params.m_pVision);
+
+	if (m_zoom_params.m_sUseBinocularVision.size())
+		m_zoom_params.m_pVision = xr_new<CUIBinocularsVision>(m_zoom_params.m_sUseBinocularVision);
 }
 
 void CWeapon::OnZoomOut()
@@ -3604,7 +3631,7 @@ void CWeapon::render_hud_mode()
 
 bool CWeapon::MovingAnimAllowedNow()
 {
-	return !IsZoomed() && !psDeviceFlags2.test(rsBlendMoveAnims);
+	return !IsZoomed() && !blend_move_anims_enabled();
 }
 
 bool CWeapon::IsHudModeNow()
