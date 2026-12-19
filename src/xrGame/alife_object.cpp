@@ -49,6 +49,11 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
 
 void CSE_ALifeObject::spawn_supplies(CInifile& ini)
 {
+	// xrRazom: a peer builds its world from the host's rows, contents included; a
+	// [spawn] roll would only add contents the host does not have.
+	if (xrr_peer_world_build_active())
+		return;
+
 	// Alundaio: This will spawn a single random section listed in [spawn_loadout]
 	// No need to spawn ammo, this will automatically spawn 1 box for weapon and if ammo_type is specficied it will spawn that type
 	// count is used only for ammo boxes (ie wpn_pm = 3) will spawn 3 boxes, not 3 wpn_pm
