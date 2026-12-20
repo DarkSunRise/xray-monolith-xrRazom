@@ -566,16 +566,15 @@ true for cars (`se_car`), helis (`se_heli`), physic objects (`se_item.se_physic`
 
 **Vanilla: objects created during precache are not drawn.** A static `CObject` created while
 `Device.dwPrecacheFrame > 0` is never registered by the renderer: it is present and flagged visible,
-but never drawn. A moving one heals on its first real `spatial_move`. Engine lights born in that window
-stay dead even across `turn_off` / `turn_on`; only recreating the object heals them. Two engine facts
-make the window hard to avoid:
+but never drawn. A moving one heals on its first real `spatial_move`. Engine lights are not affected: a
+lamp created in that window is lit and can be switched. Two engine facts make the window hard to avoid:
 - The switch manager runs uncapped during precache (`update_switch` passes `dwPrecacheFrame > 0`), so
   "let natural onlining do it" still lands in the window.
 - `dwPrecacheFrame` is still 0 while the world builds. `Device.PreCache(60)` is armed only afterwards,
   in `game_sv_single.cpp` and `Level_network_start_client.cpp`.
 
-xrRazom therefore holds a peer's non-item creation rows until a post-precache settle counter runs out
-(`XRR_SEED_SETTLE_FRAMES`, `sync/xrr_world_seed.cpp`).
+xrRazom therefore holds a peer's creation rows until `Device.dwPrecacheFrame == 0`
+(`world_ready()`, `sync/xrr_creation_rows.cpp`).
 
 ### The engine facts squads rest on
 
