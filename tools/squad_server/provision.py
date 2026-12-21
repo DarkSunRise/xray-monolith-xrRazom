@@ -12,7 +12,7 @@ output = repo/'_build/_game/bin_dbg/AnomalyDX11AVX.exe'
 immutable = {'.dds', '.ogf', '.omf', '.ogg', '.wav', '.thm', '.geom', '.geomx', '.cform', '.avi', '.ogm'}
 
 
-def install(base, dest, role, qa, port, nick, max_players):
+def install(base, dest, role, qa, port, nick, max_players, interactive=False):
     server = role == 'server'
     if dest.exists():
         raise FileExistsError(dest)
@@ -48,7 +48,7 @@ def install(base, dest, role, qa, port, nick, max_players):
                         xrr_host_session='on' if server else 'off', xrr_host_steam='off',
                         xrr_max_players=max_players if server else 4,
                         xrr_skip_mod_check='off', xrr_allow_peer_save_load='off')
-        if server or qa:
+        if server or (qa and not interactive):
             settings.update(renderer='renderer_r4',rs_screenmode='windowed',vid_mode='1280x720',
                 g_always_active='on',r_screenshot_mode='png',r3_msaa='st_opt_off',
                 keypress_on_start='off',log_timestamps='1',snd_volume_eff='0',snd_volume_music='0',
@@ -61,7 +61,7 @@ def install(base, dest, role, qa, port, nick, max_players):
         scripts = game/'gamedata/scripts'
         shutil.copyfile(tools/'modxml_squad_server.script',scripts/'modxml_squad_server.script')
         shutil.copyfile(repo/'xrRazom/gamedata/scripts/xrr_patch_pda.script',scripts/'xrr_patch_pda.script')
-        if qa:
+        if qa and not interactive:
             test = (tools.parent/'xrr_test/modxml_xrr_test.script').read_bytes()
             hook = b'local function start_role()'
             assert test.count(hook) == 1
@@ -97,6 +97,7 @@ if __name__ == '__main__':
                         help='Server only. Experimental above 4, absolute maximum 100.')
     parser.add_argument('--combat-qa', action='store_true',
                         help='Enable combat on a disposable --role load (one full client) or test (two)')
+    parser.add_argument('--play', action='store_true', help='Travel lab with a single interactive client')
     parser.add_argument('--nick')
     a = parser.parse_args()
     base, root = a.game.resolve(strict=True), a.dest.resolve()
@@ -104,6 +105,8 @@ if __name__ == '__main__':
         parser.error('Use --max-players 1..100 only on a server or test group')
     if a.combat_qa and a.role not in ('test', 'load'):
         parser.error('--combat-qa requires --role load or test')
+    if a.play and a.role != 'travel':
+        parser.error('--play requires --role travel')
     if not (base/'db/files.db0').is_file() or not (base/'gamedata/scripts/zcc_casual_coop.script').is_file():
         parser.error('Use the Game folder of an installed Squad3 MT beta 2')
     if not 1024 <= a.port <= 65535 or not re.fullmatch(r'[A-Za-z]:[\\/][A-Za-z0-9._\\/,-]+',str(root)):
@@ -115,9 +118,13 @@ if __name__ == '__main__':
     if a.role == 'travel':
         if root.exists() or a.port == 65535 or a.max_players < 2:
             parser.error('Travel requires an unused QA root, two consecutive ports and two slots')
-        for folder, role, nick in [('cordon','server','S3Cordon'), ('garbage','server','S3Garbage'),
-                                   ('peer1','peer1','SquadQA1'), ('peer2','peer2','SquadQA2')]:
-            install(base, root/folder, role, True, a.port + (folder == 'garbage'), nick, a.max_players)
+        roles = [('cordon','server','S3Cordon'), ('garbage','server','S3Garbage'),
+                 ('peer1','peer1','SquadQA1')]
+        if not a.play:
+            roles.append(('peer2','peer2','SquadQA2'))
+        for folder, role, nick in roles:
+            install(base, root/folder, role, True, a.port + (folder == 'garbage'), nick, a.max_players,
+                    interactive=a.play and role == 'peer1')
             shutil.copyfile(tools/'modxml_s3_travel.script',root/folder/'gamedata/scripts/modxml_s3_travel.script')
             (root/folder/'s3-instance.txt').write_text(f'{role}\nqa\ntravel\n','ascii')
     elif a.role in ('test','load'):

@@ -1,10 +1,15 @@
--- QA-only client probe for a cold connection to a different dedicated host.
+-- QA-only client probe for a cold connection or the in-game exit.
 -- The sync directory holds observations and barriers, never character input.
 local function arg(name)
     return assert(command_line():match("%-" .. name .. "%s+(%S+)"), "missing -" .. name)
 end
 local role, phase, run = arg("xrr_role"), arg("s3_phase"), arg("s3_run")
 local traveller = role == "peer1"
+local ingame = (" " .. command_line() .. " "):find("%s%-s3_ingame%s")
+-- Each world starts a fresh VM even when the process and command line survive.
+if ingame and traveller and phase == "seed" and level.present() and level.name() == "l02_garbage" then
+    phase = "arrival"
+end
 assert(traveller or role == "peer2")
 assert(phase == "seed" or (traveller and (phase == "arrival" or phase == "rejoin")))
 assert(run:match("^[%w_%-]+$"))
@@ -143,6 +148,77 @@ local function stay(t)
     write(prefix .. ".alone", run)
 end
 
+local function lookup(name)
+    local id = get_story_object_id(name)
+    return (db.zone_by_name and db.zone_by_name[name]) or (id and level.object_by_id(id)), id
+end
+
+local function move(t, name, offline)
+    return t.main(function()
+        local zone, id = lookup(name)
+        local se = not zone and offline and id and alife_object(id)
+        if not (zone or se) then return false end
+        local center = zone and zone:position() or se.position
+        local best, distance
+        for v in pairs(level.get_nearby_vertices(center, 20)) do
+            local p = level.vertex_position(v)
+            local d = p:distance_to_sqr(center)
+            if (not distance or d < distance) and (not zone or zone:inside(p)) then
+                best, distance = p, d
+            end
+        end
+        if not best and zone and zone:inside(center) then best = center end
+        if not best then return false end
+        db.actor:set_actor_position(best)
+        return true
+    end)
+end
+
+local function reach_exit(t)
+    for i = 1, 2 do
+        local name = "esc_space_restrictor_to_garbage_" .. i
+        local zone, id = lookup(name)
+        if not zone and id and move(t, name, true) then
+            -- Approach an offline restrictor via its A-Life position. Wait
+            -- for normal streaming before choosing a point in its shape.
+            local limit = time_global() + 8000
+            repeat
+                t.wait(0.1)
+                zone = lookup(name)
+            until zone or time_global() >= limit
+        end
+        if zone and move(t, name, false) then
+            t.wait(0.25)
+            zone = lookup(name)
+            if zone and zone:inside(db.actor:position()) then return name end
+        end
+    end
+    t.fail("no reachable Cordon to Garbage restrictor")
+end
+
+local function cross(t)
+    local travel = modxml_s3_travel
+    if not travel.request() then t.fail("could not request travel from the village") end
+    t.wait_until(function() return travel.state() == "denied" end, 12, "server rejection outside exit")
+    live(t)
+    t.log("S3_TRAVEL outside denied")
+    local name = reach_exit(t)
+    t.log("S3_TRAVEL inside " .. name)
+    t.wait(1.5)
+    if travel.state() == "denied" then
+        t.main(function()
+            local zone = lookup(name)
+            assert(zone and zone:inside(db.actor:position()), "moved outside the exit")
+            local use = bind_to_dik(key_bindings.kUSE)
+            level.press_action(use)
+            level.release_action(use)
+        end)
+        t.log("S3_TRAVEL exit use")
+    end
+    t.wait_until(function() return travel.state() == "approved" end, 75, "server route approval")
+    t.wait(1e6) -- The game module owns teardown, reconnect and the new VM.
+end
+
 local function probe(t)
     t.wait(4)
     live(t)
@@ -158,6 +234,7 @@ local function probe(t)
     end, 1200, "external release " .. phase .. " " .. role)
     inspect(t, initial)
     t.log("S3_TRAVEL PASS run=" .. run .. " phase=" .. phase .. " held_ms=" .. (time_global() - start))
+    if ingame and traveller and phase == "seed" then cross(t) end
 end
 
 return { peer = probe, timeout = 2100, join_timeout = 180 }
