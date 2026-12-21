@@ -1,0 +1,108 @@
+"""Provision isolated Squad3 instances on the same NTFS volume as a clean MT installation."""
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import tempfile
+
+tools = Path(__file__).resolve().parent
+repo = tools.parents[1]
+output = repo/'_build/_game/bin_dbg/AnomalyDX11AVX.exe'
+immutable = {'.dds', '.ogf', '.omf', '.ogg', '.wav', '.thm', '.geom', '.geomx', '.cform', '.avi', '.ogm'}
+
+
+def install(base, dest, role, qa, port, nick):
+    server = role == 'server'
+    if dest.exists():
+        raise FileExistsError(dest)
+    dest.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        game = Path(tmp)/'instance'
+        for sub in ('bin','db','gamedata'):
+            for folder, dirs, filenames in os.walk(base/sub):
+                here = Path(folder)
+                out = game/here.relative_to(base)
+                out.mkdir(exist_ok=True,parents=True)
+                for name in filenames:
+                    src = here/name
+                    if name in ('modxml_squad_server.script','modxml_xrr_test.script','xrrazom_lan_id.bin'):
+                        continue
+                    if sub == 'bin' and src.suffix.lower() not in ('.dll','.ini','.txt'):
+                        continue
+                    if sub == 'db' or src.suffix.lower() in immutable:
+                        os.link(src,out/name)
+                    else:
+                        shutil.copyfile(src,out/name)
+        for name in ('fsgame.ltx','default-44100.mhr','default-48000.mhr'):
+            shutil.copyfile(base/name,game/name)
+        app = game/'appdata'
+        for sub in ('logs','savedgames','screenshots'):
+            (app/sub).mkdir(parents=True)
+        for src in (base/'appdata').glob('*.ltx'):
+            if src.name.lower().startswith(('grading_', 'atmos_')):
+                shutil.copyfile(src,app/src.name)
+        cfg = (base/'appdata/user.ltx').read_bytes()
+        settings = dict(xrr_player_name=nick, xrr_host_lan_port=port,
+                        xrr_host_session='on' if server else 'off', xrr_host_steam='off',
+                        xrr_max_players=4, xrr_skip_mod_check='off', xrr_allow_peer_save_load='off')
+        if server or qa:
+            settings.update(renderer='renderer_r4',rs_screenmode='windowed',vid_mode='1280x720',
+                g_always_active='on',r_screenshot_mode='png',r3_msaa='st_opt_off',
+                keypress_on_start='off',log_timestamps='1',snd_volume_eff='0',snd_volume_music='0',
+                texture_lod=3,r__detail_radius=50,snd_cache_size=64,r__no_ram_textures='on',
+                r__framelimit=40, xrr_voice_enable='off')
+        for k, v in settings.items():
+            cfg = re.sub(rb'(?m)^'+k.encode()+rb' [^\r\n]*\r?\n?',b'',cfg)
+            cfg += f'\r\n{k} {v}\r\n'.encode('ascii')
+        (app/'user.ltx').write_bytes(cfg)
+        scripts = game/'gamedata/scripts'
+        shutil.copyfile(tools/'modxml_squad_server.script',scripts/'modxml_squad_server.script')
+        if qa:
+            test = (tools.parent/'xrr_test/modxml_xrr_test.script').read_bytes()
+            hook = b'local function start_role()'
+            assert test.count(hook) == 1
+            (scripts/'modxml_xrr_test.script').write_bytes(test.replace(
+                hook,hook+b'\n    if level.name()=="fake_start" then return end'))
+        exe = 'Squad3Server.exe' if server else 'AnomalyDX11AVX.exe'
+        shutil.copyfile(output,game/'bin'/exe)
+        (game/'s3-instance.txt').write_text(role+'\n'+('qa' if qa else 'normal')+'\n','ascii')
+        if not qa:
+            if server:
+                shutil.copyfile(tools/'World.ps1',game/'World.ps1')
+                for action in ('Start','Save','Stop','Status'):
+                    (game/(action+'.cmd')).write_text(
+                        '@echo off\ncd /d "%~dp0" || exit /b 1\n'
+                        'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\\World.ps1" '
+                        f'-Root . -Action {action.lower()}\n'
+                        + ('if errorlevel 1 pause\n' if action == 'Start' else 'pause\n'), 'ascii')
+            else:
+                (game/'Play.cmd').write_text(
+                    '@echo off\ncd /d "%~dp0bin" || exit /b 1\n'
+                    'start "Squad3" "AnomalyDX11AVX.exe" -nointro\n','ascii')
+        game.rename(dest)
+        print('Provisioned',dest,flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('game', type=Path)
+    parser.add_argument('dest', type=Path)
+    parser.add_argument('--role', choices=['server','client','test'], required=True)
+    parser.add_argument('--port', type=int, default=28751)
+    parser.add_argument('--nick')
+    a = parser.parse_args()
+    base, root = a.game.resolve(strict=True), a.dest.resolve()
+    if not (base/'db/files.db0').is_file() or not (base/'gamedata/scripts/zcc_casual_coop.script').is_file():
+        parser.error('Use the Game folder of an installed Squad3 MT beta 2')
+    if not 1024 <= a.port <= 65535 or not re.fullmatch(r'[A-Za-z]:[\\/][A-Za-z0-9._\\/,-]+',str(root)):
+        parser.error('Use a short absolute destination without spaces and a valid port')
+    if base.drive != root.drive or root.is_relative_to(base) or base.is_relative_to(root):
+        parser.error('Use a separate directory on the same volume')
+    if a.role == 'client' and not re.fullmatch('[a-zA-Z0-9_]{1,20}',a.nick or ''):
+        parser.error('Pass a unique --nick for this client')
+    if a.role == 'test':
+        for role,nick in [('server','S3Server'),('peer1','SquadQA1'),('peer2','SquadQA2')]:
+            install(base, root/role, role, True, a.port, nick)
+    else:
+        install(base, root, a.role, False, a.port, 'S3Server' if a.role == 'server' else a.nick)

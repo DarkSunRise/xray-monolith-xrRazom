@@ -1,5 +1,9 @@
 # xrRazom
 
+> **Squad3 prototype branch.** See [Unattended LAN world](tools/squad_server/README.md)
+> for the Windows server, matching clients and two-player restart test.
+> The upstream documentation below describes standard xrRazom.
+
 Peer-to-peer co-op for **S.T.A.L.K.E.R. Anomaly 1.5.3**. One player hosts the
 world. Other players join it as peers and play alongside the host in the same
 Zone: their avatars, the host's NPCs and monsters, items, stashes, quests,

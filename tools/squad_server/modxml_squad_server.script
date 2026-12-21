@@ -1,0 +1,192 @@
+-- Unattended LAN world. Inert on clients, including the host's local test peers.
+-- The engine needs a local actor for A-Life and the GAMMA scripts.
+local args = " " .. command_line() .. " "
+local enabled = args:find("%s%-s3_server%s") ~= nil
+local slot = "s3_world"
+local load_slot = args:match("%s%-s3_load%s+([%w_]+)%s")
+local new_game = args:find("%s%-s3_new%s") ~= nil
+local started, initialized, ready, quitting = false, false, false, false
+local count, poll_at, save_after = 0, 0, 0
+local has_characters, request, pending, idle_at
+
+local function path(name)
+    return getFS():update_path("$app_data_root$", "") .. name
+end
+
+local function save_path(name, extension)
+    return getFS():update_path("$game_saves$", "") .. name .. extension
+end
+
+local function event(line)
+    log("[s3server] " .. line)
+    flush()
+    local file = io.open(path("s3-status.txt"), "a")
+    if file then
+        file:write(line .. "\n")
+        file:close()
+    end
+end
+
+local function on_menu()
+    if started or level.present() then return end
+    started = true
+    if new_game and not args:find("%s%-s3_load%s") then
+        if lfs.attributes(save_path(slot, ".scop")) then
+            event("error s3_world exists, start with -s3_load s3_world")
+            return
+        end
+        local config = axr_main.config
+        local function put(k, v) config:w_value("character_creation", "new_game_" .. k, v) end
+        put("difficulty", 2)
+        put("economy", 2)
+        put("economy_treasure", 2)
+        put("character_name", "SquadServer")
+        put("faction", "stalker")
+        put("loadout", "wpn_pm,medkit,bandage,bread,bolt,wpn_knife")
+        put("money", 1000)
+        put("map", "rookie_village")
+        config:save()
+        event("starting new")
+        ui_main_menu.main_menu.StartGame({})
+    elseif not new_game and load_slot and #load_slot <= 48 then
+        if not lfs.attributes(save_path(load_slot, ".scop")) or
+           not lfs.attributes(save_path(load_slot, ".scoc")) then
+            event("error incomplete save " .. load_slot)
+            return
+        end
+        event("loading " .. load_slot)
+        exec_console_cmd("start server(" .. load_slot .. "/single/alife/load) client(localhost)")
+    else
+        event("error expected -s3_new or -s3_load SLOT")
+    end
+end
+
+local function read_command()
+    local file = io.open(path("s3-command.txt"), "r")
+    if not file then return end
+    local line = file:read(64)
+    file:close()
+    if not line then return end
+    local cmd = line:match("^%s*(%a+)%s*$")
+    local clear = io.open(path("s3-command.txt"), "w")
+    if not clear then return end
+    clear:close()
+    if cmd == "save" or cmd == "stop" then return cmd end
+    event("error expected save or stop")
+end
+
+local function snapshot()
+    local files = {}
+    for _, ext in ipairs({".scop", ".scoc", ".xrr_peers"}) do
+        files[ext] = lfs.attributes(save_path(slot, ext))
+    end
+    return files
+end
+
+local function complete(before)
+    local files = snapshot()
+    for _, ext in ipairs({".scop", ".scoc", ".xrr_peers"}) do
+        -- PeerDb intentionally omits an empty roster on the first boot.
+        if ext ~= ".xrr_peers" or has_characters or files[ext] then
+            local f = files[ext]
+            if not f or f.size == 0 then return false end
+            if before[ext] and f.modification == before[ext].modification then return false end
+        end
+    end
+    if files[".xrr_peers"] then
+        local reader = io.open(save_path(slot, ".xrr_peers"), "rb")
+        if not reader then return false end
+        local magic = reader:read(4)
+        reader:close()
+        if magic ~= "XPRR" then return false end
+    end
+    return true
+end
+
+local function first_update()
+    if initialized or level.name() == "fake_start" then return end
+    initialized = true
+    has_characters = load_slot and lfs.attributes(save_path(load_slot, ".xrr_peers")) ~= nil
+    level.disable_input()
+    if args:find("%s%-dbg%s") then exec_console_cmd("g_god on") end
+    save_after = time_continual() + 5000
+end
+
+local function tick()
+    if not initialized or quitting or not db.actor then return end
+    local now = time_continual()
+    if now < poll_at then return end
+    poll_at = now + 250
+    local net = XrrNet()
+    if not net:IsGameLoaded() or not net:IsHost() or not net:IsListening() then return end
+    if not ready then
+        ready = true
+        idle_at = now + 5000
+        event("ready")
+        event("connected 0")
+    end
+    if db.actor:alive() and db.actor.health < 1 then db.actor:set_health_ex(1) end
+    local peers = XrrPlayers():GetPeerCount()
+    if peers ~= count then
+        count = peers
+        idle_at = nil
+        event("connected " .. count)
+        if count > 0 then
+            has_characters = true
+            if request == "empty" then request = nil end
+        elseif not request then
+            request = "empty"
+        end
+        save_after = now + 4000
+    end
+    if pending then
+        if complete(pending.before) then
+            event("saved " .. slot)
+            save_after = now + 2000
+            if pending.stop then
+                quitting = true
+                event("stopping")
+                exec_console_cmd("quit")
+            elseif count == 0 then
+                idle_at = now + 500
+            end
+            pending = nil
+        elseif now > pending.deadline then
+            event("error save not confirmed, process still running")
+            pending = nil
+        end
+        return
+    end
+    if request ~= "stop" then request = read_command() or request end
+    if not request and idle_at and now >= idle_at and count == 0 then
+        -- C++ also checks for sockets still handshaking, and wakes on connect or command.
+        idle_at = nil
+        exec_console_cmd("s3_idle")
+    end
+    if not request or now < save_after or not db.actor:alive() then return end
+    local reason = request
+    request = nil
+    pending = { before = snapshot(), stop = reason == "stop", deadline = now + 30000 }
+    event("saving " .. slot)
+    exec_console_cmd("save " .. slot)
+end
+
+function on_xml_read()
+    if not enabled then return end
+    -- StartGame closes the current dialog. Wait until ReloadUI has shown it.
+    local cls = ui_main_menu.main_menu
+    local update = cls.Update
+    cls.Update = function(self, ...)
+        update(self, ...)
+        on_menu()
+    end
+end
+
+function on_game_start()
+    if not enabled then return end
+    RegisterScriptCallback("actor_on_first_update", first_update)
+    RegisterScriptCallback("actor_on_update", tick)
+    RegisterScriptCallback("actor_on_before_hit", function(hit)
+        if hit then hit.power = 0 end
+    end)
+end
