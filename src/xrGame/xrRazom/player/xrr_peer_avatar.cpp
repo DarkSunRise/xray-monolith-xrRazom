@@ -2,6 +2,7 @@
 #include "pch_script.h"
 #include "xrr_peer_avatar.h"
 #include "../core/xrr_engine_bridge.h"
+#include "../core/xrr_server_mode.h"
 #include "../net/xrr_net_rpc.h"
 #include "../net/xrr_net_manager.h"
 #include "../net/xrr_rpc_npc_hit.h"
@@ -256,6 +257,11 @@ void CXrrPeerAvatar::apply_player_state(u16 mask,
         // spacing, which interleaved avatars halve; pin the default fixed window.
         if (g_cl_lvInterp == 0.f)
             Level().SetInterpolationSteps(u32(iCeil(0.1f / fixed_step)));
+        // Local A/B experiment only. Keep the real correction and a nonzero
+        // forecast (the adaptive interpolation floor), including PH_A_CrPr.
+        static const bool short_window = xrr_server_benchmark() && xrr_server_has_flag("-s3_short_prediction");
+        if (short_window && Level().GetInterpolationSteps() > 3)
+            Level().SetInterpolationSteps(3);
         {
             static u32 s_logged_steps = u32(-1);
             const u32 steps = Level().GetInterpolationSteps();

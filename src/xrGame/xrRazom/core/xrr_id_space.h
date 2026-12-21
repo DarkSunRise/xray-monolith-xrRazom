@@ -1,5 +1,6 @@
 #pragma once
 #include "xrCore/_stl_extensions.h"
+#include "xrr_capacity.h"
 
 // Shared ID space: the host leases batches of its own generator's ids to each
 // peer, so a peer-side fresh mint can never collide with a host id. Plus
@@ -15,7 +16,7 @@ namespace idspace
 
     // The first grant must cover a world entry's own mints: a refill asked for
     // meanwhile rides the reliable lane behind the join bulk.
-    constexpr u32 LEASE_INITIAL = 512;
+    u32 host_lease_size();
 
     // Frees netid's previous lease first; count is clamped to the generator's
     // free capacity.

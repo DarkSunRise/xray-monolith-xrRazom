@@ -1,5 +1,5 @@
 param([Parameter(Mandatory=$true)][string]$Root,
-      [ValidateRange(0,31)][int]$Others=0)
+      [ValidateRange(0,99)][int]$Others=0)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path $Root).Path
 if ($root -match '\s' -or $PSScriptRoot -match '\s') {throw 'Use paths without spaces'}
@@ -21,5 +21,8 @@ $checks=($file | Select-String -SimpleMatch '[xrr_test]').Line
 $checks | Select-Object -Last 4
 if ($p.ExitCode -ne 0 -or !($checks -match 'DONE ok failures=0') -or !($checks -match "S3_OBSERVER others=$Others ")) {
     throw 'Observer failed. Check client log.'
+}
+if (!(Select-String -LiteralPath $file.FullName -Quiet -SimpleMatch '[s3server] leave confirmed=1')) {
+    throw 'Observer left without a host acknowledgement'
 }
 if ($Others -eq 0) {Copy-Item $file.FullName "$root\profile.log" -Force}

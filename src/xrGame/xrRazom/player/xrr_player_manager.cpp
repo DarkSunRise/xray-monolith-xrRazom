@@ -69,6 +69,7 @@ void XrrPlayerManager::enter(PeerInfo& info, XrrPeerStage next, pcstr why)
     xr_sprintf(machine, "peer %llu", info.netid);
     xrr_phase_log(machine, names[(u8)info.stage], names[(u8)next], why, legal);
     info.stage = next;
+    if (next == Stage::Joining) info.pose = {};
 }
 
 void XrrPlayerManager::rename_peer(u64 netid, pcstr new_nickname)

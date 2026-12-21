@@ -9,7 +9,7 @@
 namespace {
 using Msg = XrrMsgType;
 constexpr uint8_t protocol = 162;
-constexpr char version[] = "1.5-s3ds.2";
+constexpr char version[] = "1.5-s3ds.3";
 
 // Must match the message-table build used by XrrRpcDispatcher.
 constexpr uint32_t fnv(const char* s, uint32_t hash) {
@@ -68,7 +68,10 @@ struct Entry {
     uint32_t chunks = 0, bytes = 0, crc = 0xffffffffu;
     uint64_t next_ms = 0;
 };
-std::array<Entry, 33> entries;
+std::array<Entry, max_load_players + 1> entries;
+// All GNS connections are polled on one thread. Keep every observed reservation
+// until the entire run ends, including the initial IDs of the requesting peer.
+std::array<uint8_t, 65536> lease_owner{};
 
 constexpr auto make_crc_table() {
     std::array<uint32_t, 256> out{};
@@ -90,6 +93,21 @@ void fail(Peer& peer, const std::string& error) {
 }
 void send(Peer& peer, const Packet& packet) {
     if (!peer.send(packet.b, true)) fail(peer, "reliable send failed");
+}
+
+void read_lease(Peer& p, Read& r, uint16_t count) {
+    for (unsigned i = 0; i < count; ++i) {
+        const uint16_t id = r.u16();
+        // Actor 0, the host and self wire sentinels and the invalid ID are reserved.
+        require(id && id < 0xfffd, "reserved ID in grant");
+        if (lease_owner[id]) {
+            ++p.lease_conflicts;
+            throw std::runtime_error("duplicate lease ID=" + std::to_string(id) +
+                                     " prior_peer=" + std::to_string(lease_owner[id]));
+        }
+        lease_owner[id] = uint8_t(p.id);
+        ++p.lease_unique;
+    }
 }
 
 // Mirror the 29 starter items in the QA client's first inventory, before
@@ -163,10 +181,11 @@ void join_profile(const std::string& path) {
     require(compatible && messages == table, "incompatible QA client protocol or message table");
     require(next.config && next.tasks && next.spawn, "missing QA content fingerprints");
     profile = next;
+    lease_owner.fill(0);
 }
 
 void join_connect(Peer& p, uint64_t) {
-    if (!profile.config || p.id < 1 || p.id > 32 || !p.netid) return fail(p, "invalid load profile");
+    if (!profile.config || p.id < 1 || p.id > max_load_players || !p.netid) return fail(p, "invalid load profile");
     entries[p.id] = Entry{};
     p.world = p.ready = false;
     Packet msg(Msg::HELLO);
@@ -202,13 +221,26 @@ void join_receive(Peer& p, const uint8_t* data, size_t n, uint64_t now) {
         case Msg::WORLD_CREATE: {
             require(e.phase == Phase::Received, "world missing before WORLD_CREATE");
             const auto lease = r.u16();
-            require(lease == 512, "short initial ID grant");
-            r.take(lease * 2 + 12);
+            require(lease && lease == p.lease, "unexpected initial ID grant");
+            read_lease(p, r, lease);
+            r.take(12);
             require(r.str() == "stalker" && r.f32() > 0.f, "unexpected faction or dead character");
             p.world = true;
             e.phase = Phase::Build;
             e.next_ms = now + 150;
-            p.log("WORLD_OK bytes=" + std::to_string(e.bytes) + " chunks=" + std::to_string(e.chunks));
+            p.log("WORLD_OK bytes=" + std::to_string(e.bytes) + " chunks=" + std::to_string(e.chunks) +
+                  " lease=" + std::to_string(lease));
+            break;
+        }
+        case Msg::ID_LEASE_GRANT: {
+            ++p.refill_responses;
+            require(e.phase == Phase::Live && p.refill_sent && p.refill_responses == 1,
+                    "unsolicited or duplicate ID_LEASE_GRANT");
+            const auto count = r.u16();
+            require(count == refill_wanted(p.lease) && r.left == size_t(count) * 2,
+                    "short, oversized or malformed ID_LEASE_GRANT");
+            read_lease(p, r, count);
+            p.refill_ids = count;
             break;
         }
         case Msg::JOIN_PRE_COMPLETE:
@@ -230,7 +262,18 @@ void join_receive(Peer& p, const uint8_t* data, size_t n, uint64_t now) {
 }
 
 void join_tick(Peer& p, uint64_t now) {
-    if (p.failed || p.ready) return;
+    if (p.failed) return;
+    if (p.ready) {
+        if (p.refill_due_ms && !p.refill_sent && now >= p.refill_due_ms && now < p.hold_end_ms) {
+            // Deliberate capacity probe. Do not invent item spawns or consume IDs.
+            Packet msg(Msg::ID_LEASE_REFILL);
+            msg.u64(p.netid);
+            msg.u16(refill_wanted(p.lease));
+            send(p, msg);
+            p.refill_sent = !p.failed;
+        }
+        return;
+    }
     Entry& e = entries.at(p.id);
     if (now < e.next_ms) return;
     if (e.phase == Phase::Build) {

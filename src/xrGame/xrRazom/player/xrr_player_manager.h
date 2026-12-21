@@ -55,8 +55,23 @@ public:
         bool                world{ false };
         bool                discarding{ false };
         u32                 discard_dropped{ 0 };
+        bool ready() const { return stage == XrrPeerStage::Ready || stage == XrrPeerStage::Live; }
+        // Only applied live poses participate in dedicated-host routing.
+        // Owned by this connection so a reconnect cannot inherit a location.
+        struct Pose
+        {
+            Fvector pos{ 0, 0, 0 };
+            u32 time_ms = 0, far_ms = 0, mstate = 0;
+            u8 flags = 0, slot = 0, since_far = 0;
+            bool valid = false;
+        } pose;
     };
     const xr_vector<PeerInfo>& peers() const { return m_peers; }
+    PeerInfo::Pose* peer_pose(u64 netid)
+    {
+        auto* p = find(netid);
+        return p && !p->departing ? &p->pose : nullptr;
+    }
     void mark_departing(u64 netid);
 
     // True the first time only; false for an unknown netid.

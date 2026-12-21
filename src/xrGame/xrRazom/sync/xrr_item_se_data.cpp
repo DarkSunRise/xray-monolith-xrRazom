@@ -462,6 +462,13 @@ xr_vector<u8> xrr_capture_item_se_blob(u16 item_id, bool for_cut)
     return {};
 }
 
+bool xrr_capture_cut_se_blob(u16 item_id, XrrWriter& scratch)
+{
+    scratch.buf.clear_not_free();
+    xrr_write_item_se_data(scratch, item_id, /*for_cut*/ true);
+    return scratch.buf.size() > 2;
+}
+
 u32 xrr_se_blob_shape_crc(const xr_vector<u8>& blob)
 {
     if (blob.empty()) return 0;

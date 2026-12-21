@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "pch_script.h"
 #include "xrr_id_space.h"
+#include "xrr_server_mode.h"
+#include "xrr_settings.h"
 #include "xrr_engine_bridge.h"
 #include "xrr_lifetime.h"
 
@@ -127,6 +129,8 @@ namespace
     struct HostLease
     {
         std::vector<u16> ids;
+        // A console capacity change must not change a connected peer's refill size.
+        u32 batch = xrr::idspace::host_lease_size();
     };
     std::unordered_map<u64, HostLease> s_host_leases;
 
@@ -147,7 +151,7 @@ namespace
     bool s_peer_refill_in_flight = false;
     u32  s_peer_refill_asked_frame = 0;
 
-    constexpr u32 REFILL_AT = xrr::idspace::LEASE_INITIAL / 2;
+    u32 s_peer_batch = xrr::idspace::LEASE_INITIAL;
     // The host answers nothing when it holds no lease record or has no free ids.
     constexpr u32 REFILL_RETRY_FRAMES = 1200;
 
@@ -172,6 +176,13 @@ namespace
         const u32 free_ids = 0xFFFFu - srv.xrr_id_used_count();   // ids 0..0xFFFE
         return free_ids > HOST_ID_RESERVE ? free_ids - HOST_ID_RESERVE : 0;
     }
+}
+
+u32 xrr::idspace::host_lease_size()
+{
+    if (!xrr_server_mode() || g_xrr_max_players <= 32)
+        return LEASE_INITIAL;
+    return lease_for_capacity(static_cast<u32>(std::min(g_xrr_max_players, S3_SERVER_PEERS)));
 }
 
 u32 xrr::idspace::host_available_ids()
@@ -225,7 +236,7 @@ void xrr::idspace::host_grant_lease(u64 netid, u32 count)
     host_free_lease(netid);
 
     HostLease& lease = s_host_leases[netid];
-    host_mint_into_lease(netid, lease, count);
+    host_mint_into_lease(netid, lease, std::min(count, lease.batch));
     if (lease.ids.empty())
         s_host_leases.erase(netid);
 }
@@ -235,7 +246,7 @@ u32 xrr::idspace::host_mint_lease_inline(u64 netid, u32 count, xr_vector<u16>& o
     host_free_lease(netid);
 
     HostLease& lease = s_host_leases[netid];
-    host_mint_into_lease(netid, lease, count, &out_ids);
+    host_mint_into_lease(netid, lease, std::min(count, lease.batch), &out_ids);
     if (lease.ids.empty())
         s_host_leases.erase(netid);
     return (u32)out_ids.size();
@@ -258,11 +269,11 @@ void xrr::idspace::host_refill_lease(u64 netid, u32 count)
     }
     // Not clamped against lease.ids.size(): that counts ids not yet promoted,
     // the peer's pool counts ids not yet drawn, and most drawn ids never promote.
-    if (count > LEASE_INITIAL)
+    if (count > it->second.batch)
     {
         Msg("![xrRazom][idspace] lease refill: peer %llu asked for %u — clamped to %u",
-            netid, count, LEASE_INITIAL);
-        count = LEASE_INITIAL;
+            netid, count, it->second.batch);
+        count = it->second.batch;
     }
     host_mint_into_lease(netid, it->second, count);
 }
@@ -414,6 +425,10 @@ void xrr::idspace::peer_apply_lease_grant(const u16* ids, u32 count)
         s_peer_pool.clear();
     }
 
+    // Both WORLD_CREATE and the fallback ID_LEASE_GRANT already carry the
+    // initial count. Refills carry only the deficit and must not shrink it.
+    if (!s_peer_pool_granted_total || s_pool_world_gen != s_world_gen)
+        s_peer_batch = std::clamp(count, lease_for_capacity(S3_SERVER_PEERS), LEASE_INITIAL);
     u32 accepted = 0;
     s_peer_pool.reserve(s_peer_pool.size() + count);
     for (u32 i = 0; i < count; ++i)
@@ -493,6 +508,7 @@ void xrr::idspace::peer_clear_lease_pool(const char* reason)
             (u32)s_peer_pool.size(), s_pool_world_gen, s_world_gen);
     s_peer_pool.clear();
     s_peer_pool_granted_total = 0;
+    s_peer_batch = LEASE_INITIAL;
     s_peer_starved_mints = 0;
     s_peer_refill_in_flight = false;
 }
@@ -565,11 +581,11 @@ u16 xrr_lease_draw()
 
     const bool refill_unanswered = s_peer_refill_in_flight
         && Device.dwFrame - s_peer_refill_asked_frame > REFILL_RETRY_FRAMES;
-    if ((!s_peer_refill_in_flight || refill_unanswered) && s_peer_pool.size() < REFILL_AT)
+    if ((!s_peer_refill_in_flight || refill_unanswered) && s_peer_pool.size() < s_peer_batch / 2)
     {
         s_peer_refill_in_flight = true;
         s_peer_refill_asked_frame = Device.dwFrame;
-        const u16 wanted = static_cast<u16>(xrr::idspace::LEASE_INITIAL - s_peer_pool.size());
+        const u16 wanted = static_cast<u16>(s_peer_batch - s_peer_pool.size());
         XrrWriter writer;
         writer.w_u64(peer->net.get_my_snetid());
         writer.w_u16(wanted);

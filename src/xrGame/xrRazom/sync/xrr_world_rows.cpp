@@ -13,6 +13,7 @@
 #include "../core/xrr_buf.h"
 #include "../core/xrr_engine_bridge.h"
 #include "../core/xrr_lifetime.h"
+#include "../core/xrr_server_mode.h"
 #include "Level.h"
 #include "GameObject.h"
 #include "ai_space.h"
@@ -112,8 +113,9 @@ namespace
 
     struct RowsBuild
     {
+        struct RowId { u16 id; bool weapon; };
         XrrWriter          raw;
-        xr_vector<u16>     ids;
+        xr_vector<RowId>   ids;
         xr_map<u32, LevelStat> levels;   // the root's level; u32(-1) = no valid vertex
         FilterStat         filtered;
         Census             unsaved, redundant, child_unsaved, refresh_mismatch, refresh_unsaved;
@@ -289,7 +291,7 @@ namespace
         se->UPDATE_Write(pkt);
         build.raw.w_u16(u16(pkt.B.count));
         build.raw.w_raw(pkt.B.data, u16(pkt.B.count));
-        build.ids.push_back(u16(se->ID));
+        build.ids.push_back({ u16(se->ID), se->cast_item_weapon() != nullptr });
 
         const u32 row_bytes = u32(build.raw.buf.size() - before);
         if (row_bytes > build.largest_row)
@@ -418,13 +420,25 @@ namespace
     struct HostWorldRowsSessionState
     {
         Cut cut;
+        bool joined = false;
+        u32 last_join_frame = 0;
+        xr_vector<u8> raw_scratch;
     };
     XrrPerSession<HostWorldRowsSessionState> s_host_session;
     u32  s_batch_depth = 0;
 
     void build_cut(const CALifeSimulator* alife, u64 netid)
     {
+        const auto started = Clock::now();
+        const bool dedicated = xrr_server_mode();
         RowsBuild build;
+        if (dedicated)
+        {
+            // Only empty storage survives a cut. Lua, live objects and pending
+            // mutations must be sampled anew on the game thread for each join.
+            build.raw.buf.swap(s_host_session->raw_scratch);
+            build.ids.reserve(alife->objects().objects().size());
+        }
         build.raw.buf.reserve(8u << 20);
         const size_t count_at = build.raw.buf.size();
         build.raw.w_u32(0);
@@ -451,12 +465,20 @@ namespace
         const size_t se_count_at = build.raw.buf.size();
         build.raw.w_u32(0);
         u32 se_count = 0;
-        for (const u16 id : build.ids)
+        XrrWriter scratch;
+        for (const auto& row : build.ids)
         {
-            const xr_vector<u8> blob = xrr_capture_item_se_blob(id, /*for_cut*/ true);
-            if (blob.empty()) continue;
-            build.raw.w_u16(id);
-            xrr_write_se_blob_field(build.raw, blob);
+            if (dedicated)
+            {
+                if (!xrr_capture_cut_se_blob(row.id, scratch)) continue;
+            }
+            else
+            {
+                scratch.buf = xrr_capture_item_se_blob(row.id, /*for_cut*/ true);
+                if (scratch.buf.empty()) continue;
+            }
+            build.raw.w_u16(row.id);
+            xrr_write_se_blob_field(build.raw, scratch.buf);
             ++se_count;
         }
         patch_u32(build.raw.buf, se_count_at, se_count);
@@ -464,30 +486,52 @@ namespace
 
         // The rows are vanilla's save format, which has no room for client-only state or
         // a scope section.
+        const auto t_flags = Clock::now();
         const size_t flags_count_at = build.raw.buf.size();
         build.raw.w_u32(0);
         u32 flags_count = 0;
-        for (const u16 id : build.ids)
+        for (const auto& row : build.ids)
         {
+            const u16 id = row.id;
+            const u8 flags = xrr_creation_row_flags(id);
+            // The only implicit flag is XRR_ROW_SCOPE on weapons. Avoid a
+            // registry lookup and a rolled-back write for each other empty row.
+            if (dedicated && !flags && !row.weapon) continue;
             const size_t entry_at = build.raw.buf.size();
             build.raw.w_u16(id);
-            if (xrr_host_row_write_flags(build.raw, xrr_creation_row_flags(id), alife->objects().object(id, true)))
+            if (xrr_host_row_write_flags(build.raw, flags, alife->objects().object(id, true)))
                 ++flags_count;
             else
                 build.raw.buf.resize(entry_at);
         }
         patch_u32(build.raw.buf, flags_count_at, flags_count);
+        const u32 flags_ms = ms_since(t_flags);
 
+        const auto t_raw_crc = Clock::now();
         Cut& cut = s_host_session->cut;
         cut.valid   = true;
         cut.codec   = current_codec();
         cut.raw_len = u32(build.raw.buf.size());
         cut.raw_crc = crc32(build.raw.buf.data(), cut.raw_len);
+        const u32 raw_crc_ms = ms_since(t_raw_crc);
 
         const auto t_c = Clock::now();
         compress(cut.codec, build.raw.buf, cut.packed);
         const u32 compress_ms = ms_since(t_c);
+        const auto t_packed_crc = Clock::now();
         cut.packed_crc = crc32(cut.packed.data(), u32(cut.packed.size()));
+        const u32 packed_crc_ms = ms_since(t_packed_crc);
+        if (dedicated)
+        {
+            build.raw.buf.clear_not_free();
+            build.raw.buf.swap(s_host_session->raw_scratch);
+            if (!s_batch_depth)
+            {
+                s_host_session->joined = true;
+                s_host_session->last_join_frame = Device.dwFrame;
+            }
+        }
+        const u32 build_ms = ms_since(started);
 
         Msg("[xrRazom][rows] cut for peer %llu: %u rows + %u se blobs + %u client flags, raw %u B -> %s %u B (%.2fx); "
             "serialize %u ms (rows %u, se %u), compress %u ms",
@@ -508,6 +552,9 @@ namespace
         log_census("skipped (not saveable)", build.unsaved);
         log_census("skipped (redundant)", build.redundant);
         log_census("skipped (child not saveable)", build.child_unsaved);
+        if (xrr_server_benchmark())
+            Msg("[s3server] world cut peer=%llu build_ms=%u flags_ms=%u raw_crc_ms=%u packed_crc_ms=%u with_log_ms=%u",
+                netid, build_ms, flags_ms, raw_crc_ms, packed_crc_ms, ms_since(started));
     }
 
     void log_send_rate(HSteamNetConnection conn, u64 netid, u32 chunks, u32 queue_ms)
@@ -544,6 +591,12 @@ namespace
             mgr->close_peer_conn(conn, "ui_xrr_session_lost_during_load");
         return false;
     }
+}
+
+bool xrr_world_rows_join_busy()
+{
+    return xrr_server_mode() && s_host_session->joined
+        && u32(Device.dwFrame - s_host_session->last_join_frame) < 2;
 }
 
 bool xrr_world_rows_send(HSteamNetConnection conn, u64 netid)

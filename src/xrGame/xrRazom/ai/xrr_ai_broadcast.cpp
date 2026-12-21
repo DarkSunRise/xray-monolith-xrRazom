@@ -8,6 +8,8 @@
 #include "../net/xrr_net_rpc.h"
 #include "../net/xrr_send.h"
 #include "../core/xrr_buf.h"
+#include "../core/xrr_capacity.h"
+#include <bitset>
 #include "../core/xrr_engine_bridge.h"
 #include "../core/xrr_id_space.h"
 #include "../sync/xrr_pstor_serialize.h"
@@ -51,8 +53,9 @@ namespace
     struct PeerTx { u64 netid; HSteamNetConnection conn; u32 proxy_hid; Fvector pos; Fvector fwd; bool scoped; XrrWriter writer; u16 count; };
     // fresh: due for a peer with no baseline yet (infinitely late). late: the
     // largest finite lateness over its due peers, the tie-break among fresh ones.
+    using PeerMask = std::bitset<S3_SERVER_PEERS>;
     struct NpcEntry { u32 host_id; CCustomMonster* mon; bool is_stalker;
-                      u32 due_mask; u32 geom_mask; bool fresh; float late; };
+                      PeerMask due_mask; PeerMask geom_mask; bool fresh; float late; };
 }
 static xr_vector<PeerTx>   s_tick_tx;
 static xr_vector<NpcEntry> s_tick_eligible;
@@ -674,8 +677,8 @@ void XrrAiBroadcast::on_host_tick(XrrHost& host, u32 dt_ms)
     // Registry sweep: prune stale ids, keep NPCs due for at least one peer.
     // due_mask/geom_mask (bit i = tx[i]) carry the verdicts to the send loop so
     // relevance_skip runs once per (NPC, peer) per tick.
-    VERIFY(tx.size() <= 32);  // masks are u32
-    if (tx.size() > 32) tx.resize(32);   // release insurance: a shift past bit 31 is UB
+    VERIFY(tx.size() <= S3_SERVER_PEERS);
+    if (tx.size() > S3_SERVER_PEERS) tx.resize(S3_SERVER_PEERS);
     xr_vector<NpcEntry>& eligible = s_tick_eligible;
     eligible.clear();
     eligible.reserve(m_alive_npcs.size());
@@ -706,7 +709,7 @@ void XrrAiBroadcast::on_host_tick(XrrHost& host, u32 dt_ms)
 
         const Fvector npc_pos = mon->Position();
         auto eit = m_peer_sent.find(host_id);
-        u32 due_mask = 0, geom_mask = 0;
+        PeerMask due_mask, geom_mask;
         bool fresh = false;
         float npc_late = 0.f;
         for (size_t pi = 0; pi < tx.size(); ++pi)
@@ -721,15 +724,15 @@ void XrrAiBroadcast::on_host_tick(XrrHost& host, u32 dt_ms)
             bool geom_in = false;
             const u32 skip = relevance_skip(npc_pos, peer_tx.pos, peer_tx.fwd, peer_tx.scoped, m_tick,
                                             ps ? ps->last_in_tick : 0u, geom_in);
-            if (geom_in) geom_mask |= (1u << pi);
+            if (geom_in) geom_mask[pi] = true;
             if (ps == nullptr)
             {
-                due_mask |= (1u << pi);
+                due_mask[pi] = true;
                 fresh = true;
             }
             else if (m_tick - ps->last_checked_tick >= skip)
             {
-                due_mask |= (1u << pi);
+                due_mask[pi] = true;
                 const float late = float(m_tick - ps->last_checked_tick) / float(skip);
                 npc_late  = _max(npc_late, late);
                 late_sum += late;
@@ -740,7 +743,7 @@ void XrrAiBroadcast::on_host_tick(XrrHost& host, u32 dt_ms)
             // out of its grace while sitting in the cone.
             if (geom_in && ps) ps->last_in_tick = m_tick;
         }
-        if (due_mask)
+        if (due_mask.any())
             eligible.push_back({ host_id, mon, nc.is_stalker, due_mask, geom_mask, fresh, npc_late });
     }
 
@@ -780,7 +783,7 @@ void XrrAiBroadcast::on_host_tick(XrrHost& host, u32 dt_ms)
         // Due only for full peers: left untouched, it stays due and grows later.
         bool room = false;
         for (size_t pi = 0; pi < tx.size() && !room; ++pi)
-            room = (entry.due_mask & (1u << pi)) && peer_has_room(tx[pi]);
+            room = entry.due_mask[pi] && peer_has_room(tx[pi]);
         if (!room) continue;
 
         AiEntityState cur;
@@ -795,7 +798,7 @@ void XrrAiBroadcast::on_host_tick(XrrHost& host, u32 dt_ms)
         {
             PeerTx& peer_tx = tx[pi];
             // Nothing feeding relevance_skip may mutate between the sweep and here.
-            if (!(entry.due_mask & (1u << pi))) continue;         // not due this peer
+            if (!entry.due_mask[pi]) continue;                    // not due this peer
             // Before the create-on-miss: a skip there would leave a zeroed
             // baseline, and the full first send would never happen.
             if (!peer_has_room(peer_tx)) continue;
@@ -803,7 +806,7 @@ void XrrAiBroadcast::on_host_tick(XrrHost& host, u32 dt_ms)
 
             PeerSentState& ps = peer_map[peer_tx.netid];           // create-on-miss → is_new full mask
             // The sweep stamped only entries that already existed.
-            if (is_new && (entry.geom_mask & (1u << pi))) ps.last_in_tick = m_tick;
+            if (is_new && entry.geom_mask[pi]) ps.last_in_tick = m_tick;
 
             // A receiver has no mirror of its own avatar, so an aim at it ships as
             // XRR_AIM_TARGET_SELF. cur is shared across peers: restore on every exit.

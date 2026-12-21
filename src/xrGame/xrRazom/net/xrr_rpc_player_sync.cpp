@@ -6,6 +6,7 @@
 #include "xrr_send.h"
 #include "xrr_rpc_world.h"
 #include "xrr_world_entry.h"
+#include "../core/xrr_server_mode.h"
 #include "../core/xrr_buf.h"
 #include "../player/xrr_player_manager.h"
 #include "../mirror/xrr_mirror_helpers.h"
@@ -184,19 +185,87 @@ static bool apply_player_state(XrrNetManager& net, const PlayerStateSample& samp
 
 // The relayed copy's upstream lag is the sample's age here: the owner's one-way lag
 // plus its wait in this queue. up.rd has just read that field, the payload's last.
-static void relay_player_state(XrrUp& up)
+static void relay_player_state(XrrUp& up, const PlayerStateSample& sample)
 {
     xr_vector<u8> relay = up.raw;
     const u16 age_ms = u16(std::min(gns_lag_ms(up.conn) + xrr_msg_queue_wait_ms(), MAX_HOP_LAG_MS));
     u8* field = relay.data() + (relay.size() - up.rd.remaining() - 2);
     field[0] = u8(age_ms);
     field[1] = u8(age_ms >> 8);
-    xrr_relay_unreliable(up.host, up.conn, relay);
+    if (!xrr_server_mode())
+    {
+        xrr_relay_unreliable(up.host, up.conn, relay);
+        return;
+    }
+
+    // The full sample is always applied on the server. Only throttle the
+    // outgoing pose stream. Reliable gameplay events retain their own reach.
+    auto& net = up.host.net;
+    auto& players = *net.get_player_manager();
+    auto* pose = players.peer_pose(sample.sender_netid);
+    if (!pose) return;
+    const u32 now = GetTickCount();
+    constexpr float near_sq = 80.f * 80.f;
+    constexpr u32 stale_ms = 1000;
+    // Forward all join seeds, full heartbeats, vitals, lean and movement
+    // transitions. A stopped stream resumes at full scope on its next pose.
+    const bool flags_changed = (sample.mask & AI_FLAGS) &&
+        (pose->flags != sample.flags || pose->slot != sample.slot || pose->mstate != sample.mstate);
+    const bool important = !pose->valid || now - pose->time_ms > stale_ms || flags_changed ||
+        (sample.mask & (AI_WEAPON_STATE | AI_HEALTH | PLAYER_LEAN | PLAYER_RADIATION)) ||
+        !(sample.mask & AI_POS);
+    if (sample.mask & AI_FLAGS)
+    {
+        pose->flags = sample.flags;
+        pose->slot = sample.slot;
+        pose->mstate = sample.mstate;
+    }
+    if (sample.mask & AI_POS)
+    {
+        pose->valid = true;
+        pose->pos = sample.pos;
+        pose->time_ms = now;
+    }
+    const bool far_due = important || ++pose->since_far >= 4 || now - pose->far_ms >= 300;
+    if (far_due)
+    {
+        pose->far_ms = now;
+        pose->since_far = 0;
+    }
+
+    struct Counters { u32 at, near_sent, far_sent, omitted, failed; };
+    static Counters counts{};
+    const bool measure = xrr_server_benchmark();
+    for (const auto& peer : players.peers())
+    {
+        if (peer.departing || !peer.ready() || peer.conn == up.conn) continue;
+        // Unknown destinations get full rate until they provide a live pose.
+        const bool distant = pose->valid && peer.pose.valid && now - peer.pose.time_ms <= stale_ms &&
+            pose->pos.distance_to_sqr(peer.pose.pos) > near_sq;
+        if (distant && !far_due && !xrr_server_all_poses())
+        {
+            if (measure) ++counts.omitted;
+            continue;
+        }
+        const EResult res = net.link().send_raw(peer.conn, relay, false);
+        if (measure)
+        {
+            if (res != k_EResultOK) ++counts.failed;
+            else if (distant) ++counts.far_sent;
+            else ++counts.near_sent;
+        }
+    }
+    if (measure && now - counts.at >= 1000)
+    {
+        Msg("[s3aoi] ms=%u period=%u near=%u far=%u omitted=%u failed=%u all=%d", now, now - counts.at,
+            counts.near_sent, counts.far_sent, counts.omitted, counts.failed, int(xrr_server_all_poses()));
+        counts = { now };
+    }
 }
 
 static void finish_player_state(XrrUp& up, const PlayerStateSample& sample)
 {
-    relay_player_state(up);
+    relay_player_state(up, sample);
 
     XrrHost& host = up.host;
     const xr_string& nick = host.net.get_player_manager()->peer_nickname(sample.sender_netid);

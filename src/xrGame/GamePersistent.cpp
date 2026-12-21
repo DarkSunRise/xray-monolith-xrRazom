@@ -18,6 +18,7 @@
 #include "spectator.h"
 #include "xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
 #include "xrRazom/bridge/xrr_bridge_session.h"  // xrRazom
+#include "xrRazom/core/xrr_bench_phases.h"
 
 #include "UI/UItextureMaster.h"
 
@@ -826,6 +827,7 @@ void CGamePersistent::OnFrame()
 		if (!mt_Scheduler)
 		{
 			PROF_EVENT("Sheduler", PROF_CAT(GameLogic));
+			xrr::bench::Scope timer(xrr::bench::Scheduler);
 			xrr_on_world_pass_begin();  // xrRazom
 			::Engine.Sheduler.Update();
 			xrr_on_world_pass_end();  // xrRazom
@@ -835,6 +837,7 @@ void CGamePersistent::OnFrame()
             if (!mt_SchedulerRT)
             {
                 PROF_EVENT("Sheduler RT", PROF_CAT(GameLogic));
+                xrr::bench::Scope timer(xrr::bench::SchedulerRT);
                 xrr_on_world_pass_begin();  // xrRazom
                 ::Engine.Sheduler.UpdateInit();
                 ::Engine.Sheduler.UpdateRT();

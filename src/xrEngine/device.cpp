@@ -23,6 +23,7 @@ bool xrr_session_active();          // xrRazom: defined in xrGame, declared in b
 #include "render.h"
 #include "renderdoc_integration.h"
 #include "xrRazom/core/xrr_server_mode.h"
+#include "xrRazom/core/xrr_bench_phases.h"
 #include <chrono>
 #include <thread>
 
@@ -462,7 +463,12 @@ void CRenderDevice::on_idle()
 	// The perf hub raises the gate in seqFrame, so it holds from FrameMove to the next
 	if (frame_record_on)
 		frame_record.start = CPU::QPC();
-	FrameMove();
+	const bool bench = server && xrr_server_benchmark();
+	if (bench) xrr::bench::begin_frame();
+	{
+		xrr::bench::Scope timer(xrr::bench::Main);
+		FrameMove();
+	}
 	const bool record = frame_record_on;
 	// End() advances the precache countdown. Leave the normal loop intact until
 	// that countdown finishes and the loading screen has dismissed itself.
@@ -635,8 +641,10 @@ void CRenderDevice::on_idle()
 		frame_record.join[0] = CPU::QPC();
 	{
 		PROF_EVENT("secondary_tasks.wait", PROF_CAT(Wait));
+		xrr::bench::Scope timer(xrr::bench::Wait);
 		secondary_tasks.wait();
 	}
+	if (bench) xrr::bench::active = false;
 	if (record)
 	{
 		frame_record.join[1] = CPU::QPC();

@@ -1,21 +1,37 @@
 param([Parameter(Mandatory=$true)][string]$Root,
-      [ValidateRange(1,32)][int[]]$Players=@(8,16,32),
+      [ValidateRange(1,100)][int[]]$Players=@(8,16,32),
+      [ValidateSet('idle','loose','move','spread','cross','split','patrol')][string]$Scenario='idle',
+      [switch]$Tags, [switch]$Shots, [switch]$Abrupt, [switch]$Refill,
+      [switch]$RefillBurst, [ValidateRange(0,9)][int]$Cohort=0,
       [ValidateRange(10,600)][int]$Seconds=60,
       [ValidateRange(100,10000)][int]$Stagger=650,
       [ValidateRange(100,5000)][int]$Drain=250,
       [ValidateRange(0,1)][int]$Observers=0,
+      [switch]$Combat,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='series')
 $ErrorActionPreference='Stop'
+if ($Scenario -eq 'cross' -and $Seconds -lt 40) {throw 'Use at least 40 seconds to cross groups'}
+if ($Scenario -eq 'patrol' -and ($Seconds -lt 25 -or ($Players | Where-Object {$_ -lt 2}))) {throw 'Patrol requires two groups for at least 25 seconds'}
 $Root=(Resolve-Path $Root).Path
 $s="$Root\server"
 $app="$s\appdata"
 if ((Get-Content "$s\s3-instance.txt")[1] -ne 'qa') {throw 'Expected disposable server'}
 $hostProcess=Get-Process Squad3Server | Where-Object Path -eq "$s\bin\Squad3Server.exe"
 if (!$hostProcess -or @($hostProcess).Count -ne 1) {throw 'Start the QA host first'}
+$comparison=''
+if (Test-Path -LiteralPath "$app\s3-benchmark.txt") {
+    $stamp=$hostProcess.StartTime.ToUniversalTime().Ticks
+    $metadata=[IO.File]::ReadAllText("$app\s3-benchmark.txt")
+    if ($metadata -match "^$($hostProcess.Id) $stamp (short_prediction=[01] all_poses=[01])$") {
+        $comparison=' '+$Matches[1]
+    }
+}
 $port=(Select-String '^xrr_host_lan_port (\d+)' -Path "$app\user.ltx" | Select-Object -Last 1).Matches[0].Groups[1].Value
 $log=Get-ChildItem "$app\logs\xray*.log" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (!(Select-String -Quiet -SimpleMatch "[s3bench] loopback 127.0.0.1:$port" -Path $log.FullName)) {throw 'Start with -Benchmark'}
-if ($Root -match '\s' -or !(Test-Path "$Root\profile.log")) {throw 'Use a path without spaces and run Observe.ps1 first'}
+if ($Combat -and $Observers -ne 1) {throw 'Combat requires one full client'}
+$profileName=if ($Combat) {'combat-profile.log'} else {'profile.log'}
+if ($Root -match '\s' -or !(Test-Path "$Root\$profileName")) {throw "Use a path without spaces and capture $profileName first"}
 function Get-TickMs {return [Environment]::TickCount -band 0xffffffffL}
 foreach ($n in $Players) {
     $peers=$n-$Observers
@@ -28,11 +44,15 @@ foreach ($n in $Players) {
     [void][IO.Directory]::CreateDirectory($dir)
     $log.Refresh()
     $offset=$log.Length
-    $flags="--profile $Root\profile.log --port $port --players $peers --observers $Observers --seconds $Seconds --stagger $Stagger --drain $Drain --timeout 60"
+    $flags="--profile $Root\$profileName --port $port --players $peers --observers $Observers --seconds $Seconds --stagger $Stagger --drain $Drain --timeout 60"
+    $flags+=" --scenario $Scenario --tags $([int]$Tags.IsPresent) --shots $([int]$Shots.IsPresent) --abrupt $([int]$Abrupt.IsPresent)"
+    if ($Refill) {$flags+=' --refill 1'}
+    if ($RefillBurst) {$flags+=' --refill-burst 1'}
+    if ($Cohort) {$flags+=" --cohort $Cohort"}
     "ms,cpu_ms,working_bytes,private_bytes,driver_ms,driver_bytes" | Set-Content "$dir\usage.csv" -Encoding ASCII
     $t=Get-TickMs
-    "start_ms=$t total=$n bots=$peers seconds=$Seconds stagger=$Stagger drain=$Drain" | Set-Content "$dir\run.txt" -Encoding ASCII
-    "Starting $n players ($peers load clients), $Seconds seconds at full count"
+    "start_ms=$t total=$n bots=$peers seconds=$Seconds stagger=$Stagger drain=$Drain scenario=$Scenario tags=$([int]$Tags.IsPresent) shots=$([int]$Shots.IsPresent) abrupt=$([int]$Abrupt.IsPresent) refill=$([int]($Refill -or $RefillBurst)) refill_burst=$([int]$RefillBurst.IsPresent) cohort=$Cohort$comparison" | Set-Content "$dir\run.txt" -Encoding ASCII
+    "Starting $n players ($peers load clients), $Seconds seconds at full count in $Scenario"
     $p=Start-Process -FilePath "$s\bin\S3Load.exe" -WorkingDirectory "$s\bin" -WindowStyle Hidden -ArgumentList $flags -PassThru -RedirectStandardOutput "$dir\client.log" -RedirectStandardError "$dir\errors.log"
     do {
         if ($hostProcess.HasExited) {throw 'Server exited during the run'}

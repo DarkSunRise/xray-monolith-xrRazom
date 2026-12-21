@@ -2,6 +2,7 @@
 #include "xrr_link.h"
 #include "xrr_net_handshake.h"
 #include "xrr_transport.h"
+#include "../core/xrr_buf.h"
 #include <steam/isteamuser.h>
 #include <steam/isteamfriends.h>
 #include <steam/isteamnetworkingutils.h>
@@ -350,7 +351,8 @@ bool XrrLink::adopt_trial()
     return true;
 }
 
-void XrrLink::close_session(bool hosting, const xr_vector<HSteamNetConnection>& peer_conns)
+void XrrLink::close_session(bool hosting, const xr_vector<HSteamNetConnection>& peer_conns,
+                            bool orderly_leave)
 {
     if (hosting)
     {
@@ -360,6 +362,40 @@ void XrrLink::close_session(bool hosting, const xr_vector<HSteamNetConnection>& 
         // before the listen socket's transport goes.
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
         m_server.close_listen_socket();
+    }
+    else if (orderly_leave && m_client.is_connected())
+    {
+        // Own the closing handle. A simultaneous remote disconnect either wins
+        // release here or goes through the poll thread's ordinary loss path.
+        const auto conn = m_client.connection();
+        if (conn != k_HSteamNetConnection_Invalid && m_client.release(conn))
+        {
+            XrrWriter goodbye;
+            goodbye.w_u64(self_id());
+            auto* sockets = SteamNetworkingSockets();
+            bool confirmed = false;
+            if (XrrRpcDispatcher::send_reliable(conn, XrrMsgType::PEER_GOODBYE, goodbye.buf))
+            {
+                sockets->FlushMessagesOnConnection(conn);
+                // This runs only on explicit session teardown. Bound the wait
+                // for a stalled world and preserve linger on the fallback.
+                const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1000);
+                SteamNetConnectionInfo_t info{};
+                while (std::chrono::steady_clock::now() < deadline &&
+                       sockets->GetConnectionInfo(conn, &info))
+                {
+                    if (info.m_eState != k_ESteamNetworkingConnectionState_Connected)
+                    {
+                        confirmed = info.m_eState == k_ESteamNetworkingConnectionState_ClosedByPeer &&
+                                    !strcmp(info.m_szEndDebug, "s3_goodbye");
+                        break;
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                }
+            }
+            Msg("[s3server] leave confirmed=%d", int(confirmed));
+            sockets->CloseConnection(conn, 0, "session_end", !confirmed);
+        }
     }
     else
     {

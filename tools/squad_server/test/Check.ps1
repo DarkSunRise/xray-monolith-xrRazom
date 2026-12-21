@@ -1,6 +1,6 @@
 # Check a completed two-client run before the next start rotates the logs.
 param([Parameter(Mandatory=$true)][string]$Root,
-      [ValidateRange(2,32)][int]$MaxPlayers=32)
+      [ValidateRange(2,100)][int]$MaxPlayers=32)
 $ErrorActionPreference='Stop'
 function Read-GameLog([string]$role) {
     $file=Get-ChildItem "$Root\$role\appdata\logs\xray*.log" | Sort-Object LastWriteTime -Descending | Select-Object -First 1

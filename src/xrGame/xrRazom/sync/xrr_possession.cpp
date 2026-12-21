@@ -1207,7 +1207,7 @@ u32 xrr_gear_reserve_floor()
 {
     // Only max_players peers hold a lease at once, however many characters the
     // sidecar knows; the extra one is world growth.
-    return (static_cast<u32>(g_xrr_max_players) + 1) * xrr::idspace::LEASE_INITIAL;
+    return (static_cast<u32>(g_xrr_max_players) + 1) * xrr::idspace::host_lease_size();
 }
 
 void xrr_reserve_gear_ids_after_load()

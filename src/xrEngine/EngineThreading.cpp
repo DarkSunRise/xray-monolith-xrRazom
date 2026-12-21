@@ -11,6 +11,8 @@
 #include "../../Include/xrRender/Kinematics.h"
 #include "xrRazom/bridge/xrr_bridge_world.h"  // xrRazom
 #include "xrRazom/bridge/xrr_bridge_session.h"  // xrRazom
+#include "xrRazom/core/xrr_capacity.h"
+#include "xrRazom/core/xrr_bench_phases.h"
 #include <unordered_set>
 
 // xrRazom: must cover the peer crow wedge (XRR_PEER_CROW_*): a crowed NPC without bones
@@ -94,7 +96,8 @@ struct SpatialSnapshot
 // admit beyond the host camera's query.
 static void xrr_add_peer_bone_spatials(xr_vector<SpatialSnapshot>& spatialsSnapshot)
 {
-	static XrrPeerAnchor s_xrr_peers[32];
+	xrr::bench::Scope timer(xrr::bench::PeerScan);
+	static XrrPeerAnchor s_xrr_peers[S3_SERVER_PEERS];
 	const u32 xrr_peer_count = xrr_peer_anchors(s_xrr_peers, _countof(s_xrr_peers));
 	if (xrr_peer_count)
 	{
@@ -183,6 +186,7 @@ void XRay::Engine::CalculateBonesThread()
 {
 	PROF_THREAD("Secondary Task 3");
 	task_stamp stamp(CRenderDevice::FrameRecord::task_bones);
+	xrr::bench::Scope bones_time(xrr::bench::Bones);
 
 	PROF_EVENT("CalculateBones", PROF_CAT(Animation));
 
@@ -252,6 +256,7 @@ void XRay::Engine::CalculateBonesThread()
 	};
 	std::sort(spatialsSnapshot.begin(), spatialsSnapshot.end(), sortFunc);
 
+	if (xrr::bench::active) xrr::bench::frame[xrr::bench::Skeletons] += spatialsSnapshot.size();
     for (const auto& snapshot : spatialsSnapshot)
         snapshot.pKin->CalculateBones(TRUE);
 }
@@ -263,6 +268,7 @@ void XRay::Engine::GameThread()
 	PROF_THREAD("Secondary Task 2");
 	PROF_EVENT("Secondary Task 2");
 	task_stamp stamp(CRenderDevice::FrameRecord::task_game);
+	xrr::bench::Scope game_time(xrr::bench::Game);
 
 	// we has granted permission to execute
 	if (g_hud)
@@ -282,6 +288,7 @@ void XRay::Engine::GameThread()
 		if (mt_Scheduler)
 		{
 			PROF_EVENT("Sheduler Deferred", PROF_CAT(GameLogic));
+			xrr::bench::Scope timer(xrr::bench::Scheduler);
             if (mt_SchedulerRT)
             {
                 xrr_on_world_pass_begin();  // xrRazom
@@ -298,6 +305,7 @@ void XRay::Engine::GameThread()
 
 	{
 		PROF_EVENT("seqParallel", PROF_CAT(GameLogic));
+		xrr::bench::Scope timer(xrr::bench::Parallel);
 		for (u32 pit = 0; pit < Device.seqParallel.size(); pit++)
 			Device.seqParallel[pit]();
 		Device.seqParallel.clear();
@@ -306,6 +314,7 @@ void XRay::Engine::GameThread()
 	// Physics contact callbacks in seqFrameMT can enter Lua. Do before GC
 	{
 		PROF_EVENT("seqFrameMT", PROF_CAT(GameLogic));
+		xrr::bench::Scope timer(xrr::bench::FrameMT);
 		Device.seqFrameMT.Process(rp_Frame);
 	}
 
@@ -314,6 +323,7 @@ void XRay::Engine::GameThread()
     static auto LuaGC = []()
     {
         PROF_EVENT("seqLuaGC", PROF_CAT(Script));
+        xrr::bench::Scope timer(xrr::bench::LuaGC);
         // Do at least once
         do
         {

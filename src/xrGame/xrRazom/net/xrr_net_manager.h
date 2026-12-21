@@ -158,6 +158,7 @@ public:
     // Host: a peer's whole departure, from the disconnect drain or where the host itself sends
     // the peer away. Its link is left alone; its close later drains as unregistered.
     void unregister_peer(u64 netid, lua_State* L, pcstr why);
+    void finish_goodbye(HSteamNetConnection conn, u64 netid, lua_State* L);
     // Host: unregisters every peer whose link the poll thread saw close.
     void drain_pending_disconnects(lua_State* L);
 
@@ -350,7 +351,7 @@ private:
     // end_session()'s steps, in teardown order: the reports and the peer notify
     // read m_is_host, which reset_session_flags() clears.
     void send_final_peer_reports(lua_State* L);
-    void notify_and_close_peer_links(lua_State* L);
+    void notify_and_close_peer_links(lua_State* L, bool orderly_leave);
     void reset_session_flags();
     void reset_session_modules();
     void reset_owned_subsystems();

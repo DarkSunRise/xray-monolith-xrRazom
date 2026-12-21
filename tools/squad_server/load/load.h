@@ -4,8 +4,11 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "../../../src/xrGame/xrRazom/core/xrr_capacity.h"
 
 using Bytes = std::vector<uint8_t>;
+inline constexpr int max_load_players = S3_SERVER_PEERS;
+enum class Scenario { idle, move, spread, split, loose, patrol };
 
 enum class XrrMsgType : uint8_t {
 #define XRR_MSG(name, jf, dir, reach, scope, short_name) name,
@@ -20,6 +23,18 @@ struct Peer {
     bool world = false, ready = false, failed = false;
     float x = 0, y = 0, z = 0;
     uint16_t avatar = 0xffff;
+    Scenario scenario = Scenario::idle;
+    uint16_t lease = 0;
+    uint64_t refill_due_ms = 0;
+    bool refill_sent = false;
+    unsigned refill_responses = 0, refill_ids = 0, lease_unique = 0, lease_conflicts = 0;
+    int player_count = 0;
+    uint64_t first_netid = 0, hold_ms = 0, hold_end_ms = 0;
+    bool tags = false, shots = false, cross = false;
+    bool is_bot(uint64_t remote) const {
+        return remote >= first_netid && remote < first_netid + 2ull * player_count &&
+               (remote - first_netid) % 2 == 0;
+    }
     uint64_t connected_ms = 0, ready_ms = 0;
     bool send(const Bytes& data, bool reliable = true);
     void log(const std::string& msg);

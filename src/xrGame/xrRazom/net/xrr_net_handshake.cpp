@@ -13,6 +13,7 @@
 #include "../core/xrr_engine_bridge.h"
 #include "../core/xrr_script_rewrite.h"
 #include "../sync/xrr_mcm_sync.h"
+#include "../sync/xrr_world_rows.h"
 #include "../sync/xrr_pstor_essentials.h"
 #include "../sync/xrr_rename_sync.h"
 #include "xrr_transport.h"
@@ -639,7 +640,7 @@ static void answer_hello(lua_State* L, HSteamNetConnection conn,
             if (!xrr::idspace::host_has_lease(peer.netid))
                 ++pending;
         const u32 total = u32(players.peers().size()) + 1;
-        const u32 required = (pending + total) * xrr::idspace::LEASE_INITIAL;
+        const u32 required = (pending + total) * xrr::idspace::host_lease_size();
         const u32 available = xrr::idspace::host_available_ids();
         Msg("[s3server] admission players=%u cap=%d available_ids=%u required_ids=%u",
             total, cap, available, required);
@@ -678,6 +679,14 @@ static void answer_hello(lua_State* L, HSteamNetConnection conn,
         return;
     }
 
+    if (xrr_server_mode() && !mgr.peer_db().can_admit_character(nick_str.c_str(), players))
+    {
+        Msg("[s3server] HELLO rejected: all %u character profiles saved or reserved", XrrPeerDb::profile_limit);
+        mgr.queue_join_notice(notice_nick, "reject", "ui_xrr_session_full");
+        SteamNetworkingSockets()->CloseConnection(conn, 0, "ui_xrr_session_full", false);
+        return;
+    }
+
     players.add_peer(peer_id, conn, nick_str.c_str());
     mgr.peer_db().ensure(nick_str.c_str(), peer_id);
     Msg("[xrRazom] HELLO accepted: peer_id=%llu nick=%s mod=v%.*s",
@@ -707,6 +716,7 @@ static pcstr hello_wait_reason(const XrrNetManager& mgr)
     if (s_test_hold_hello)                      return "test hold";
     if (!xrr_host_transition().settled())       return "the host's world is being replaced";
     if (!mgr.is_game_loaded() || !xrr_world_ready()) return "the host has no live level";
+    if (xrr_world_rows_join_busy())             return "servicing the previous world cut";
     return nullptr;
 }
 
@@ -734,6 +744,20 @@ void xrr_release_held_hellos(lua_State* L, XrrNetManager& mgr)
 {
     if (s_held_hellos->empty() || hello_wait_reason(mgr))
         return;
+    if (xrr_server_mode())
+    {
+        // A returning character can start a full cut synchronously in
+        // OnPlayerConnected. Keep the rest cancellable on disconnect and
+        // recheck the world after every answer (it may also end the session).
+        while (!s_held_hellos->empty() && !hello_wait_reason(mgr))
+        {
+            XrrRawMessage msg = std::move(s_held_hellos->front());
+            s_held_hellos->erase(s_held_hellos->begin());
+            Msg("[xrRazom] HELLO released: conn=%u — the host's world is live", msg.sender);
+            answer_hello(L, msg.sender, msg.data, mgr);
+        }
+        return;
+    }
     // Swapped out first: an answer can end the session, which clears the list.
     xr_vector<XrrRawMessage> held;
     held.swap(*s_held_hellos);

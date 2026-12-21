@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -31,6 +32,10 @@ uint64_t clock_ms() {
 
 struct Options {
     int players = 0, observers = 0, port = 0, seconds = 60, stagger = 500, drain = 250, timeout = 90;
+    Scenario scenario = Scenario::idle;
+    int capacity = 0, cohort = 0;
+    bool tags = false, shots = false, cross = false, abrupt = false, refill = false;
+    bool refill_burst = false;
     std::string profile;
 };
 
@@ -47,7 +52,23 @@ Options arguments(int argc, char** argv) {
                 throw std::runtime_error("Invalid value for " + key);
             return n;
         };
-        if (key == "--players") o.players = parse(1, 32);
+        if (key == "--players") o.players = parse(1, max_load_players);
+        else if (key == "--scenario") {
+            if (value == "idle") o.scenario = Scenario::idle;
+            else if (value == "loose") o.scenario = Scenario::loose;
+            else if (value == "patrol") o.scenario = Scenario::patrol;
+            else if (value == "move") o.scenario = Scenario::move;
+            else if (value == "spread") o.scenario = Scenario::spread;
+            else if (value == "split") o.scenario = Scenario::split;
+            else if (value == "cross") { o.scenario = Scenario::spread; o.cross = true; }
+            else throw std::runtime_error("Expected --scenario idle, loose, move, spread, split, patrol or cross");
+        }
+        else if (key == "--tags") o.tags = parse(0, 1) != 0;
+        else if (key == "--shots") o.shots = parse(0, 1) != 0;
+        else if (key == "--refill") o.refill = parse(0, 1) != 0;
+        else if (key == "--refill-burst") o.refill_burst = parse(0, 1) != 0;
+        else if (key == "--cohort") o.cohort = parse(0, 9);
+        else if (key == "--abrupt") o.abrupt = parse(0, 1) != 0;
         else if (key == "--observers") o.observers = parse(0, 1);
         else if (key == "--port") o.port = parse(1024, 65535);
         else if (key == "--seconds") o.seconds = parse(1, 600);
@@ -58,9 +79,12 @@ Options arguments(int argc, char** argv) {
         else throw std::runtime_error("Unknown option " + key);
     }
     if (!o.players || !o.port || o.profile.empty())
-        throw std::runtime_error("Required --players 1..32 --port PORT --profile QA_LOG");
-    if (o.players + o.observers > 32)
-        throw std::runtime_error("The observer occupies one of 32 slots");
+        throw std::runtime_error("Required --players 1..100 --port PORT --profile QA_LOG");
+    if (o.cross && (o.scenario != Scenario::spread || o.seconds < 40))
+        throw std::runtime_error("--scenario cross requires --seconds 40 or longer");
+    if (o.refill_burst) o.refill = true;
+    if ((o.tags || o.shots || o.refill) && o.seconds < 6)
+        throw std::runtime_error("Use --seconds 6 or longer to measure event delivery");
     std::ifstream marker("../s3-instance.txt");
     std::string role, kind;
     if (!(marker >> role >> kind) || role != "server" || kind != "qa")
@@ -70,8 +94,12 @@ Options arguments(int argc, char** argv) {
     for (std::string line; std::getline(settings, line);) {
         const std::string prefix = "xrr_host_lan_port ";
         if (line.starts_with(prefix)) port = std::stoi(line.substr(prefix.size()));
+        const std::string slots = "xrr_max_players ";
+        if (line.starts_with(slots)) o.capacity = std::stoi(line.substr(slots.size()));
     }
     if (o.port != port) throw std::runtime_error("Port must match the QA world");
+    if (o.capacity > max_load_players || o.players + o.observers > o.capacity)
+        throw std::runtime_error("Bots plus observers must fit the configured server capacity (max 100)");
     return o;
 }
 
@@ -135,6 +163,15 @@ void close(Peer& p) {
     }
 }
 
+bool goodbye(Peer& p) {
+    Bytes packet{uint8_t(XrrMsgType::PEER_GOODBYE)};
+    for (unsigned shift = 0; shift < 64; shift += 8) packet.push_back(uint8_t(p.netid >> shift));
+    if (!p.send(packet)) return false;
+    gns->FlushMessagesOnConnection(p.conn);
+    p.closing = true;
+    return true;
+}
+
 void poll(Peer& p, uint64_t now) {
     if (p.failed || p.closing || !p.conn) return;
     SteamNetConnectionInfo_t info{};
@@ -194,7 +231,13 @@ struct Metrics {
     unsigned worlds = 0, ready = 0, connected = 0, failures = 0, disconnects = 0, max_join = 0;
     uint64_t tx = 0, rx = 0, tx_bytes = 0, rx_bytes = 0, send_failures = 0;
     uint64_t player_tx = 0, player_rx = 0, ai_frames = 0, ai_updates = 0, gaps = 0, skips = 0;
-    uint64_t min_seen = 32, min_live = 32, max_ping = 0;
+    uint64_t min_seen = max_load_players, min_live = max_load_players, max_ping = 0;
+    uint64_t min_near_live = max_load_players, min_far_live = max_load_players, min_live_bots = max_load_players;
+    uint64_t near_rx = 0, far_rx = 0, near_live = 0, far_live = 0;
+    uint64_t tag_tx = 0, tag_rx = 0, remove_tx = 0, remove_rx = 0;
+    uint64_t shot_tx = 0, shot_rx = 0, event_errors = 0, crossed = 0;
+    unsigned refill_tx = 0, refill_rx = 0, refill_ok = 0, refill_ids = 0;
+    unsigned lease_unique = 0, lease_conflicts = 0;
     double gns_rx_pps = 0, gns_tx_pps = 0;
 
     explicit Metrics(const std::vector<Peer>& peers) {
@@ -207,12 +250,27 @@ struct Metrics {
             if (p.ready_ms) max_join = std::max(max_join, unsigned(p.ready_ms - p.dial_ms));
             tx += p.tx; rx += p.rx; tx_bytes += p.tx_bytes; rx_bytes += p.rx_bytes;
             send_failures += p.send_failures;
+            refill_tx += p.refill_sent;
+            refill_rx += p.refill_responses;
+            refill_ok += p.refill_sent && p.refill_responses == 1 && p.refill_ids == refill_wanted(p.lease);
+            refill_ids += p.refill_ids;
+            lease_unique += p.lease_unique;
+            lease_conflicts += p.lease_conflicts;
             const auto stats = state_stats(p);
             player_tx += stats.tx; player_rx += stats.rx;
             ai_frames += stats.ai_frames; ai_updates += stats.ai_updates;
             gaps += stats.missed; skips += stats.send_skips;
             min_seen = std::min(min_seen, stats.remote_players);
             min_live = std::min(min_live, stats.live_players);
+            min_live_bots = std::min(min_live_bots, stats.live_bots);
+            min_near_live = std::min(min_near_live, stats.near_live);
+            min_far_live = std::min(min_far_live, stats.far_live);
+            near_rx += stats.near_rx; far_rx += stats.far_rx;
+            near_live += stats.near_live; far_live += stats.far_live;
+            tag_tx += stats.tag_tx; tag_rx += stats.tag_rx;
+            remove_tx += stats.remove_tx; remove_rx += stats.remove_rx;
+            shot_tx += stats.shot_tx; shot_rx += stats.shot_rx;
+            event_errors += stats.event_errors; crossed += stats.crossed;
             SteamNetConnectionRealTimeStatus_t s{};
             if (p.connected && gns->GetConnectionRealTimeStatus(p.conn, &s, 0, nullptr) == k_EResultOK) {
                 if (s.m_nPing > 0) max_ping = std::max(max_ping, uint64_t(s.m_nPing));
@@ -226,6 +284,14 @@ struct Metrics {
         std::cout << label << " ms=" << now << " ready=" << ready << " connected=" << connected
             << " worlds=" << worlds << " failures=" << failures << " disconnects=" << disconnects
             << " max_join_ms=" << max_join << " min_seen=" << min_seen << " min_live=" << min_live
+            << " min_live_bots=" << min_live_bots << " min_near_live=" << min_near_live
+            << " min_far_live=" << min_far_live << " near_rx=" << near_rx << " far_rx=" << far_rx
+            << " near_live=" << near_live << " far_live=" << far_live << " crossed=" << crossed
+            << " tag_tx=" << tag_tx << " tag_rx=" << tag_rx << " remove_tx=" << remove_tx
+            << " remove_rx=" << remove_rx << " shot_tx=" << shot_tx << " shot_rx=" << shot_rx
+            << " event_errors=" << event_errors
+            << " refill_tx=" << refill_tx << " refill_rx=" << refill_rx << " refill_ok=" << refill_ok
+            << " refill_ids=" << refill_ids << " lease_unique=" << lease_unique << " lease_conflicts=" << lease_conflicts
             << " tx=" << tx << " rx=" << rx << " tx_bytes=" << tx_bytes << " rx_bytes=" << rx_bytes
             << " player_tx=" << player_tx << " player_rx=" << player_rx << " ai_frames=" << ai_frames
             << " ai_updates=" << ai_updates << " gaps=" << gaps << " skips=" << skips
@@ -236,19 +302,40 @@ struct Metrics {
 
 int run(const Options& o) {
     std::vector<Peer> peers(o.players);
+    const bool grid = o.scenario == Scenario::spread || o.scenario == Scenario::split ||
+                      o.scenario == Scenario::patrol;
+    const auto lease = xrr::idspace::lease_for_capacity(o.capacity);
+    const unsigned wanted = o.refill ? refill_wanted(lease) : 0;
+    // Keep the default fixtures stable. Extra cohorts exercise the cumulative
+    // campaign limit without manufacturing or editing any saved characters.
+    const uint64_t first = (grid ? 0x53334d000001ull : 0x53334c000001ull) + 0x20000ull * o.cohort;
+    const std::string prefix = o.cohort ? "S3C" + std::to_string(o.cohort) : "S3";
     for (int i = 0; i < o.players; ++i) {
         Peer& p = peers[i];
         p.id = i + 1;
-        p.nick = std::string("S3Bot") + (p.id < 10 ? "0" : "") + std::to_string(p.id);
-        p.netid = 0x53334c000001ull + uint64_t(i) * 2;
+        p.nick = prefix + (grid ? "Grid" : "Bot") + (p.id < 10 ? "0" : "") + std::to_string(p.id);
+        p.first_netid = first;
+        p.netid = first + uint64_t(i) * 2;
+        p.lease = uint16_t(lease);
+        p.scenario = o.scenario;
+        p.player_count = o.players;
+        p.tags = o.tags; p.shots = o.shots; p.cross = o.cross;
     }
     std::cout << std::fixed << std::setprecision(2) << "START players=" << o.players
         << " observers=" << o.observers << " total=" << o.players + o.observers
+        << " scenario=" << (o.cross ? "cross" : o.scenario == Scenario::split ? "split" :
+                            o.scenario == Scenario::loose ? "loose" : o.scenario == Scenario::patrol ? "patrol" :
+                            grid ? "spread" : o.scenario == Scenario::move ? "move" : "idle")
+        << " lease=" << lease << " capacity=" << o.capacity << " tags=" << o.tags
+        << " shots=" << o.shots << " cross=" << o.cross << " abrupt=" << o.abrupt
+        << " refill=" << o.refill << " refill_wanted=" << wanted
+        << " refill_burst=" << o.refill_burst << " cohort=" << o.cohort
         << " port=" << o.port << " seconds=" << o.seconds << " stagger_ms=" << o.stagger
         << " drain_ms=" << o.drain << std::endl;
     uint64_t next_launch = 0, next_sample = 0, hold = 0, hold_end = 0;
     int launched = 0;
     Metrics baseline(peers), result(peers);
+    std::vector<uint64_t> initial_ai(o.players);
     for (;;) {
         const auto now = clock_ms();
         if (launched < o.players && now >= next_launch) {
@@ -273,6 +360,18 @@ int run(const Options& o) {
         }
         if (!hold && settled == o.players) {
             hold = now;
+            for (auto& p : peers) {
+                p.hold_ms = hold;
+                p.hold_end_ms = hold + uint64_t(o.seconds) * 1000;
+                if (o.refill) {
+                    // Evenly space one request per bot across the middle half of
+                    // HOLD, leaving the last quarter for replies before RESULT.
+                    const auto duration = p.hold_end_ms - hold;
+                    p.refill_due_ms = o.refill_burst ? hold + duration / 2 :
+                        hold + duration / 4 + duration * (2 * p.id - 1) / (4 * o.players);
+                }
+                initial_ai[p.id-1] = state_stats(p).ai_updates;
+            }
             baseline = Metrics(peers);
             baseline.show("HOLD", now);
         }
@@ -281,28 +380,63 @@ int run(const Options& o) {
             result = Metrics(peers);
             result.show("RESULT", now);
             const auto dt = double(std::max<uint64_t>(1, now - hold)) / 1000.;
+            // An aggregate can hide an AI broadcast mask that only reaches
+            // the first 32 peers. Measure each connection after ramp-up.
+            uint64_t min_ai = UINT64_MAX, max_ai = 0, with_ai = 0;
+            for (const auto& p : peers) {
+                const uint64_t count = state_stats(p).ai_updates - initial_ai[p.id-1];
+                min_ai = std::min(min_ai, count);
+                max_ai = std::max(max_ai, count);
+                if (count) ++with_ai;
+            }
             std::cout << "RATES seconds=" << dt << " rx_msgs_sec=" << (result.rx - baseline.rx) / dt
                 << " tx_msgs_sec=" << (result.tx - baseline.tx) / dt
                 << " rx_bytes_sec=" << (result.rx_bytes - baseline.rx_bytes) / dt
                 << " tx_bytes_sec=" << (result.tx_bytes - baseline.tx_bytes) / dt
                 << " player_tx_sec=" << (result.player_tx - baseline.player_tx) / dt
                 << " player_rx_sec=" << (result.player_rx - baseline.player_rx) / dt
+                << " near_rx_sec=" << (result.near_rx - baseline.near_rx) / dt
+                << " far_rx_sec=" << (result.far_rx - baseline.far_rx) / dt
+                << " peers_with_ai=" << with_ai << " ai_min=" << min_ai << " ai_max=" << max_ai
                 << " ai_updates_sec=" << (result.ai_updates - baseline.ai_updates) / dt << std::endl;
             break;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
 
-    unsigned intentional = 0;
+    unsigned intentional = 0, acknowledged = 0, pending = 0;
+    std::vector<uint64_t> deadlines(o.players);
     uint64_t next_close = 0;
-    for (int left = o.players; left;) {
+    for (int left = o.players; left || pending;) {
         const auto now = clock_ms();
         gns->RunCallbacks();
-        for (auto& p : peers) poll(p, now);
-        if (now >= next_close) {
-            Peer& p = peers[--left];
-            if (p.connected && !p.failed) ++intentional;
+        for (auto& p : peers) {
+            auto& deadline = deadlines[p.id - 1];
+            if (!deadline) { poll(p, now); continue; }
+            SteamNetConnectionInfo_t info{};
+            if (gns->GetConnectionInfo(p.conn, &info) &&
+                info.m_eState == k_ESteamNetworkingConnectionState_Connected && now < deadline) continue;
+            if (info.m_eState == k_ESteamNetworkingConnectionState_ClosedByPeer &&
+                std::strcmp(info.m_szEndDebug, "s3_goodbye") == 0) {
+                ++acknowledged;
+                ++intentional;
+            } else {
+                p.log("missing goodbye acknowledgement state=" + std::to_string(int(info.m_eState)));
+                p.failed = true;
+            }
             close(p);
+            deadline = 0;
+            --pending;
+        }
+        if (left && now >= next_close) {
+            Peer& p = peers[--left];
+            if (p.connected && !p.failed && !o.abrupt && goodbye(p)) {
+                deadlines[left] = now + 3000;
+                ++pending;
+            } else {
+                if (p.connected && !p.failed && o.abrupt) ++intentional;
+                close(p);
+            }
             next_close = now + o.drain;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -311,11 +445,24 @@ int run(const Options& o) {
     // The full observer joins and exits independently. Observe.ps1 checks
     // its roster while it is in the game.
     const unsigned required = unsigned(o.players - 1);
-    const bool ok = result.ready == unsigned(o.players) && result.worlds == unsigned(o.players) &&
+    const bool events = !result.event_errors &&
+        (!o.tags || (result.tag_tx && result.tag_tx == result.remove_tx &&
+            result.tag_rx == result.tag_tx * required && result.remove_rx == result.remove_tx * required)) &&
+        (!o.shots || (result.shot_tx && result.shot_rx == result.shot_tx * required));
+    const unsigned requests = o.refill ? unsigned(o.players) : 0;
+    const bool leases = result.refill_tx == requests && result.refill_rx == requests &&
+        result.refill_ok == requests && result.refill_ids == wanted * requests &&
+        result.lease_unique == (lease + wanted) * unsigned(o.players) &&
+        !final.lease_conflicts && final.refill_rx == requests;
+    const bool ok = leases && events && result.min_live_bots == required && intentional == unsigned(o.players) &&
+        (o.abrupt || acknowledged == unsigned(o.players)) &&
+        result.ready == unsigned(o.players) && result.worlds == unsigned(o.players) &&
         !final.failures && !final.send_failures && result.min_seen >= required &&
         result.min_seen <= required + o.observers && result.min_live >= required;
     std::cout << "DRAIN elapsed_ms=" << clock_ms() - hold_end << " closed=" << intentional
-        << " disconnects=" << final.disconnects << " status=" << (ok ? "PASS" : "FAIL") << std::endl;
+        << " disconnects=" << final.disconnects << " acked=" << acknowledged
+        << " leases=" << (leases ? "PASS" : "FAIL")
+        << " events=" << (events ? "PASS" : "FAIL") << " status=" << (ok ? "PASS" : "FAIL") << std::endl;
     return ok ? 0 : 1;
 }
 } // namespace

@@ -17,6 +17,22 @@ local function save_path(name, extension)
     return getFS():update_path("$game_saves$", "") .. name .. extension
 end
 
+-- A dedicated EXE may also be started without World.ps1. Do the same
+-- header checks here before the engine reader can skip the whole roster.
+local function valid_roster(name)
+    local reader = io.open(save_path(name, ".xrr_peers"), "rb")
+    if not reader then return false end
+    local bytes = reader:read(12)
+    reader:close()
+    if not bytes or #bytes ~= 12 or bytes:sub(1, 4) ~= "XPRR" then return false end
+    local function u32(offset)
+        local a, b, c, d = bytes:byte(offset, offset + 3)
+        return a + 256 * (b + 256 * (c + 256 * d))
+    end
+    local version = u32(5)
+    return version >= 12 and version <= 20 and u32(9) <= 256
+end
+
 local function event(line)
     log("[s3server] " .. line)
     flush()
@@ -31,7 +47,8 @@ local function on_menu()
     if started or level.present() then return end
     started = true
     if new_game and not args:find("%s%-s3_load%s") then
-        if lfs.attributes(save_path(slot, ".scop")) then
+        if lfs.attributes(save_path(slot, ".scop")) or lfs.attributes(save_path(slot, ".scoc")) or
+           lfs.attributes(save_path(slot, ".xrr_peers")) or lfs.attributes(path("s3-has-players.txt")) then
             event("error s3_world exists, start with -s3_load s3_world")
             return
         end
@@ -52,6 +69,11 @@ local function on_menu()
         if not lfs.attributes(save_path(load_slot, ".scop")) or
            not lfs.attributes(save_path(load_slot, ".scoc")) then
             event("error incomplete save " .. load_slot)
+            return
+        end
+        if (lfs.attributes(save_path(load_slot, ".xrr_peers")) or
+            (load_slot == slot and lfs.attributes(path("s3-has-players.txt")))) and not valid_roster(load_slot) then
+            event("error invalid or unsupported player database")
             return
         end
         event("loading " .. load_slot)
@@ -93,13 +115,7 @@ local function complete(before)
             if before[ext] and f.modification == before[ext].modification then return false end
         end
     end
-    if files[".xrr_peers"] then
-        local reader = io.open(save_path(slot, ".xrr_peers"), "rb")
-        if not reader then return false end
-        local magic = reader:read(4)
-        reader:close()
-        if magic ~= "XPRR" then return false end
-    end
+    if files[".xrr_peers"] and not valid_roster(slot) then return false end
     return true
 end
 

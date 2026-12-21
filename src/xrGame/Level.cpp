@@ -2,6 +2,7 @@
 #include "xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
 #include "xrRazom/bridge/xrr_bridge_player.h"  // xrRazom
 #include "xrRazom/bridge/xrr_bridge_session.h"  // xrRazom
+#include "xrRazom/core/xrr_bench_phases.h"
 #include "xrEngine/FDemoRecord.h"
 #include "xrEngine/FDemoPlay.h"
 #include "xrEngine/Environment.h"
@@ -1079,6 +1080,7 @@ extern std::atomic<u32> g_prof_binder_updates;
 void CLevel::OnFrame()
 {
 	PROF_EVENT("CLevel::OnFrame()", PROF_CAT(GameLogic));
+	xrr::bench::Scope level_time(xrr::bench::LevelFrame);
     Device.SetStreamlineMarker(sl::PCLMarker::eSimulationStart);
 
     // demonized: update wallmarks before rendering
@@ -1156,10 +1158,16 @@ void CLevel::OnFrame()
         }
 	}
 
-	xrr_tick();  // xrRazom: main-thread dispatch pump, ahead of the object update
+	{
+		xrr::bench::Scope timer(xrr::bench::Network);
+		xrr_tick();  // xrRazom: main-thread dispatch pump, ahead of the object update
+	}
 
 	// Inherited update
-	inherited::OnFrame();
+	{
+		xrr::bench::Scope timer(xrr::bench::Objects);
+		inherited::OnFrame();
+	}
 #if XRCORE_PROFILER == PROFILER_OPTICK
 	PROF_TAG("stalker UpdateCL", g_prof_stalker_updates.exchange(0));
 	PROF_TAG("binder updates", g_prof_binder_updates.exchange(0));
@@ -1253,6 +1261,7 @@ void CLevel::OnFrame()
 	                                             game->GetEnvironmentGameTimeFactor());
 	if (!mt_ph_commander)
 	{
+		xrr::bench::Scope timer(xrr::bench::Scripts);
 		PROF_EVENT("m_ph_commander", PROF_CAT(Script));
 		ai().script_engine().script_process(ScriptEngine::eScriptProcessorLevel)->update();
 
@@ -1319,6 +1328,7 @@ void CLevel::script_gc()
 	PROF_TAG("lua KB", lua_gc(ai().script_engine().lua(), LUA_GCCOUNT, 0));
 	if (mt_ph_commander)
 	{
+		xrr::bench::Scope timer(xrr::bench::Scripts);
 		PROF_EVENT("m_ph_commander", PROF_CAT(Script));
 		ai().script_engine().script_process(ScriptEngine::eScriptProcessorLevel)->update();
 
@@ -1333,6 +1343,7 @@ void CLevel::script_gc()
 	}
 	if (!(psLua_ParallelGC && Device.LuaGC))
 	{
+		xrr::bench::Scope timer(xrr::bench::LuaGC);
 		PROF_EVENT("CLevel::script_gc", PROF_CAT(Script));
 		lua_gc(ai().script_engine().lua(), LUA_GCSTEP, psLUA_GCSTEP);
 	}
@@ -1749,6 +1760,8 @@ void CLevel::RemoveObject_From_4CrPr(CGameObject* pObj)
 
 void CLevel::make_NetCorrectionPrediction()
 {
+	xrr::bench::Scope timer(xrr::bench::Correction);
+	if (xrr::bench::active) xrr::bench::frame[xrr::bench::CorrectionActors] += pActors4CrPr.size();
 	m_bNeed_CrPr = false;
 	m_bIn_CrPr = true;
 	u64 NumPhSteps = physics_world()->StepsNum();
@@ -1759,6 +1772,7 @@ void CLevel::make_NetCorrectionPrediction()
 		m_dwNumSteps = 10;
 	}
 	physics_world()->Freeze();
+	const u64 before_steps = xrr::bench::active ? physics_world()->StepsNum() : 0;
 	//setting UpdateData and determining number of PH steps from last received update
 	for (CGameObject* obj : pObjects4CrPr)
 	{
@@ -1799,6 +1813,8 @@ void CLevel::make_NetCorrectionPrediction()
 		}
 	}
 	physics_world()->UnFreeze();
+	// Prediction rewinds and restores the counter. Sample before the restore.
+	if (xrr::bench::active) xrr::bench::frame[xrr::bench::CorrectionSteps] += physics_world()->StepsNum() - before_steps;
 	physics_world()->StepsNum() = NumPhSteps;
 	m_dwNumSteps = 0;
 	m_bIn_CrPr = false;

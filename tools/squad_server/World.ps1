@@ -1,10 +1,11 @@
 # Windows 10+ x64. Start stays in the foreground so the server can be supervised.
-param([Parameter(Mandatory=$true)][string]$Root, [switch]$Benchmark,
+param([Parameter(Mandatory=$true)][string]$Root, [switch]$Benchmark, [switch]$AllPoses, [switch]$ShortPrediction,
       [ValidateSet('start','save','stop','status')][string]$Action='start')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Root).Path
 if ((Get-Content "$root\s3-instance.txt" -First 1) -ne 'server') {throw 'Select a provisioned server folder.'}
 if ($Benchmark -and (Get-Content "$root\s3-instance.txt")[1] -ne 'qa') {throw 'Use a disposable QA server for load tests.'}
+if (($AllPoses -or $ShortPrediction) -and !$Benchmark) {throw 'Comparison flags require -Benchmark'}
 $app="$root\appdata"
 $status="$app\s3-status.txt"
 $cmd="$app\s3-command.txt"
@@ -31,9 +32,18 @@ if ((Test-Path "$slot.scop") -or (Test-Path "$slot.scoc") -or (Test-Path "$slot.
         if (!(Test-Path "$slot.$ext") -or !(Get-Item "$slot.$ext").Length) {throw 'Incomplete world. Restore the complete save set first.'}
     }
     if ((Test-Path $roster) -or (Test-Path "$slot.xrr_peers")) {
-        $bytes=[IO.File]::ReadAllBytes("$slot.xrr_peers")
+        $reader=[IO.BinaryReader]::new([IO.File]::OpenRead("$slot.xrr_peers"))
+        try { $bytes=$reader.ReadBytes(12) } finally { $reader.Dispose() }
         if ($bytes.Length -lt 12 -or [Text.Encoding]::ASCII.GetString($bytes,0,4) -ne 'XPRR') {
             throw 'Invalid player database header. Restore the complete save set first.'
+        }
+        $version=[BitConverter]::ToUInt32($bytes,4)
+        if ($version -lt 12 -or $version -gt 20) {
+            throw 'Unsupported player database version. Use the matching engine build.'
+        }
+        # Match XrrPeerDb::profile_limit before touching any runtime files.
+        if ([BitConverter]::ToUInt32($bytes,8) -gt 256) {
+            throw 'The player database exceeds the 256-profile load limit. Preserve this checkpoint and restore a complete supported backup.'
         }
         [IO.File]::WriteAllText($roster,'1')
     }
@@ -46,6 +56,8 @@ if (Test-Path $status) {
 [IO.File]::WriteAllText($cmd,'')
 $argsGame="-nointro -no_focus -silent_error_mode -s3_server $boot"
 if ($Benchmark) {$argsGame+=' -s3_bench'}
+if ($AllPoses) {$argsGame+=' -s3_all_poses'}
+if ($ShortPrediction) {$argsGame+=' -s3_short_prediction'}
 $oldDriver=$env:ALSOFT_DRIVERS
 try {
     $env:ALSOFT_DRIVERS='null'
@@ -54,6 +66,12 @@ try {
     $env:ALSOFT_DRIVERS=$oldDriver
 }
 "Server PID $($p.Id) $boot"
+if ($Benchmark) {
+    # Bind comparison flags to a particular process, even if a PID is reused.
+    $stamp=$p.StartTime.ToUniversalTime().Ticks
+    $metadata="$($p.Id) $stamp short_prediction=$([int]$ShortPrediction.IsPresent) all_poses=$([int]$AllPoses.IsPresent)"
+    [IO.File]::WriteAllText("$app\s3-benchmark.txt",$metadata,[Text.Encoding]::ASCII)
+}
 $n=0
 do {
     $done=$p.WaitForExit(1000)

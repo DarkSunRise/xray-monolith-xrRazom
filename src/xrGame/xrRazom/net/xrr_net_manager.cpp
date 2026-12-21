@@ -91,6 +91,8 @@
 #include <steam/isteamfriends.h>
 #include <algorithm>
 #include <random>
+#include "../core/xrr_population_probe.h"
+#include "../core/xrr_bench_phases.h"
 
 XrrNetManager* XrrNetManager::s_instance = nullptr;
 
@@ -385,6 +387,10 @@ void XrrNetManager::drain_pending_disconnects(lua_State* L)
 {
     xr_vector<u32> discs;
     m_link.take_disconnects(discs);
+    // A disconnect releases locks and broadcasts vacancies. Exclude every
+    // departing peer before processing the first member of a close batch.
+    for (u32 conn : discs)
+        if (const u64 id = m_players.netid_by_conn(conn)) m_players.mark_departing(id);
     for (u32 conn_raw : discs)
     {
         const HSteamNetConnection conn = static_cast<HSteamNetConnection>(conn_raw);
@@ -403,6 +409,17 @@ void XrrNetManager::drain_pending_disconnects(lua_State* L)
         }
         unregister_peer(netid, L, "link closed");
     }
+}
+
+void XrrNetManager::finish_goodbye(HSteamNetConnection conn, u64 netid, lua_State* L)
+{
+    // The reliable stream reaches this point after the peer's final reports.
+    // Remove it from all fan-outs *before* acknowledging via the transport.
+    if (!netid || m_players.conn_by_netid(netid) != conn) return;
+    xrr_host_transition().drop_conn(conn);
+    xrr_drop_held_hello(conn);
+    unregister_peer(netid, L, "graceful exit");
+    SteamNetworkingSockets()->CloseConnection(conn, k_ESteamNetConnectionEnd_App_Generic, "s3_goodbye", false);
 }
 
 void XrrNetManager::unregister_peer(u64 netid, lua_State* L, pcstr why)
@@ -472,8 +489,10 @@ void XrrNetManager::pull_inbound_messages()
     if (m_is_host)
         xrr_release_held_hellos(lua_state(), *this);
     {
-        SteamNetworkingMessage_t* msgs[64];
-        int count = m_link.receive_host(msgs, 64);
+        // At 100 active players, one delayed frame can exceed 64 messages.
+        // Bound each pull while giving the pose coalescer room to catch up.
+        SteamNetworkingMessage_t* msgs[256];
+        int count = m_link.receive_host(msgs, xrr_server_mode() ? 256 : 64);
         for (int i = 0; i < count; ++i)
         {
             auto* msg = msgs[i];
@@ -683,6 +702,7 @@ void xrr_server_load_tick(u32 interval_us, u32 work_us, bool paused)
     if (!last_ms) last_ms = now;
     intervals[count] = interval_us;
     work[count++] = work_us;
+    xrr::bench::sample(now, count, work_us, now - last_ms >= 1000 || count == _countof(intervals));
     if (now - last_ms < 1000 && count < _countof(intervals)) return;
     auto* mgr = XrrNetManager::get();
     if (mgr && mgr->is_host())
@@ -702,6 +722,7 @@ void xrr_server_load_tick(u32 interval_us, u32 work_us, bool paused)
             pos += xr_sprintf(data + pos, sizeof(data) - pos, " %u/%u", intervals[i], work[i]);
         Msg("[s3bench] ms=%u peers=%u ready=%u alive=%u ids=%u samples%s",
             now, u32(players->peers().size()), ready, alive, xrr::idspace::host_available_ids(), data);
+        xrr_population_probe(*mgr, now);
         xrLogger::FlushLog();
     }
     count = 0;
@@ -1604,8 +1625,9 @@ const xr_vector<HSteamNetConnection>& XrrNetManager::ready_conns(
         // so the fan-out reports it as a failed send.
         if (info.departing) continue;
         if (exclude != k_HSteamNetConnection_Invalid && info.conn == exclude) continue;
-        if (reach == XrrReach::Ready && !m_players.is_ready(info.netid)) continue;
-        if (reach == XrrReach::World && !m_players.is_world_reachable(info.netid)) continue;
+        const bool ready = info.ready();
+        if (reach == XrrReach::Ready && !ready) continue;
+        if (reach == XrrReach::World && !ready && !info.world) continue;
         conns.push_back(info.conn);
     }
     return conns;
@@ -1859,8 +1881,10 @@ void XrrNetManager::end_session()
 
     lua_State* const L = lua_state();
 
+    const bool orderly_leave = !m_is_host && m_link.is_lan() && m_link.is_peer_connected() &&
+        is_join_complete() && !xrr_proxy_host_avatar_host_id(this);
     send_final_peer_reports(L);
-    notify_and_close_peer_links(L);
+    notify_and_close_peer_links(L, orderly_leave);
     reset_session_flags();
     // After the role is cleared: the level steps run as for a solo world that goes on.
     end_world("session end", "session end");
@@ -1893,7 +1917,7 @@ void XrrNetManager::send_final_peer_reports(lua_State* L)
     xrr_dump_possession_telemetry("session end");
 }
 
-void XrrNetManager::notify_and_close_peer_links(lua_State* L)
+void XrrNetManager::notify_and_close_peer_links(lua_State* L, bool orderly_leave)
 {
     xr_vector<HSteamNetConnection> conns;
     if (m_is_host)
@@ -1922,7 +1946,7 @@ void XrrNetManager::notify_and_close_peer_links(lua_State* L)
     if (!m_is_host)
         XrrMcmSync::end_session();
 
-    m_link.close_session(m_is_host, conns);
+    m_link.close_session(m_is_host, conns, orderly_leave);
 }
 
 void XrrNetManager::reset_session_flags()

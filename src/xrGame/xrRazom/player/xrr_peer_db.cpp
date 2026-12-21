@@ -1,5 +1,7 @@
 #include "stdafx.h"
 #include "xrr_peer_db.h"
+#include "xrr_player_manager.h"
+#include "../core/xrr_server_mode.h"
 #include "../net/xrr_net_rpc.h"
 #include "../sync/xrr_peer_pstor.h"
 #include "../sync/xrr_peer_mdata.h"
@@ -273,6 +275,31 @@ bool XrrPeerDb::has_any_character() const
     return false;
 }
 
+u32 XrrPeerDb::character_count() const
+{
+    u32 count = 0;
+    for (const auto& kv : m_db)
+        if (kv.second.has_character) ++count;
+    return count;
+}
+
+bool XrrPeerDb::can_admit_character(pcstr nickname, const XrrPlayerManager& players) const
+{
+    const PeerPlayerData* existing = find(nickname);
+    if (existing && existing->has_character) return true;
+
+    // Every accepted HELLO without a character can still create one. Counting
+    // the live roster releases a pending slot on disconnect, even if an empty
+    // PeerDb entry remains. Saved characters already count, including offline.
+    u32 claimed = character_count();
+    for (const auto& peer : players.peers())
+    {
+        const PeerPlayerData* pd = find(peer.nickname.c_str());
+        if (!pd || !pd->has_character) ++claimed;
+    }
+    return claimed < profile_limit;
+}
+
 void XrrPeerDb::save(pcstr save_name, u16 host_car, u8 host_seat) const
 {
     if (!save_name || !save_name[0]) return;
@@ -283,7 +310,14 @@ void XrrPeerDb::save(pcstr save_name, u16 host_car, u8 host_seat) const
     string_path full_path;
     FS.update_path(full_path, "$game_saves$", sidecar);
 
-    if (!has_any_character() && host_seat == 0)
+    const u32 count = character_count();
+    if (xrr_server_mode() && count > profile_limit)
+    {
+        // Check before w_open can truncate a previously readable sidecar.
+        Msg("! [xrRazom][PeerDb] Refusing to save %u profiles above the limit of %u", count, profile_limit);
+        return;
+    }
+    if (count == 0 && host_seat == 0)
     {
         // A stale sidecar would resurrect a previous session's peers.
         if (FS.exist(full_path))
@@ -297,10 +331,6 @@ void XrrPeerDb::save(pcstr save_name, u16 host_car, u8 host_seat) const
         Msg("! [xrRazom][PeerDb] Failed to open '%s' for writing", full_path);
         return;
     }
-
-    u32 count = 0;
-    for (const auto& kv : m_db)
-        if (kv.second.has_character) ++count;
 
     file->w_u32(XRR_PEERS_MAGIC);
     file->w_u32(XRR_PEERS_VERSION);
@@ -508,7 +538,7 @@ void XrrPeerDb::load(pcstr save_name)
             full_path, version, XRR_PEERS_VERSION);
 
     u32 count = file->r_u32();
-    if (count > 256)
+    if (count > profile_limit)
     {
         Msg("! [xrRazom][PeerDb] '%s' peer_count=%u exceeds limit, skipping", full_path, count);
         FS.r_close(file);

@@ -2,11 +2,16 @@
 #include "xrr_peer_data.h"
 #include <unordered_map>
 
+class XrrPlayerManager;
+
 // Host-side database of peer player state, surviving disconnect and level
 // transition. Keyed by lowercase nickname: the stable identity across reconnects.
 class XrrPeerDb
 {
 public:
+    static constexpr u32 profile_limit = 256;
+    bool can_admit_character(pcstr nickname, const XrrPlayerManager& players) const;
+
     PeerPlayerData*       find(pcstr nickname);
     const PeerPlayerData* find(pcstr nickname) const;
     bool                  has(pcstr nickname) const;
@@ -64,6 +69,7 @@ public:
     static xr_string to_lower(pcstr text);
 
 private:
+    u32 character_count() const;
     Map m_db;
     u16 m_loaded_host_car{ u16(-1) };
     u8  m_loaded_host_seat{ 0 };

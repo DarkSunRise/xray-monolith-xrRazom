@@ -31,6 +31,10 @@ extern int g_xrr_rows_drop_chunk;
 // closed the connection: nothing more may go to it.
 bool xrr_world_rows_send(HSteamNetConnection conn, u64 netid);
 
+// Dedicated host: leave a game frame between costly joins. Checked before
+// answering HELLO or starting character selection, never mid-transfer.
+bool xrr_world_rows_join_busy();
+
 // Host: after WORLD_CREATE has gone out. Frees the cut unless a batch holds it.
 void xrr_world_rows_cut_done();
 

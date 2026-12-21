@@ -34,6 +34,7 @@
 #include "../sync/xrr_item_snapshot.h"
 #include "../sync/xrr_item_se_data.h"
 #include "../sync/xrr_world_seed.h"
+#include "../sync/xrr_world_rows.h"
 #include "../sync/xrr_achievement_sync.h"
 #include "../sync/xrr_route_sync.h"
 #include "../sync/xrr_encyclopedia_sync.h"
@@ -59,6 +60,7 @@
 #include "xrr_transport.h"
 #include "xrr_dispatch_ctx.h"
 #include <unordered_map>
+#include <unordered_set>
 
 void xrr_handle_npc_weapon_change (XrrDown& down);
 bool xrr_dispatch_alife_up        (XrrMsgType type, XrrUp& up);
@@ -1224,6 +1226,13 @@ static void dispatch_residual_up(XrrMsgType type, XrrUp& up)
 {
     switch (type)
     {
+    case XrrMsgType::PEER_GOODBYE:
+    {
+        const u64 claimed = up.rd.r_u64();
+        if (up.rd.good() && !up.rd.remaining() && xrr_sent_by(up, claimed, "PEER_GOODBYE"))
+            up.host.net.finish_goodbye(up.conn, up.sender, up.L);
+        return;
+    }
     case XrrMsgType::PEER_QUICKSAVE_REQUEST:      handle_peer_quicksave_request(up); return;
     case XrrMsgType::PEER_LOAD_LAST_SAVE_REQUEST: handle_peer_load_last_save_request(up); return;
     case XrrMsgType::SLEEP_REQUEST:               handle_peer_sleep_request(up); return;
@@ -1748,13 +1757,52 @@ void XrrRpcDispatcher::dispatch_pending(lua_State* L)
     bool did_defer = false;
     const DWORD t0 = GetTickCount();
 
+    static constexpr u8 select_type = static_cast<u8>(XrrMsgType::PEER_CHARACTER_SELECT);
+    if (coalescing_host && xrr_world_rows_join_busy())
+    {
+        // A cut ran in this or the previous dedicated frame. Use the existing
+        // backlog for waiting joins, after other connections' regular traffic.
+        // Once a sender is held, its entire remaining FIFO follows it, including
+        // any save reports and the final goodbye. No extra long-lived queue.
+        std::unordered_set<HSteamNetConnection> blocked;
+        xr_vector<XrrRawMessage> waiting;
+        auto hold_joins = [&](xr_vector<XrrRawMessage>& queue)
+        {
+            for (auto& msg : queue)
+            {
+                if (msg.data.empty()) continue;
+                if (msg.data[0] == select_type) blocked.insert(msg.sender);
+                else if (blocked.find(msg.sender) == blocked.end()) continue;
+                waiting.push_back(std::move(msg));
+                msg.data.clear();
+            }
+        };
+        hold_joins(m_deferred);
+        hold_joins(msgs);
+        if (!waiting.empty())
+        {
+            // Still owned by m_deferred if another handler flushes this frame.
+            m_deferred.reserve(m_deferred.size() + msgs.size() + waiting.size());
+            for (auto& msg : msgs)
+                if (!msg.data.empty()) m_deferred.push_back(std::move(msg));
+            msgs.clear();
+            for (auto& msg : waiting) m_deferred.push_back(std::move(msg));
+        }
+    }
+
+    const auto out_of_budget = [&](u8 type)
+    {
+        return GetTickCount() - t0 >= DISPATCH_BUDGET_MS
+            || (type == select_type && coalescing_host && xrr_world_rows_join_busy());
+    };
+
     // Backlog first: it precedes this frame's arrivals on the wire.
     size_t def_done = 0;
     xr_vector<u8> payload;   // buffers rotate through here — no free per message
     for (; def_done < m_deferred.size(); ++def_done)
     {
         if (m_deferred[def_done].data.empty()) continue;
-        if (GetTickCount() - t0 >= DISPATCH_BUDGET_MS) { did_defer = true; break; }
+        if (out_of_budget(m_deferred[def_done].data[0])) { did_defer = true; break; }
         // Taken out of the container before dispatching, and size() re-read every
         // iteration: a handler may reach flush() or purge_type().
         const HSteamNetConnection sender = m_deferred[def_done].sender;
@@ -1773,7 +1821,7 @@ void XrrRpcDispatcher::dispatch_pending(lua_State* L)
             auto& msg = msgs[i];
             if (msg.data.empty()) continue;
 
-            if (GetTickCount() - t0 >= DISPATCH_BUDGET_MS)
+            if (out_of_budget(msg.data[0]))
             {
                 for (size_t rest = i; rest < msgs.size(); ++rest)
                 {
@@ -1812,7 +1860,7 @@ void XrrRpcDispatcher::dispatch_pending(lua_State* L)
             }
         m_deferred.swap(keep);
     }
-    xrr_stats().dispatch_msgs += static_cast<u32>(backlog_at_start + msgs.size());
+    xrr_stats().dispatch_msgs += probe_inb_total;
 
     if (g_xrr_rpc_stats)
     {

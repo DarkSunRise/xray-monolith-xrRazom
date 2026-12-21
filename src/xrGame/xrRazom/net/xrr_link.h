@@ -34,7 +34,8 @@ public:
     bool connect_steam(u64 host_steam64, u16 virtual_port);
     bool connect_lan(pcstr addr_port);
 
-    void close_session(bool hosting, const xr_vector<HSteamNetConnection>& peer_conns);
+    void close_session(bool hosting, const xr_vector<HSteamNetConnection>& peer_conns,
+                       bool orderly_leave);
 
     bool is_listening()      const { return m_server.is_socket_open(); }
     bool is_peer_connected() const { return m_client.is_connected(); }

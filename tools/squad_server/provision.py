@@ -93,12 +93,12 @@ if __name__ == '__main__':
     parser.add_argument('--role', choices=['server','client','test','load'], required=True)
     parser.add_argument('--port', type=int, default=28751)
     parser.add_argument('--max-players', type=int, default=4,
-                        help='Server only. Experimental above 4, absolute maximum 32.')
+                        help='Server only. Experimental above 4, absolute maximum 100.')
     parser.add_argument('--nick')
     a = parser.parse_args()
     base, root = a.game.resolve(strict=True), a.dest.resolve()
-    if not 1 <= a.max_players <= 32 or (a.role == 'client' and a.max_players != 4):
-        parser.error('Use --max-players 1..32 only on a server or test group')
+    if not 1 <= a.max_players <= 100 or (a.role == 'client' and a.max_players != 4):
+        parser.error('Use --max-players 1..100 only on a server or test group')
     if not (base/'db/files.db0').is_file() or not (base/'gamedata/scripts/zcc_casual_coop.script').is_file():
         parser.error('Use the Game folder of an installed Squad3 MT beta 2')
     if not 1024 <= a.port <= 65535 or not re.fullmatch(r'[A-Za-z]:[\\/][A-Za-z0-9._\\/,-]+',str(root)):

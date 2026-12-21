@@ -21,6 +21,7 @@
 #include "console_vars.h"
 #include "../xrengine/device.h"
 #include "../xrengine/defines.h"
+#include "../xrGame/xrRazom/core/xrr_bench_phases.h"
 #include "../xrcdb/xr_area.h"
 #include "../xrcore/fs_internal.h"
 #ifdef	DEBUG
@@ -291,7 +292,12 @@ void CPHWorld::OnFrame()
 	//DBG_DrawStatBeforeFrameStep();
 #endif
 	Device().StatPhysics()->Physics.Begin();
-	FrameStep(Device().fTimeDelta);
+	{
+		xrr::bench::Scope timer(xrr::bench::Physics);
+		const u64 before_steps = xrr::bench::active ? m_steps_num : 0;
+		FrameStep(Device().fTimeDelta);
+		if (xrr::bench::active) xrr::bench::frame[xrr::bench::PhysicsSteps] += m_steps_num - before_steps;
+	}
 	Device().StatPhysics()->Physics.End();
 #ifdef DEBUG
 	//DBG_DrawStatAfterFrameStep();

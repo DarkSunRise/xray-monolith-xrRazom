@@ -25,6 +25,10 @@ void xrr_apply_se_blob_replace(XrrReader& rd, u16 id);
 // inside the host's save load, before the m_data prime.
 xr_vector<u8> xrr_capture_item_se_blob(u16 item_id, bool for_cut = false);
 
+// A world cut visits every row. Reuse storage only, rebuilding the entire
+// Lua sidecar on each call. Returns false when this row has no entries.
+bool xrr_capture_cut_se_blob(u16 item_id, XrrWriter& scratch);
+
 // A capture before this machine's m_data prime carries no m_data pair, which states nothing.
 bool xrr_se_blob_states_mdata(const xr_vector<u8>& blob);
 
