@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "pch_script.h"
 #include "xrr_peer_proxy.h"
+#include "../core/xrr_server_mode.h"
 #include "../net/xrr_net_manager.h"
 #include "../sync/xrr_alife_send.h"
 #include "../core/xrr_buf.h"
@@ -349,7 +350,9 @@ void xrr_proxy_emit_join_sync_to(u64 peer_netid)
     const u32 squads = xrr::squadrows::host_add_join_bulk(host->net.online_bulk());
     bulk_count += squads;
 
-    if (bulk_add_host_actor(*host, peer_netid))
+    // Keep the bulk source netid for transport. A simulation anchor has no
+    // playable identity, so never mint a wire id or materialise a peer dummy.
+    if (!xrr_server_mode() && bulk_add_host_actor(*host, peer_netid))
         ++bulk_count;
 
     host->net.online_bulk().flush();
@@ -479,7 +482,8 @@ static void restore_peer_session_state(XrrHost& host, u64 peer_netid, u16 proxy_
     if (pd)
         host.net.dummies().set_armor(peer_netid, pd->armor_section.c_str());
 
-    xrr_player_sync_send_full(peer_netid);
+    if (!xrr_server_mode())
+        xrr_player_sync_send_full(peer_netid);
 }
 
 void xrr_proxy_spawn(u64 peer_netid, pcstr nickname, pcstr visual,

@@ -723,7 +723,19 @@ BOOL CActor::net_Spawn(CSE_Abstract* DC)
 	if (E->s_flags.test(M_SPAWN_OBJECT_LOCAL) && E->s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
 	{
 		if (xrr_server_mode())
+		{
+			// A-Life and the Lua binder still own object zero. Remove its body
+			// using the same physical detach as a passenger entering a car.
+			auto* movement = character_physics_support()->movement();
+			if (movement->CharacterExist())
+				movement->DestroyCharacter();
+			setEnabled(FALSE);
+			setVisible(FALSE);
 			SpatialComponent->spatial.type &= ~STYPE_VISIBLEFORAI;
+			Msg("[s3server] anchor id=%u body=%d enabled=%d visible=%d ai=%d", unsigned(ID()),
+				int(movement->CharacterExist()), int(!!getEnabled()), int(!!getVisible()),
+				int(!!(SpatialComponent->spatial.type & STYPE_VISIBLEFORAI)));
+		}
 		xrr_on_local_actor_net_spawned();
 	}
 

@@ -198,7 +198,10 @@ float CActorCondition::GetZoneMaxPower(ALife::EHitType hit_type) const
 void CActorCondition::UpdateCondition()
 {
 	if (xrr_server_mode() && object().ID() == 0)
+	{
+		SetHealth(1.f);
 		return;
+	}
 
 	// xrRazom: wounded co-op — catch health a script wrote past the staged-delta
 	// pipeline below. Ahead of the early-outs: a lethal write leaves g_Alive()

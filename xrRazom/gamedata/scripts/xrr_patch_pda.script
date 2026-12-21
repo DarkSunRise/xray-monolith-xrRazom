@@ -358,6 +358,7 @@ function on_ranking_request(conn, actor_rank)
     local max_top = pda.get_rankings_array_size() or 100
     local sim = alife()
     if not sim then return end
+    local server_only = (" " .. command_line() .. " "):find("%s%-s3_server%s") ~= nil
 
     local entries = {}
     for i = 1, max_top do
@@ -374,7 +375,7 @@ function on_ranking_request(conn, actor_rank)
                 rank_name = ranks.get_obj_rank_name(av),
                 rep_name  = string.gsub(utils_obj.get_reputation_name(av:character_reputation()), "st_reputation_", ""),
             }
-        else
+        elseif not server_only or id ~= AC_ID then
             local se = (id == 0) and sim:actor() or sim:object(id)
             if se then
                 local is_me = (id == 0)
@@ -396,7 +397,7 @@ function on_ranking_request(conn, actor_rank)
     -- id), the host actor and the avatars. The requester's own avatar mirrors its rank,
     -- so the strict > never counts it.
     local place = 1
-    if db.actor and db.actor:character_rank() > actor_rank then place = place + 1 end
+    if not server_only and db.actor and db.actor:character_rank() > actor_rank then place = place + 1 end
     for id in pairs(db.offline_objects) do
         local se = id ~= 65535 and sim:object(id)
         if se and IsStalker(nil, se:clsid()) and se:alive()

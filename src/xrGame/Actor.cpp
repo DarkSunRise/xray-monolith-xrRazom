@@ -1142,6 +1142,11 @@ float CActor::currentFOV()
 void CActor::UpdateCL()
 {
 	PROF_EVENT("CActor UpdateCL", PROF_CAT(GameLogic));
+	if (xrr_server_mode() && this == g_actor)
+	{
+		inherited::UpdateCL();
+		return;
+	}
 	if (g_Alive() && Level().CurrentViewEntity() == this)
 	{
 		if (CurrentGameUI() && (!CurrentGameUI()->TopInputReceiver() || (CurrentGameUI()->TopInputReceiver() && !CurrentGameUI()->TopInputReceiver()->StopAnyMove())) && !m_holder)
@@ -1861,6 +1866,19 @@ void CActor::shedule_Update(u32 DT)
 {
 	PROF_EVENT("CActor shedule_Update", PROF_CAT(GameLogic));
 	setSVU(OnServer());
+	if (xrr_server_mode() && this == g_actor)
+	{
+		// Keep script callbacks and A-Life alive without running local
+		// locomotion, proximity pickup, animation or HUD interactions.
+		inherited::shedule_Update(DT);
+		auto* movement = character_physics_support()->movement();
+		if (movement->CharacterExist())
+			movement->DestroyCharacter();
+		setEnabled(FALSE);
+		setVisible(FALSE);
+		SpatialComponent->spatial.type &= ~STYPE_VISIBLEFORAI;
+		return;
+	}
 	//.	UpdateInventoryOwner			(DT);
 
 	if (IsFocused())

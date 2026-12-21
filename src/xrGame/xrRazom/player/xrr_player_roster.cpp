@@ -2,6 +2,7 @@
 #include "pch_script.h"
 
 #include "xrr_player_roster.h"
+#include "../core/xrr_server_mode.h"
 #include "xrr_peer_data.h"
 #include "xrr_player_manager.h"
 
@@ -58,7 +59,8 @@ void send_table(XrrHost& host)
 {
     xr_vector<RosterEntry>& table = s_session->table;
     table.clear();
-    table.push_back({ host.net.get_my_snetid(), 0 });
+    if (!xrr_server_mode())
+        table.push_back({ host.net.get_my_snetid(), 0 });
     XrrPlayerManager* pm = host.net.get_player_manager();
     for (const auto& peer : pm->peers())
     {

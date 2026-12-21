@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "pch_script.h"
 #include "xrr_player_sync.h"
+#include "xrr_peer_proxy.h"
+#include "../core/xrr_server_mode.h"
 #include "xrr_emote.h"
 #include "entity_alive.h"
 #include "../mirror/xrr_mirror_helpers.h"
@@ -586,8 +588,24 @@ static void player_sync_tick(Role& role)
     st.baseline_valid = true;
 }
 
-void xrr_player_sync_host_tick(XrrHost& host) { player_sync_tick(host); }
-void xrr_player_sync_peer_tick(XrrPeer& peer) { player_sync_tick(peer); }
+void xrr_player_sync_host_tick(XrrHost& host)
+{
+    // Client state is relayed separately. The host's own actor has no network
+    // counterpart in server mode, including for player push detection.
+    if (!xrr_server_mode())
+        player_sync_tick(host);
+}
+void xrr_player_sync_peer_tick(XrrPeer& peer)
+{
+    // Normally the first inbound PLAYER_STATE triggers our reliable seed. A
+    // lone client on an unattended host never receives one. This tick runs
+    // after the join hold, when a playable host would already have an avatar.
+    auto& st = s_player_sync;
+    if (!st.sent_initial_full_to_host && !peer.net.pending_restore().has_pending() &&
+        !xrr_proxy_host_avatar_host_id(&peer.net))
+        st.sent_initial_full_to_host = xrr_player_sync_send_full(0);
+    player_sync_tick(peer);
+}
 
 // Everything but the weapon is read live from the local actor. weapon_item_id
 // 0xFFFF = none.
@@ -968,7 +986,11 @@ static void poll_equipped(Role& role)
     st.last_worn_light_id    = st.worn_light_id;
 }
 
-void xrr_player_sync_host_poll_equipped(XrrHost& host) { poll_equipped(host); }
+void xrr_player_sync_host_poll_equipped(XrrHost& host)
+{
+    if (!xrr_server_mode())
+        poll_equipped(host);
+}
 void xrr_player_sync_peer_poll_equipped(XrrPeer& peer) { poll_equipped(peer); }
 
 // Recovery only: ITEM_INTENT carries live changes. False only for a failed send:
