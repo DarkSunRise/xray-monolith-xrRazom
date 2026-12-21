@@ -24,6 +24,7 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "inventory_item.h"
+#include "Inventory.h"
 #include "InventoryOwner.h"
 #include "PhysicsShellHolder.h"
 #include "ai_object_location.h"
@@ -507,6 +508,21 @@ static void peer_on_weapon_reload(XrrPeer& peer, u16 weapon_id, u16 new_ammo_ela
 
     if (box_id != 0 && box_count > 0)
         send_inv_item_mutate_count(peer, static_cast<u32>(box_id), box_count);
+}
+
+void xrr_flush_peer_magazines(XrrPeer& peer)
+{
+    // Scripted magazine edits can bypass both ReloadMagazine and FireEnd.
+    // Send only mutations of existing owned weapons, never replace the roster.
+    if (!g_pGameLevel || !g_pGameLevel->bReady || peer.net.pending_restore().has_pending()) return;
+    CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
+    if (!actor || !actor->g_Alive()) return;
+    for (CInventoryItem* item : actor->inventory().m_all)
+    {
+        CWeaponMagazined* gun = item ? smart_cast<CWeaponMagazined*>(&item->object()) : nullptr;
+        if (gun && !gun->getDestroy())
+            peer_on_weapon_reload(peer, gun->ID(), u16(gun->GetAmmoElapsed()), gun->GetAmmoType(), 0, 0);
+    }
 }
 
 void xrr_on_weapon_reload(u16 weapon_id, u16 new_ammo_elapsed, u8 ammo_type,
