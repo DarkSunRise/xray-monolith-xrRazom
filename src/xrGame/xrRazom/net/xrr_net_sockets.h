@@ -20,9 +20,9 @@ public:
     ~XrrServer() { close_listen_socket(); }
 
     bool open_listen_socket(u16 virtual_port = 0,
-                            PFN_SteamNetConnectionStatusChanged callback = nullptr);
+                            FnSteamNetConnectionStatusChanged callback = nullptr);
     bool open_listen_socket_ip(u16 port,
-                               PFN_SteamNetConnectionStatusChanged callback = nullptr);
+                               FnSteamNetConnectionStatusChanged callback = nullptr);
 
     bool is_socket_open()    const;
     void close_listen_socket();
@@ -41,9 +41,9 @@ public:
     ~XrrClient() { disconnect(); }
 
     bool connect(const SteamNetworkingIdentity& host_identity, u16 virtual_port = 0,
-                 PFN_SteamNetConnectionStatusChanged callback = nullptr);
+                 FnSteamNetConnectionStatusChanged callback = nullptr);
     bool connect_ip(pcstr addr_port,
-                    PFN_SteamNetConnectionStatusChanged callback = nullptr);
+                    FnSteamNetConnectionStatusChanged callback = nullptr);
 
     bool is_connected() const;
     // linger flushes queued reliable data before closing; a clean leave needs it,

@@ -14,7 +14,7 @@ static int add_send_opts(SteamNetworkingConfigValue_t* opts, int count)
 }
 
 bool XrrServer::open_listen_socket(u16 virtual_port,
-                                   PFN_SteamNetConnectionStatusChanged callback)
+                                   FnSteamNetConnectionStatusChanged callback)
 {
     SteamNetworkingConfigValue_t opts[1 + XRR_NET_SEND_OPTS];
     int count = 0;
@@ -42,7 +42,7 @@ void XrrServer::close_listen_socket()
 }
 
 bool XrrServer::open_listen_socket_ip(u16 port,
-                                       PFN_SteamNetConnectionStatusChanged /*callback*/)
+                                       FnSteamNetConnectionStatusChanged /*callback*/)
 {
     SteamNetworkingIPAddr localAddr;
     localAddr.Clear();
@@ -82,7 +82,7 @@ bool xrr_parse_ip_addr(pcstr addr_port, SteamNetworkingIPAddr& out)
 }
 
 bool XrrClient::connect(const SteamNetworkingIdentity& host_identity, u16 virtual_port,
-                        PFN_SteamNetConnectionStatusChanged callback)
+                        FnSteamNetConnectionStatusChanged callback)
 {
     SteamNetworkingConfigValue_t opts[1 + XRR_NET_SEND_OPTS];
     int count = 0;
@@ -96,7 +96,7 @@ bool XrrClient::connect(const SteamNetworkingIdentity& host_identity, u16 virtua
 }
 
 bool XrrClient::connect_ip(pcstr addr_port,
-                            PFN_SteamNetConnectionStatusChanged /*callback*/)
+                            FnSteamNetConnectionStatusChanged /*callback*/)
 {
     SteamNetworkingIPAddr addr;
     if (!xrr_parse_ip_addr(addr_port, addr))
