@@ -40,6 +40,8 @@ python tools/squad_server/load/analyze.py "$qa\results\burst-32" --json "$qa\res
 .\tools\squad_server\World.ps1 -Root "$qa\server" -Action stop
 ```
 
+For the disconnect trace, start the same world again, wait for readiness and repeat with `-Label trace -Players 32 -Stagger 650 -Seconds 30`. Analyze the trace-32 directory. When the connection handle on a failed send matches a ClosedByPeer callback, `ms_since_same_peer_close` reports the offset from that callback. Negative values mean the send failed before the callback was logged. Unmatched errors remain in the report. Stop the world when finished.
+
 ## Reading the results
 
 - The generator keeps each avatar near spawn with a changing view direction at 60 ms intervals. It validates snapshot structure, sizes and packed CRC. All content checks stay enabled. It uses the full QA client's fingerprints and omits the per-file diagnostics. It does not instantiate the world, run client Lua, fight or manage inventories. See [transport details](TRANSPORT.md).

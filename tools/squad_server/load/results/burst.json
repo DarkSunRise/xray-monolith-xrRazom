@@ -1,0 +1,73 @@
+[
+  {
+    "players": 32,
+    "hold_s": 30.0,
+    "stagger_ms": 100,
+    "strict_status": "FAIL",
+    "server_send_failures": [
+      {
+        "ms_since_result": 1306,
+        "message": "NPC_SHOTS",
+        "code": 3
+      },
+      {
+        "ms_since_result": 2076,
+        "message": "AI_ANIM",
+        "code": 3
+      },
+      {
+        "ms_since_result": 2076,
+        "message": "AI_ANIM",
+        "code": 3
+      },
+      {
+        "ms_since_result": 2332,
+        "message": "ZONE_STATE",
+        "code": 8
+      },
+      {
+        "ms_since_result": 2821,
+        "message": "ZONE_STATE",
+        "code": 3
+      },
+      {
+        "ms_since_result": 4324,
+        "message": "NPC_EDGE_B",
+        "code": 3
+      }
+    ],
+    "ramp_s": 5.17,
+    "slowest_join_ms": 2791,
+    "ramp_max_ms": 349.97,
+    "join_serialization_ms": 65.31,
+    "join_compression_ms": 9.38,
+    "join_raw_bytes": 158339616,
+    "join_packed_bytes": 39771336,
+    "server_samples": 26,
+    "measured_frames": 1011,
+    "min_seen": 31,
+    "ticks_s": 38.7,
+    "tick_p50_ms": 25.99,
+    "tick_p99_ms": 26.49,
+    "tick_max_ms": 40.95,
+    "ticks_over_50_ms": 0,
+    "mean_work_ms": 11.75,
+    "work_p99_ms": 18.16,
+    "cpu_cores": 1.67,
+    "driver_cores": 0.06,
+    "private_gib": 13.934,
+    "working_gib": 6.941,
+    "id_min": 19588,
+    "host_payload_mbps": 11.335,
+    "client_payload_mbps": 0.324,
+    "pose_in_s": 533.33,
+    "pose_out_s": 16534.37,
+    "ai_updates_s": 3581.03,
+    "seq_gaps": 0,
+    "seq_gap_pct": 0.0,
+    "send_skips": 0,
+    "deferred_frames_log": 29,
+    "disconnects": 0,
+    "send_failures": 0
+  }
+]

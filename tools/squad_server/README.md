@@ -26,7 +26,7 @@ Generate each client separately with a unique nickname and an empty destination.
 
 ## Experimental capacity
 
-The default is four remote players. Pass `--max-players 32` when provisioning the server to opt into the test ceiling. Existing servers read `xrr_max_players` from their own user.ltx. Standard player-hosted games keep the four-peer limit. The current two-client check exercises the 32 setting with only two connections. There is no 32-client performance result.
+The default is four remote players. Pass `--max-players 32` when provisioning the server to opt into the test ceiling. Existing servers read `xrr_max_players` from their own user.ltx. Standard player-hosted games keep the four-peer limit. The [headless load lab](load/README.md) exercises 8, 16 and 32 local connections. The [first series](load/RESULTS.md) reached 32 live avatars and recorded reliable send failures during logout. Keep the 32-player setting experimental.
 
 * The AI broadcast code uses two 32-bit masks, one bit per peer. The server enforces this hard ceiling. The skeleton and actor target scans cover 32 peers. The party HUD still presents four slots, and inventory transfer menus have eight slots.
 * Characters share a 16-bit object ID pool with world entities. Each joining peer needs an initial lease of 512 IDs. The server excludes 1,024 IDs for world spawns and checks for outstanding leases and one spare grant per player at HELLO. Later inventory growth and refills can still exhaust IDs. Monitor the admission log, short grants and dry pools.

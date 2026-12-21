@@ -1,0 +1,67 @@
+[
+  {
+    "players": 32,
+    "hold_s": 30.0,
+    "stagger_ms": 650,
+    "strict_status": "FAIL",
+    "server_send_failures": [
+      {
+        "ms_since_result": 3344,
+        "message": "ZONE_STATE",
+        "code": 8,
+        "ms_since_same_peer_close": 16
+      },
+      {
+        "ms_since_result": 5077,
+        "message": "AI_ANIM",
+        "code": 3,
+        "ms_since_same_peer_close": -1
+      },
+      {
+        "ms_since_result": 5568,
+        "message": "SQUAD_REG",
+        "code": 3,
+        "ms_since_same_peer_close": -14
+      },
+      {
+        "ms_since_result": 7573,
+        "message": "SQUAD_REG",
+        "code": 3,
+        "ms_since_same_peer_close": -23
+      }
+    ],
+    "ramp_s": 21.11,
+    "slowest_join_ms": 1123,
+    "ramp_max_ms": 129.74,
+    "join_serialization_ms": 55.62,
+    "join_compression_ms": 8,
+    "join_raw_bytes": 158357290,
+    "join_packed_bytes": 39808020,
+    "server_samples": 26,
+    "measured_frames": 1013,
+    "min_seen": 31,
+    "ticks_s": 38.74,
+    "tick_p50_ms": 25.99,
+    "tick_p99_ms": 26.51,
+    "tick_max_ms": 35.68,
+    "ticks_over_50_ms": 0,
+    "mean_work_ms": 10.52,
+    "work_p99_ms": 15.55,
+    "cpu_cores": 1.6,
+    "driver_cores": 0.05,
+    "private_gib": 13.941,
+    "working_gib": 2.621,
+    "id_min": 19604,
+    "host_payload_mbps": 11.058,
+    "client_payload_mbps": 0.324,
+    "pose_in_s": 533.3,
+    "pose_out_s": 16540.5,
+    "ai_updates_s": 3195.32,
+    "seq_gaps": 0,
+    "seq_gap_pct": 0.0,
+    "send_skips": 0,
+    "deferred_frames_log": 0,
+    "disconnects": 0,
+    "send_failures": 0
+  }
+]

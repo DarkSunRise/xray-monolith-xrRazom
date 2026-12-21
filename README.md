@@ -2,6 +2,8 @@
 
 > **Squad3 prototype branch.** See [Unattended LAN world](tools/squad_server/README.md)
 > for the Windows server, matching clients and two-player restart test.
+> The [headless load lab](tools/squad_server/load/README.md) includes
+> [measurements for 8, 16 and 32 local peers](tools/squad_server/load/RESULTS.md).
 > The upstream documentation below describes standard xrRazom.
 
 Peer-to-peer co-op for **S.T.A.L.K.E.R. Anomaly 1.5.3**. One player hosts the
