@@ -14,6 +14,7 @@
 #include "xrr_phase.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_engine_bridge.h"
+#include "../core/xrr_server_mode.h"
 #include "../player/xrr_peer_data.h"
 #include "../player/xrr_peer_proxy.h"
 #include "../player/xrr_player_manager.h"
@@ -850,6 +851,15 @@ static void handle_peer_character_select(XrrUp& up)
     if (faction.ptr && faction.len > 0) faction_str.assign(faction.ptr, faction.len);
     else                                faction_str = "stalker";
 
+    if (xrr_server_travel())
+    {
+        const PeerPlayerData* existing = mgr->peer_db().find(nick.c_str());
+        if (!existing || existing->netid != snetid || existing->has_character)
+        {
+            Msg("[s3travel] character selection refused");
+            return;
+        }
+    }
     PeerPlayerData& pd = mgr->peer_db().ensure(nick.c_str(), snetid);
     pd.faction         = faction_str;
     pd.money           = money;

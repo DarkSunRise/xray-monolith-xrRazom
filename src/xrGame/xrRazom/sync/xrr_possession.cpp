@@ -1062,6 +1062,8 @@ u32 xrr_serve_peer_gear_ids(u64 netid, PeerPlayerData& pd)
                 item.section.c_str());
             continue;
         }
+        if (xrr_server_travel() && !pd.connected && key >= 0x10000u)
+            Msg("[s3travel] gear synth=%u local=%u", key, u32(id));
         if (key <= 0xFFFFu && ++rekey_lines <= 8)
             Msg("![xrRazom][possess] gear serve: recorded id %u (%s) re-keyed to %u",
                 key, item.section.c_str(), id);

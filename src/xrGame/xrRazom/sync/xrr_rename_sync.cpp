@@ -7,6 +7,7 @@
 #include "../core/xrr_buf.h"
 #include "../core/xrr_lua_call.h"
 #include "../core/xrr_settings.h"
+#include "../core/xrr_server_mode.h"
 #include "../player/xrr_player_manager.h"
 #include "../player/xrr_peer_db.h"
 #include "Level.h"
@@ -170,7 +171,7 @@ void host_apply_name_change(XrrHost& host, lua_State* L, u64 netid,
     if (current.empty()) return;  // requester vanished mid-flight — drop silently
 
     const xr_string new_name = xrr_sanitize_player_name(requested);
-    const u8 verdict = new_name.empty()
+    const u8 verdict = (new_name.empty() || xrr_server_travel())
         ? u8(XRR_NAME_INVALID)
         : validate_name_collision(host, netid, is_self, current, new_name);
 

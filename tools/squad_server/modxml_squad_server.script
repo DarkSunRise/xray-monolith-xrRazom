@@ -2,6 +2,7 @@
 -- The engine needs a local actor for A-Life and the GAMMA scripts.
 local args = " " .. command_line() .. " "
 local enabled = args:find("%s%-s3_server%s") ~= nil
+local travel = args:find("%s%-s3_bench%s") and args:find("%s%-s3_travel%s")
 local slot = "s3_world"
 local load_slot = args:match("%s%-s3_load%s+([%w_]+)%s")
 local new_game = args:find("%s%-s3_new%s") ~= nil
@@ -64,7 +65,8 @@ local function on_menu()
         -- Optional second QA world. This is a separate campaign, never a
         -- change to the active level or the normal dedicated start point.
         local bar = args:find("%s%-s3_bench%s") and args:find("%s%-s3_bar%s")
-        put("map", bar and "lodging_house" or "rookie_village")
+        local garbage = travel and args:find("%s%-s3_garbage%s")
+        put("map", garbage and "train_hangar" or bar and "lodging_house" or "rookie_village")
         config:save()
         event("starting new")
         ui_main_menu.main_menu.StartGame({})
@@ -97,6 +99,16 @@ local function read_command()
     if not clear then return end
     clear:close()
     if cmd == "save" or cmd == "stop" then return cmd end
+    if travel then
+        -- Local controller only. Never echo the persistent LAN identity.
+        local op, nick, id = line:match("^travel (%a+) ([%w_]+) (%d+)$")
+        if op and #nick <= 20 and #id <= 20 then
+            local ok = XrrPlayers():Travel(op, nick, id)
+            if ok and op == "stage" then has_characters = true end
+            event("travel " .. op .. (ok and " ok" or " refused"))
+            return
+        end
+    end
     event("error expected save or stop")
 end
 
@@ -142,6 +154,7 @@ local function tick()
         ready = true
         idle_at = now + 5000
         event("ready")
+        if travel then event("travel level " .. level.name()) end
         event("connected 0")
     end
     if db.actor:alive() and db.actor.health < 1 then db.actor:set_health_ex(1) end

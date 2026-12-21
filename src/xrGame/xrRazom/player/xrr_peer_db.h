@@ -12,6 +12,10 @@ public:
     static constexpr u32 profile_limit = 256;
     bool can_admit_character(pcstr nickname, const XrrPlayerManager& players) const;
 
+    // Local QA controller only. A checkpoint never grants access by itself.
+    bool travel(pcstr command, pcstr nickname, u64 netid, const XrrPlayerManager& players, int capacity);
+    bool travel_admit(pcstr nickname, u64 netid);
+
     PeerPlayerData*       find(pcstr nickname);
     const PeerPlayerData* find(pcstr nickname) const;
     bool                  has(pcstr nickname) const;
@@ -71,7 +75,10 @@ public:
 private:
     u32 character_count() const;
     template <class Reader>
-    bool load_profiles(Reader* file, pcstr full_path, bool strict);
+    bool load_profiles(Reader* file, pcstr full_path, bool strict, bool incoming = false);
+    bool stage_traveler(pcstr nickname, u64 netid);
+    struct TravelGate { xr_string nickname; u64 netid; bool open; };
+    std::unordered_map<xr_string, TravelGate> m_travel;
     Map m_db;
     u16 m_loaded_host_car{ u16(-1) };
     u8  m_loaded_host_seat{ 0 };

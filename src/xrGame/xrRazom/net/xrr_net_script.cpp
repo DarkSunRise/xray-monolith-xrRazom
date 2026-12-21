@@ -5,6 +5,7 @@
 #include "../core/xrr_buf.h"
 #include "../core/xrr_lua_call.h"
 #include "../core/xrr_engine_bridge.h"
+#include "../core/xrr_server_mode.h"
 #include "../core/xrr_item_wire.h"
 #include "../player/xrr_player_manager.h"
 #include "../player/xrr_player_sync.h"
@@ -57,6 +58,7 @@
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "xrServer_Objects_ALife.h"
+#include <charconv>
 #include <iterator>
 
 void xrr_set_news_sound(LPCSTR sound);
@@ -304,6 +306,19 @@ static float lua_players_relayed_hit_scale(XrrPlayersFacade*, pcstr key)
 
 static bool lua_players_has_peer_data(XrrPlayersFacade*, pcstr nickname)
 { return manager()->has_peer_data_lua(nickname); }
+
+static bool lua_players_travel(XrrPlayersFacade*, pcstr command, pcstr nickname, pcstr identity)
+{
+    if (!xrr_server_travel() || !xrr_host() || !identity || !*identity) return false;
+    // Keep the full 64-bit LAN identity out of lua_Number. A parse error must
+    // never turn into the explicit "0" used for first contact.
+    u64 netid = 0;
+    const char* end = identity + std::strlen(identity);
+    auto parsed = std::from_chars(identity, end, netid);
+    if (parsed.ec != std::errc{} || parsed.ptr != end || (identity[0] == '0' && identity[1])) return false;
+    XrrNetManager* mgr = manager();
+    return mgr->peer_db().travel(command, nickname, netid, *mgr->get_player_manager(), mgr->max_players());
+}
 
 static bool lua_players_any_peer_beyond(XrrPlayersFacade*, float radius)
 { return manager()->any_peer_proxy_beyond(radius); }
@@ -1288,6 +1303,7 @@ void xrr_script_register(lua_State* L)
             .def("DeclareHitScale",              &lua_players_declare_hit_scale)
             .def("RelayedHitScale",              &lua_players_relayed_hit_scale)
             .def("HasPeerData",                  &lua_players_has_peer_data)
+            .def("Travel",                       &lua_players_travel)
             .def("AnyPeerBeyond",                &lua_players_any_peer_beyond)
             .def("GetPeerFaction",               &lua_players_get_peer_faction)
             .def("GetPeerFactionAt",             &lua_players_get_peer_faction_at)

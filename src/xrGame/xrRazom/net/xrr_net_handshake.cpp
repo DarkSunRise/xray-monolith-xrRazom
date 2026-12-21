@@ -687,6 +687,14 @@ static void answer_hello(lua_State* L, HSteamNetConnection conn,
         return;
     }
 
+    // ensure() replaces the recorded netid. Check the coordinator's permission first.
+    if (xrr_server_travel() && (std::strlen(nick_str.c_str()) != nickname.len ||
+        !mgr.peer_db().travel_admit(nick_str.c_str(), peer_id)))
+    {
+        Msg("[s3travel] HELLO refused");
+        SteamNetworkingSockets()->CloseConnection(conn, 0, "ui_xrr_nickname_taken", false);
+        return;
+    }
     players.add_peer(peer_id, conn, nick_str.c_str());
     mgr.peer_db().ensure(nick_str.c_str(), peer_id);
     Msg("[xrRazom] HELLO accepted: peer_id=%llu nick=%s mod=v%.*s",

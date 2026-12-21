@@ -10,6 +10,8 @@
 #include "../core/xrr_item_wire.h"
 #include "../ai/xrr_ai_flags.h"
 #include "inventory_space.h"
+#include "Level.h"
+#include "xrServer.h"
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -253,6 +255,7 @@ void XrrPeerDb::on_item_mutate(pcstr nickname, u32 peer_item_id,
 void XrrPeerDb::clear()
 {
     m_db.clear();
+    m_travel.clear();
     m_loaded_host_car  = u16(-1);
     m_loaded_host_seat = 0;
 }
@@ -300,6 +303,81 @@ bool XrrPeerDb::can_admit_character(pcstr nickname, const XrrPlayerManager& play
         if (!pd || !pd->has_character) ++claimed;
     }
     return claimed < profile_limit;
+}
+
+bool XrrPeerDb::travel_admit(pcstr nickname, u64 netid)
+{
+    const xr_string key = to_lower(nickname);
+    auto gate = m_travel.find(key);
+    if (!netid || gate == m_travel.end() || !gate->second.open || gate->second.nickname != nickname)
+        return false;
+    if (gate->second.netid && gate->second.netid != netid) return false;
+    if (const auto* pd = find(nickname); pd && (pd->netid != netid || pd->nickname != nickname))
+        return false;
+    for (const auto& entry : m_db)
+        if (entry.first != key && entry.second.netid == netid) return false;
+    for (const auto& entry : m_travel)
+        if (entry.first != key && entry.second.netid == netid) return false;
+    gate->second.netid = netid; // Explicit initial seed only. LAN identity is not authentication.
+    return true;
+}
+
+bool XrrPeerDb::travel(pcstr command, pcstr nickname, u64 netid,
+                       const XrrPlayerManager& players, int capacity)
+{
+    if (!xrr_server_travel() || !g_pGameLevel || !Level().Server ||
+        !command || !nickname || !*nickname || std::strlen(nickname) > 20) return false;
+    for (pcstr p = nickname; *p; ++p)
+        if (!(*p >= 'a' && *p <= 'z') && !(*p >= 'A' && *p <= 'Z') &&
+            !(*p >= '0' && *p <= '9') && *p != '_') return false;
+
+    const xr_string key = to_lower(nickname);
+    auto gate = m_travel.find(key);
+    PeerPlayerData* pd = find(nickname);
+    if (pd && (pd->connected || pd->nickname != nickname || (netid && pd->netid != netid)))
+        return false;
+    if (netid)
+    {
+        for (const auto& entry : m_db)
+            if (entry.first != key && entry.second.netid == netid) return false;
+        for (const auto& entry : m_travel)
+            if (entry.first != key && entry.second.netid == netid) return false;
+    }
+
+    if (!std::strcmp(command, "seed") || !std::strcmp(command, "stage"))
+    {
+        if (pd || gate != m_travel.end() || !can_admit_character(nickname, players) ||
+            (capacity > 0 && players.peers().size() >= size_t(capacity))) return false;
+        const bool seed = !std::strcmp(command, "seed");
+        if (!seed && (!netid || !stage_traveler(nickname, netid))) return false;
+        m_travel.emplace(key, TravelGate{nickname, netid, seed});
+        return true;
+    }
+
+    if (!pd || !pd->has_character || !pd->netid) return false;
+    if (!std::strcmp(command, "freeze"))
+    {
+        if (pd->fresh_character || !(pd->health >= 0.01f) || pd->inventory.empty()) return false;
+        m_travel[key] = TravelGate{nickname, pd->netid, false};
+        return true;
+    }
+    if (!netid) return false;
+    if (!std::strcmp(command, "open"))
+    {
+        m_travel[key] = TravelGate{nickname, netid, true};
+        return true;
+    }
+    if (!std::strcmp(command, "drop") && gate != m_travel.end() && !gate->second.open &&
+        gate->second.netid == netid)
+    {
+        // The disconnect path released the avatar and its lease. These marks
+        // are the only IDs still allocated by this record in this generator.
+        for (u16 id : pd->reserved) Level().Server->FreeID(id, 0);
+        m_db.erase(key);
+        m_travel.erase(gate);
+        return true;
+    }
+    return false;
 }
 
 void XrrPeerDb::save(pcstr save_name, u16 host_car, u8 host_seat) const
@@ -511,30 +589,81 @@ namespace
     // trusts string terminators and only checks binary bounds in debug builds.
     struct BoundedRosterReader final : IReaderBase<BoundedRosterReader>
     {
-        explicit BoundedRosterReader(IReader& input) : source(input) {}
+        explicit BoundedRosterReader(IReader& input, bool stop = true) : source(input), fatal(stop) {}
         IReader& source;
-        int elapsed() const { return source.elapsed(); }
+        bool fatal, failed = false;
+        int elapsed() const { return failed ? -1 : source.elapsed(); }
         int length() const { return source.length(); }
 
-        void require_bytes(int n) const
+        bool require_bytes(int n)
         {
-            if (n < 0 || n > elapsed())
-                stop_invalid_roster("truncated field", source.tell());
+            if (n >= 0 && n <= elapsed()) return true;
+            if (fatal) stop_invalid_roster("truncated field", source.tell());
+            failed = true;
+            return false;
         }
-        void require_string() const
+        bool require_string()
         {
-            if (elapsed() <= 0 || !std::memchr(source.pointer(), 0, size_t(elapsed())))
-                stop_invalid_roster("unterminated string", source.tell());
+            if (elapsed() > 0 && std::memchr(source.pointer(), 0, size_t(elapsed()))) return true;
+            if (fatal) stop_invalid_roster("unterminated string", source.tell());
+            failed = true;
+            return false;
         }
-        void r(void* dest, int n) { require_bytes(n); source.r(dest, n); }
-        void advance(int n) { require_bytes(n); source.advance(n); }
-        void r_stringZ(xr_string& dest) { require_string(); source.r_stringZ(dest); }
-        void skip_stringZ() { require_string(); source.skip_stringZ(); }
+        void r(void* dest, int n)
+        {
+            if (require_bytes(n)) source.r(dest, n);
+            else if (n > 0) std::memset(dest, 0, size_t(n));
+        }
+        void advance(int n) { if (require_bytes(n)) source.advance(n); }
+        void r_stringZ(xr_string& dest) { if (require_string()) source.r_stringZ(dest); }
+        void skip_stringZ() { if (require_string()) source.skip_stringZ(); }
     };
+}
+
+bool XrrPeerDb::stage_traveler(pcstr nickname, u64 netid)
+{
+    // The local coordinator publishes by rename after the level mounted.
+    // The engine VFS directory index may therefore not list the incoming file.
+    string_path path;
+    FS.update_path(path, "$game_saves$", "s3_incoming.xrr_peers");
+    HANDLE handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER size{};
+    xr_vector<u8> bytes;
+    DWORD got = 0;
+    if (GetFileSizeEx(handle, &size) && size.QuadPart >= 12 && size.QuadPart <= 16 * 1024 * 1024)
+    {
+        bytes.resize(size_t(size.QuadPart));
+        if (!ReadFile(handle, bytes.data(), DWORD(bytes.size()), &got, nullptr)) got = 0;
+    }
+    CloseHandle(handle);
+    if (!got || got != bytes.size()) return false;
+
+    IReader input(bytes.data(), int(bytes.size()));
+    BoundedRosterReader checked(input, false);
+    XrrPeerDb incoming;
+    if (!incoming.load_profiles(&checked, "s3_incoming", true, true)) return false;
+    PeerPlayerData* pd = incoming.find(nickname);
+    if (!pd || pd->nickname != nickname || pd->netid != netid || !(pd->health >= 0.01f) ||
+        pd->inventory.empty()) return false;
+    for (u32 i = 0; i < pd->inventory.size(); ++i)
+        if (!pd->inventory.count(0x10000u + i)) return false;
+
+    pd->last_level.clear(); // use destination's spawn and graph vertices
+    pd->last_pos.set(0.f, 0.f, 0.f);
+    pd->last_yaw = pd->last_aim_yaw = 0.f;
+    pd->relation_personal.clear(); // NPC IDs are local to the other world
+    pd->palette_index = XRR_PALETTE_NONE;
+    pd->last_seen = 0;
+    if (!xrr_serve_peer_gear_ids(netid, *pd)) return false;
+    m_db.emplace(to_lower(nickname), std::move(*pd));
+    return true;
 }
 
 void XrrPeerDb::load(pcstr save_name)
 {
+    m_travel.clear();
     m_loaded_host_car  = u16(-1);
     m_loaded_host_seat = 0;
     if (!save_name || !save_name[0]) return;
@@ -566,7 +695,7 @@ void XrrPeerDb::load(pcstr save_name)
 }
 
 template <class Reader>
-bool XrrPeerDb::load_profiles(Reader* file, pcstr full_path, bool strict)
+bool XrrPeerDb::load_profiles(Reader* file, pcstr full_path, bool strict, bool incoming)
 {
     if (file->elapsed() < 12)
     {
@@ -582,6 +711,7 @@ bool XrrPeerDb::load_profiles(Reader* file, pcstr full_path, bool strict)
     }
 
     u32 version = file->r_u32();
+    if (incoming && version != XRR_PEERS_VERSION) return false;
     if (version < XRR_PEERS_VERSION_MIN || version > XRR_PEERS_VERSION)
     {
         Msg("! [xrRazom][PeerDb] '%s' version %u outside [%u..%u], skipping",
@@ -593,6 +723,7 @@ bool XrrPeerDb::load_profiles(Reader* file, pcstr full_path, bool strict)
             full_path, version, XRR_PEERS_VERSION);
 
     u32 count = file->r_u32();
+    if (incoming && count != 1) return false;
     if (count > profile_limit)
     {
         Msg("! [xrRazom][PeerDb] '%s' peer_count=%u exceeds limit, skipping", full_path, count);
@@ -687,6 +818,7 @@ bool XrrPeerDb::load_profiles(Reader* file, pcstr full_path, bool strict)
             // Filtered only after the full read: records carry no length prefix.
             if (xrr_section_is_untracked(item.section.c_str()))
             {
+                if (incoming) return false;
                 ++dropped_untracked;
                 continue;
             }
@@ -827,6 +959,7 @@ bool XrrPeerDb::load_profiles(Reader* file, pcstr full_path, bool strict)
         m_db[key] = std::move(pd);
     }
 
+    if (incoming && file->elapsed() != 0) return false;
     if (file->elapsed() >= 7 && file->r_u32() == XRR_PEERS_HOST_SEAT_TAG)
     {
         m_loaded_host_car  = file->r_u16();
