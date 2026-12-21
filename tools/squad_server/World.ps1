@@ -4,6 +4,9 @@ param([Parameter(Mandatory=$true)][string]$Root, [switch]$Benchmark, [switch]$Al
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Root).Path
 if ((Get-Content "$root\s3-instance.txt" -First 1) -ne 'server') {throw 'Select a provisioned server folder.'}
+if ((Get-Content "$root\s3-instance.txt")[2] -eq 'travel' -and $Action -eq 'start') {
+    throw 'Travel hosts require the travel coordinator and its admission gate.'
+}
 if ($Benchmark -and (Get-Content "$root\s3-instance.txt")[1] -ne 'qa') {throw 'Use a disposable QA server for load tests.'}
 if (($AllPoses -or $ShortPrediction -or $Lighting -or $Bar) -and !$Benchmark) {throw 'QA flags require -Benchmark'}
 $app="$root\appdata"

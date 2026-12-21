@@ -91,7 +91,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('game', type=Path)
     parser.add_argument('dest', type=Path)
-    parser.add_argument('--role', choices=['server','client','test','load'], required=True)
+    parser.add_argument('--role', choices=['server','client','test','load','travel'], required=True)
     parser.add_argument('--port', type=int, default=28751)
     parser.add_argument('--max-players', type=int, default=4,
                         help='Server only. Experimental above 4, absolute maximum 100.')
@@ -112,7 +112,14 @@ if __name__ == '__main__':
         parser.error('Use a separate directory on the same volume')
     if a.role == 'client' and not re.fullmatch('[a-zA-Z0-9_]{1,20}',a.nick or ''):
         parser.error('Pass a unique --nick for this client')
-    if a.role in ('test','load'):
+    if a.role == 'travel':
+        if root.exists() or a.port == 65535 or a.max_players < 2:
+            parser.error('Travel requires an unused QA root, two consecutive ports and two slots')
+        for folder, role, nick in [('cordon','server','S3Cordon'), ('garbage','server','S3Garbage'),
+                                   ('peer1','peer1','SquadQA1'), ('peer2','peer2','SquadQA2')]:
+            install(base, root/folder, role, True, a.port + (folder == 'garbage'), nick, a.max_players)
+            (root/folder/'s3-instance.txt').write_text(f'{role}\nqa\ntravel\n','ascii')
+    elif a.role in ('test','load'):
         roles = [('server','S3Server'),('peer1','SquadQA1')]
         if a.role == 'test':
             roles.append(('peer2','SquadQA2'))
