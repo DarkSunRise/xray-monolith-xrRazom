@@ -12,7 +12,7 @@ output = repo/'_build/_game/bin_dbg/AnomalyDX11AVX.exe'
 immutable = {'.dds', '.ogf', '.omf', '.ogg', '.wav', '.thm', '.geom', '.geomx', '.cform', '.avi', '.ogm'}
 
 
-def install(base, dest, role, qa, port, nick):
+def install(base, dest, role, qa, port, nick, max_players):
     server = role == 'server'
     if dest.exists():
         raise FileExistsError(dest)
@@ -45,7 +45,8 @@ def install(base, dest, role, qa, port, nick):
         cfg = (base/'appdata/user.ltx').read_bytes()
         settings = dict(xrr_player_name=nick, xrr_host_lan_port=port,
                         xrr_host_session='on' if server else 'off', xrr_host_steam='off',
-                        xrr_max_players=4, xrr_skip_mod_check='off', xrr_allow_peer_save_load='off')
+                        xrr_max_players=max_players if server else 4,
+                        xrr_skip_mod_check='off', xrr_allow_peer_save_load='off')
         if server or qa:
             settings.update(renderer='renderer_r4',rs_screenmode='windowed',vid_mode='1280x720',
                 g_always_active='on',r_screenshot_mode='png',r3_msaa='st_opt_off',
@@ -58,6 +59,7 @@ def install(base, dest, role, qa, port, nick):
         (app/'user.ltx').write_bytes(cfg)
         scripts = game/'gamedata/scripts'
         shutil.copyfile(tools/'modxml_squad_server.script',scripts/'modxml_squad_server.script')
+        shutil.copyfile(repo/'xrRazom/gamedata/scripts/xrr_patch_pda.script',scripts/'xrr_patch_pda.script')
         if qa:
             test = (tools.parent/'xrr_test/modxml_xrr_test.script').read_bytes()
             hook = b'local function start_role()'
@@ -90,9 +92,13 @@ if __name__ == '__main__':
     parser.add_argument('dest', type=Path)
     parser.add_argument('--role', choices=['server','client','test'], required=True)
     parser.add_argument('--port', type=int, default=28751)
+    parser.add_argument('--max-players', type=int, default=4,
+                        help='Server only. Experimental above 4, absolute maximum 32.')
     parser.add_argument('--nick')
     a = parser.parse_args()
     base, root = a.game.resolve(strict=True), a.dest.resolve()
+    if not 1 <= a.max_players <= 32 or (a.role == 'client' and a.max_players != 4):
+        parser.error('Use --max-players 1..32 only on a server or test group')
     if not (base/'db/files.db0').is_file() or not (base/'gamedata/scripts/zcc_casual_coop.script').is_file():
         parser.error('Use the Game folder of an installed Squad3 MT beta 2')
     if not 1024 <= a.port <= 65535 or not re.fullmatch(r'[A-Za-z]:[\\/][A-Za-z0-9._\\/,-]+',str(root)):
@@ -103,6 +109,6 @@ if __name__ == '__main__':
         parser.error('Pass a unique --nick for this client')
     if a.role == 'test':
         for role,nick in [('server','S3Server'),('peer1','SquadQA1'),('peer2','SquadQA2')]:
-            install(base, root/role, role, True, a.port, nick)
+            install(base, root/role, role, True, a.port, nick, a.max_players)
     else:
-        install(base, root, a.role, False, a.port, 'S3Server' if a.role == 'server' else a.nick)
+        install(base, root, a.role, False, a.port, 'S3Server' if a.role == 'server' else a.nick, a.max_players)

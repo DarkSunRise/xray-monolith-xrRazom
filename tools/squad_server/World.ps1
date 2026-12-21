@@ -44,7 +44,13 @@ if (Test-Path $status) {
 }
 [IO.File]::WriteAllText($cmd,'')
 $argsGame="-nointro -no_focus -silent_error_mode -s3_server $boot"
-$p=Start-Process -FilePath $exe -WorkingDirectory "$root\bin" -ArgumentList $argsGame -WindowStyle Hidden -PassThru
+$oldDriver=$env:ALSOFT_DRIVERS
+try {
+    $env:ALSOFT_DRIVERS='null'
+    $p=Start-Process -FilePath $exe -WorkingDirectory "$root\bin" -ArgumentList $argsGame -WindowStyle Hidden -PassThru
+} finally {
+    $env:ALSOFT_DRIVERS=$oldDriver
+}
 "Server PID $($p.Id) $boot"
 $n=0
 do {

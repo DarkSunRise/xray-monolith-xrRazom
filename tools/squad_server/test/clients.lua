@@ -77,7 +77,9 @@ local function probe(t)
     local token = run .. " " .. phase
     local player = db.actor
     local peers = XrrPlayers()
-    local wear = role == "peer1" and 73 or 85
+    -- grok_gun_condition_fixed raises weapons below 83% on pickup/ruck.
+    -- Use distinct values above that threshold so we test persistence.
+    local wear = role == "peer1" and 91 or 85
     local key = "s3_cold_identity"
     t.wait(4)
     if not XrrIsConnected() or not XrrPeering or not player:alive() or level.name() ~= "l01_escape" then
@@ -92,11 +94,14 @@ local function probe(t)
         end)
         t.wait_until(function() return player:object("wpn_pm") end, 20, "pistol granted")
         t.main(function() player:object("wpn_pm"):set_condition(wear / 100) end)
+        t.log("S3_ISSUED pm=" .. player:object("wpn_pm"):id() .. " wear=" .. wear)
     end
     if not t.check(peers:GetPeerVar(key) == marker, "individual peer marker") then
         t.fail("wrong or missing player record")
     end
     t.wait_until(partner, 360, "live avatar of " .. other)
+    if peers:GetPeerCount() ~= 1 or peers:IsPeerHostAt(1) then t.fail("unexpected server avatar") end
+    t.log("S3_ROSTER other_players=1 host_avatar=0")
     local netid, id = partner()
     t.log("S3_SEES " .. other .. " level=" .. level.name() .. " avatar=" .. id .. " netid=" .. netid)
     if phase == "seed" then transfer(t, netid) end
@@ -112,6 +117,7 @@ local function probe(t)
         t.fail("expected " .. tostring(read(path("snapshot"))))
     end
     if not partner() or not XrrIsConnected() then t.fail("missing other player before barrier") end
+    if peers:GetPeerCount() ~= 1 or peers:IsPeerHostAt(1) then t.fail("server avatar appeared") end
     t.log("S3_READY " .. phase)
     write(path("ready"), token)
     t.wait_until(function() return read(path("release")) == token end, 240, "external release " .. token)

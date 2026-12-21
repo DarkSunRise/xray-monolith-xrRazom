@@ -25,7 +25,13 @@ foreach ($i in 1,2) {
     $dirs+=$log
     foreach ($signal in 'ready','release') {[IO.File]::WriteAllText("$log\s3-$signal.txt",'')}
     $flags="-nointro -no_focus -silent_error_mode -xrr_role peer$i -xrr_peers 2 -xrr_connect 127.0.0.1:$Port -xrr_test $PSScriptRoot\clients.lua -s3_phase $Phase -s3_run $Run -s3_other SquadQA$(3-$i) -s3_sync $sync"
-    $p=Start-Process -FilePath "$dir\bin\AnomalyDX11AVX.exe" -WorkingDirectory "$dir\bin" -WindowStyle Hidden -ArgumentList $flags -PassThru
+    $oldDriver=$env:ALSOFT_DRIVERS
+    try {
+        $env:ALSOFT_DRIVERS='null'
+        $p=Start-Process -FilePath "$dir\bin\AnomalyDX11AVX.exe" -WorkingDirectory "$dir\bin" -WindowStyle Hidden -ArgumentList "$flags -s3_hidden" -PassThru
+    } finally {
+        $env:ALSOFT_DRIVERS=$oldDriver
+    }
     "peer$i PID $($p.Id)"
     $processes+=$p
     if ($i -eq 1) {Start-Sleep -Seconds 10}
