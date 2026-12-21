@@ -1,0 +1,18 @@
+{
+  "items_verified": 30,
+  "se_blob_changes": 1,
+  "normalized_only": 1,
+  "money": 6301,
+  "health_before": 0.7804898619651794,
+  "health_after": 0.7807369232177734,
+  "source_items": 30,
+  "stale_write_rejected": true,
+  "crash_before_accept": false,
+  "replay_accepted": true,
+  "full_clients": 2,
+  "rejoined": false,
+  "stayed_on_cordon": true,
+  "same_client_process": true,
+  "server_rejected_outside": true,
+  "travelled_in_game": true
+}

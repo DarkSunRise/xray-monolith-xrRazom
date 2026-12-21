@@ -2,13 +2,13 @@
 
 This experiment runs one Windows host process with no human at its controls. Friends use matching clients and can disconnect independently. The server owns the campaign slot, simulates the current map and keeps xrRazom's player database. It pauses the simulation when empty and wakes on a player connection or a local control request.
 
-The [two-host travel prototype](load/TRAVEL.md) adds an opt-in QA coordinator. It transfers one offline v20 character between Cordon and Garbage with PostgreSQL ownership and a fresh client connection. Use only its dedicated travel driver and disposable profiles for that scenario.
+The [two-host travel prototype](load/TRAVEL.md) adds an opt-in QA coordinator. The source validates an individual player at a Cordon exit. The game reconnects to Garbage in the same process, and the destination waits for the v20 character and PostgreSQL ownership. Use the dedicated travel driver with disposable profiles. Choose `--ingame` for two automated clients or `--play` for one interactive client.
 
 ## Scope
 
 - A logged-in Windows session with DX11 is still required. The server hides its window from startup, disables input capture, selects the null OpenAL backend and sets listener gain to zero. The operator console stays visible. Loading, the menu and GPU precache still initialize and render. After loading, simulation ticks bypass Begin, seqRender, End and the detail/occlusion task. Save thumbnails are skipped.
 - There is no host body, host avatar in the client registry or host entry in the shared roster. A-Life and GAMMA still require object zero and its Lua binder. The server strips its physics character, visibility, hit processing and AI visibility. Scripts may still read its location or treat it as the protagonist. This remains a single-map prototype.
-- This uses xrRazom's existing client trust model and single active map. Independent map travel, quest ownership, combat AI, prolonged play, Internet connectivity and recovery after a crash need separate testing. Use a private LAN or trusted VPN.
+- Each process uses xrRazom's existing client trust model and a single active map. Travel is limited to the separate, local two-host experiment. Quest ownership, combat AI, prolonged play, Internet connectivity and recovery after a crash need separate testing. Use a private LAN or trusted VPN.
 - The test and production folders are separate. Never run this branch against a live campaign. The public Squad3 beta launcher does not install this fork. Keep the executable, controller and PDA patch at the same revision on every PC.
 
 ## Build and provision
