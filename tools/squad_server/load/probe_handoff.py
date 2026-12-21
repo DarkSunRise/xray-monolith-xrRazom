@@ -6,6 +6,7 @@ existing database. A third session observes the actual lock before a race
 can pass, so a sequential retry alone cannot look like concurrent success.
 """
 import argparse
+from contextlib import contextmanager
 from pathlib import Path
 import re
 import secrets
@@ -52,6 +53,12 @@ class Lab:
         require(actual == wanted, f"{statement} gave {actual!r}, expected {wanted!r}")
 
     def execute(self):
+        with self.running():
+            exercise(self)
+
+    @contextmanager
+    def running(self):
+        """One isolated lab, also usable by the two-process travel test."""
         cid = self.run("run", "--pull=never", "--rm", "--detach", "--name", self.name,
                        "--network", "none", "--memory", "384m", "--cpus", "1",
                        "--tmpfs", "/var/lib/postgresql/data:rw,nosuid,nodev,size=160m",
@@ -72,7 +79,7 @@ class Lab:
             self.expect("SHOW transaction_isolation;", "read committed")
             self.expect("SELECT current_setting('server_version_num')::int/10000;", "17")
             self.sql(Path(__file__).with_name("handoff.sql").read_text(encoding="utf-8"))
-            exercise(self)
+            yield self
         finally:
             self.run("stop", "--time", "10", cid)
             wait_until(lambda: not self.run("ps", "-aq", "--filter", "id=" + cid), "container removal")
