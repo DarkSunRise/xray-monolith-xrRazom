@@ -8,6 +8,7 @@
 #include "../core/xrr_buf.h"
 #include "../core/xrr_engine_bridge.h"
 #include "../core/xrr_id_space.h"
+#include "../core/xrr_server_mode.h"
 #include "../sync/xrr_possession.h"
 #include "../sync/xrr_world_seed.h"
 #include "../sync/xrr_world_rows.h"
@@ -83,7 +84,21 @@ bool xrr_level_send_world_create(XrrHost& host, u64 peer_netid, pcstr level_name
     // too full for both shorts the lease, not the gear.
     u32 inv_count = 0;
     if (pd && !pd->inventory.empty())
+    {
         inv_count = xrr_serve_peer_gear_ids(peer_netid, *pd);
+        if (!inv_count && xrr_server_mode())
+        {
+            if (with_cut)
+                xrr_world_rows_cut_done();
+            for (const auto& info : host.net.get_player_manager()->peers())
+                if (info.netid == peer_netid)
+                {
+                    host.net.close_peer_conn(info.conn, "ui_xrr_session_full");
+                    break;
+                }
+            return false;
+        }
+    }
 
     // Must ship before the peer's build reserves it, or the peer's generator
     // squats ids the host just handed out.

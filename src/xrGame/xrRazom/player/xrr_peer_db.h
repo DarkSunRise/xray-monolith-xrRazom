@@ -70,6 +70,8 @@ public:
 
 private:
     u32 character_count() const;
+    template <class Reader>
+    bool load_profiles(Reader* file, pcstr full_path, bool strict);
     Map m_db;
     u16 m_loaded_host_car{ u16(-1) };
     u8  m_loaded_host_seat{ 0 };

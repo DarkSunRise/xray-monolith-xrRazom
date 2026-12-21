@@ -11,6 +11,8 @@
 #include "../ai/xrr_ai_flags.h"
 #include "inventory_space.h"
 #include <cctype>
+#include <cstdlib>
+#include <cstring>
 
 // The only case fold for m_db keys: a key built any other way misses silently.
 xr_string XrrPeerDb::to_lower(pcstr text)
@@ -492,6 +494,45 @@ static void trim_migrated_mdata(XrrPstorByteMap& map, pcstr nickname)
             nickname, surplus, XRR_PEER_PSTOR_COUNT_MAX);
 }
 
+namespace
+{
+    // Dedicated only. A normal shutdown or autosave could overwrite the last
+    // good world with a partially loaded roster. Avoid the engine error dialog.
+    [[noreturn]] void stop_invalid_roster(pcstr reason, int offset)
+    {
+        xrLogger::SetImmediateMode(true);
+        Msg("! [s3server] refusing to load .xrr_peers at byte %d: %s. "
+            "Stopping without saving. Restore the complete checkpoint.", offset, reason);
+        xrLogger::FlushLog();
+        std::_Exit(EXIT_FAILURE);
+    }
+
+    // IReaderBase routes scalar and vector reads through r(). Vanilla IReader
+    // trusts string terminators and only checks binary bounds in debug builds.
+    struct BoundedRosterReader final : IReaderBase<BoundedRosterReader>
+    {
+        explicit BoundedRosterReader(IReader& input) : source(input) {}
+        IReader& source;
+        int elapsed() const { return source.elapsed(); }
+        int length() const { return source.length(); }
+
+        void require_bytes(int n) const
+        {
+            if (n < 0 || n > elapsed())
+                stop_invalid_roster("truncated field", source.tell());
+        }
+        void require_string() const
+        {
+            if (elapsed() <= 0 || !std::memchr(source.pointer(), 0, size_t(elapsed())))
+                stop_invalid_roster("unterminated string", source.tell());
+        }
+        void r(void* dest, int n) { require_bytes(n); source.r(dest, n); }
+        void advance(int n) { require_bytes(n); source.advance(n); }
+        void r_stringZ(xr_string& dest) { require_string(); source.r_stringZ(dest); }
+        void skip_stringZ() { require_string(); source.skip_stringZ(); }
+    };
+}
+
 void XrrPeerDb::load(pcstr save_name)
 {
     m_loaded_host_car  = u16(-1);
@@ -507,22 +548,37 @@ void XrrPeerDb::load(pcstr save_name)
     if (!FS.exist(full_path))
         return;
 
-    IReader* file = FS.r_open(full_path);
-    if (!file) return;
+    IReader* input = FS.r_open(full_path);
+    if (xrr_server_mode())
+    {
+        if (!input) stop_invalid_roster("cannot open existing file", 0);
+        BoundedRosterReader checked(*input);
+        XrrPeerDb staged;
+        if (!staged.load_profiles(&checked, full_path, true))
+            stop_invalid_roster("invalid header, record or trailer", input->tell());
+        m_db.swap(staged.m_db);
+        m_loaded_host_car = staged.m_loaded_host_car;
+        m_loaded_host_seat = staged.m_loaded_host_seat;
+    }
+    else if (input)
+        load_profiles(input, full_path, false);
+    if (input) FS.r_close(input);
+}
 
+template <class Reader>
+bool XrrPeerDb::load_profiles(Reader* file, pcstr full_path, bool strict)
+{
     if (file->elapsed() < 12)
     {
         Msg("! [xrRazom][PeerDb] '%s' too small (%d bytes), skipping", full_path, file->length());
-        FS.r_close(file);
-        return;
+        return false;
     }
 
     u32 magic = file->r_u32();
     if (magic != XRR_PEERS_MAGIC)
     {
         Msg("! [xrRazom][PeerDb] '%s' bad magic 0x%08X, skipping", full_path, magic);
-        FS.r_close(file);
-        return;
+        return false;
     }
 
     u32 version = file->r_u32();
@@ -530,8 +586,7 @@ void XrrPeerDb::load(pcstr save_name)
     {
         Msg("! [xrRazom][PeerDb] '%s' version %u outside [%u..%u], skipping",
             full_path, version, XRR_PEERS_VERSION_MIN, XRR_PEERS_VERSION);
-        FS.r_close(file);
-        return;
+        return false;
     }
     if (version != XRR_PEERS_VERSION)
         Msg("[xrRazom][PeerDb] '%s' version %u — migrating to %u on next save",
@@ -541,8 +596,7 @@ void XrrPeerDb::load(pcstr save_name)
     if (count > profile_limit)
     {
         Msg("! [xrRazom][PeerDb] '%s' peer_count=%u exceeds limit, skipping", full_path, count);
-        FS.r_close(file);
-        return;
+        return false;
     }
 
     u32 dropped_untracked = 0;
@@ -552,12 +606,14 @@ void XrrPeerDb::load(pcstr save_name)
         if (file->eof())
         {
             Msg("! [xrRazom][PeerDb] '%s' truncated at peer %u/%u", full_path, i, count);
+            if (strict) return false;
             break;
         }
 
         PeerPlayerData pd;
 
         file->r_stringZ(pd.nickname);
+        if (strict && (pd.nickname.empty() || pd.nickname.size() > 63)) return false;
         pd.netid = file->r_u64();
         file->r_stringZ(pd.faction);
         file->r_stringZ(pd.visual);
@@ -580,7 +636,9 @@ void XrrPeerDb::load(pcstr save_name)
         pd.money        = file->r_u32();
         for (int slot = 0; slot < 4; ++slot)
             file->r_stringZ(pd.quick_slots[slot]);
-        pd.has_character = file->r_u8() != 0;
+        const u8 has_character = file->r_u8();
+        if (strict && has_character != 1) return false;
+        pd.has_character = has_character != 0;
         pd.connected     = false;
         pd.proxy_host_id = 0;
 
@@ -606,7 +664,9 @@ void XrrPeerDb::load(pcstr save_name)
                 file->r_stringZ(upg);
                 item.upgrades.push_back(std::move(upg));
             }
-            if (file->r_u8())
+            const u8 has_blob = file->r_u8();
+            if (strict && has_blob > 1) return false;
+            if (has_blob)
             {
                 u16 se_len = file->r_u16();
                 item.se_data_blob.resize(se_len);
@@ -631,6 +691,7 @@ void XrrPeerDb::load(pcstr save_name)
                 continue;
             }
             u32 key = item.peer_item_id;
+            if (strict && pd.inventory.count(key)) return false;
             pd.inventory[key] = std::move(item);
         }
 
@@ -678,8 +739,7 @@ void XrrPeerDb::load(pcstr save_name)
         {
             Msg("! [xrRazom][PeerDb] '%s' pstor_count=%u exceeds cap, skipping rest",
                 full_path, pstor_count);
-            FS.r_close(file);
-            return;
+            return false;
         }
         for (u16 pi = 0; pi < pstor_count; ++pi)
         {
@@ -689,16 +749,14 @@ void XrrPeerDb::load(pcstr save_name)
             {
                 Msg("! [xrRazom][PeerDb] '%s' pstor key %u B exceeds cap, skipping rest",
                     full_path, static_cast<u32>(pstor_key.size()));
-                FS.r_close(file);
-                return;
+                return false;
             }
             u16 len = file->r_u16();
             if (len > XRR_PEER_PSTOR_VALUE_MAX)
             {
                 Msg("! [xrRazom][PeerDb] '%s' pstor value %u B exceeds cap, skipping rest",
                     full_path, len);
-                FS.r_close(file);
-                return;
+                return false;
             }
             xr_vector<u8> bytes(len);
             if (len)
@@ -712,8 +770,7 @@ void XrrPeerDb::load(pcstr save_name)
             {
                 Msg("! [xrRazom][PeerDb] '%s' mdata_count=%u exceeds cap, skipping rest",
                     full_path, mdata_count);
-                FS.r_close(file);
-                return;
+                return false;
             }
             for (u16 mi = 0; mi < mdata_count; ++mi)
             {
@@ -724,8 +781,7 @@ void XrrPeerDb::load(pcstr save_name)
                 {
                     Msg("! [xrRazom][PeerDb] '%s' mdata entry over cap (key %u B, value %u B), "
                         "skipping rest", full_path, static_cast<u32>(mdata_key.size()), len);
-                    FS.r_close(file);
-                    return;
+                    return false;
                 }
                 xr_vector<u8> bytes(len);
                 if (len)
@@ -741,8 +797,7 @@ void XrrPeerDb::load(pcstr save_name)
             {
                 Msg("! [xrRazom][PeerDb] '%s' mdata_len=%u exceeds cap, skipping rest",
                     full_path, mdata_len);
-                FS.r_close(file);
-                return;
+                return false;
             }
             xr_vector<u8> blob(mdata_len);
             if (mdata_len)
@@ -768,6 +823,7 @@ void XrrPeerDb::load(pcstr save_name)
             pd.palette_index = file->r_u8();
 
         xr_string key = to_lower(pd.nickname.c_str());
+        if (strict && m_db.count(key)) return false;
         m_db[key] = std::move(pd);
     }
 
@@ -775,13 +831,15 @@ void XrrPeerDb::load(pcstr save_name)
     {
         m_loaded_host_car  = file->r_u16();
         m_loaded_host_seat = file->r_u8();
+        if (strict && !m_loaded_host_seat) return false;
         Msg("[xrRazom][PeerDb] host saved in car %u, passenger seat %u", u32(m_loaded_host_car),
             u32(m_loaded_host_seat));
     }
 
-    FS.r_close(file);
+    if (strict && file->elapsed() != 0) return false;
     Msg("[xrRazom][PeerDb] Loaded %u peers from '%s'", static_cast<u32>(m_db.size()), full_path);
     if (dropped_untracked)
         Msg("[xrRazom][PeerDb] dropped %u untracked (transient or no cform) record(s) on load — "
             "stale phantoms, gone from the next save", dropped_untracked);
+    return true;
 }

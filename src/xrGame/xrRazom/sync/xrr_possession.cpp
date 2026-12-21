@@ -11,6 +11,7 @@
 #include "xrr_item_facts_host.h"
 #include "../core/xrr_engine_bridge.h"
 #include "../core/xrr_id_space.h"
+#include "../core/xrr_server_mode.h"
 #include "../core/xrr_item_wire.h"
 #include "../core/xrr_lifetime.h"
 #include "../core/xrr_settings.h"
@@ -985,36 +986,76 @@ u32 xrr_serve_peer_gear_ids(u64 netid, PeerPlayerData& pd)
 
     const u16 avatar_id = host->net.dummies().avatar_id(netid);
 
+    // A joining player can need a new ID for every unreserved item (including
+    // fresh starting gear). Do this on the game thread before retaking IDs
+    // or moving any record. A refusal must leave the entire inventory intact.
+    if (xrr_server_mode())
+    {
+        u32 needed = xrr::idspace::host_has_lease(netid) ? 0u : xrr::idspace::host_lease_size();
+        for (const auto& kv : pd.inventory)
+        {
+            const u16 id = kv.first < 0xFFFFu ? static_cast<u16>(kv.first) : u16(-1);
+            if (id == u16(-1) || (!pd.reserved.count(id) &&
+                !xrr_avatar_holds_item(avatar_id, id, kv.second.section.c_str())))
+                ++needed;
+        }
+        const u32 available = xrr::idspace::host_available_ids();
+        if (available < needed)
+        {
+            Msg("![s3server] refusing gear batch: need=%u available=%u items=%u; inventory retained",
+                needed, available, u32(pd.inventory.size()));
+            return 0;
+        }
+    }
+
     // Served to the peer, the record is its inventory again, bolts included.
+    const bool awaiting_bolts = pd.bolts_await_report;
     pd.bolts_await_report = false;
 
     // Before any mint, so a fresh mint cannot take a later entry's still-free id.
     const GearRetake retake = retake_recorded_gear_ids(pd, "at world-create");
 
-    std::unordered_map<u32, PeerInventoryItem> served;
-    served.reserve(pd.inventory.size());
-    xr_vector<u32> unserved;
+    // Acquire the whole batch before moving values, even if the generator
+    // unexpectedly runs out after the preflight. Existing reservations remain
+    // bound to their original items on failure.
+    xr_vector<std::pair<u32, u16>> replacements;
     u32 kept = 0, minted = 0;
 
-    for (auto& kv : pd.inventory)
+    for (const auto& kv : pd.inventory)
     {
         const u16 id = kv.first <= 0xFFFFu ? static_cast<u16>(kv.first) : u16(-1);
         if (id != u16(-1) &&
             (pd.reserved.count(id) || xrr_avatar_holds_item(avatar_id, id, kv.second.section.c_str())))
+            continue;
+        const u16 fresh = xrr::idspace::host_mint_possession_id();
+        if (fresh == u16(-1) && xrr_server_mode())
         {
-            kv.second.peer_item_id = kv.first;
-            served.emplace(kv.first, std::move(kv.second));
-            ++kept;
+            for (const auto& acquired : replacements)
+                Level().Server->FreeID(acquired.second, 0);
+            pd.bolts_await_report = awaiting_bolts;
+            Msg("![s3server] refusing incomplete gear batch; inventory retained");
+            return 0;
         }
-        else
-            unserved.push_back(kv.first);
+        replacements.emplace_back(kv.first, fresh);
     }
 
+    std::unordered_map<u32, PeerInventoryItem> served;
+    served.reserve(pd.inventory.size());
     u32 rekey_lines = 0;
-    for (u32 key : unserved)
+    auto next = replacements.begin();
+    for (auto& kv : pd.inventory)
     {
-        PeerInventoryItem& item = pd.inventory.find(key)->second;
-        const u16 id = xrr::idspace::host_mint_possession_id();
+        const u32 key = kv.first;
+        PeerInventoryItem& item = kv.second;
+        // The inventory has not been mutated since collecting the keys.
+        if (next == replacements.end() || next->first != key)
+        {
+            item.peer_item_id = key;
+            served.emplace(key, std::move(item));
+            ++kept;
+            continue;
+        }
+        const u16 id = (next++)->second;
         if (id == u16(-1))
         {
             Msg("![xrRazom][possess] gear serve: generator gave no id for %s — entry dropped",
