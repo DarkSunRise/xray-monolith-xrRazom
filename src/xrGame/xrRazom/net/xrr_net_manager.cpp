@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../core/xrr_server_mode.h"
 #include "pch_script.h"
 #include "xrr_net_manager.h"
 #include "xrr_link.h"
@@ -202,6 +203,12 @@ void xrr_on_level_net_stop()
 
 XrrNetManager::XrrNetManager()
 {
+    if (xrr_server_mode())
+    {
+        g_xrr_flags.set(XRR_SET_HOST_SESSION, TRUE);
+        g_xrr_flags.set(XRR_SET_HOST_STEAM | XRR_SET_ALLOW_PEER_SAVE_LOAD | XRR_SET_SKIP_MOD_CHECK, FALSE);
+        Msg("[s3server] simulation host enabled, LAN port %d", g_xrr_host_lan_port);
+    }
     // Never the Steam persona. A Steam +connect cold start constructs this before
     // the user.ltx replay, whose change hooks then push the saved values.
     set_nickname(g_xrr_player_name);
@@ -654,8 +661,49 @@ void XrrNetManager::tick_world(lua_State* L, bool level_frame)
         tick_peer(*peer, L, live);
 }
 
+// Network dispatch remains on the frame pump while the simulation timer is paused.
+// Only Lua requests idle, after the last disconnect checkpoint is complete.
+namespace {
+bool server_idle = false;
+u32 server_poll_at = 0;
+}
+
+void xrr_server_idle()
+{
+    XrrNetManager* mgr = XrrNetManager::get();
+    if (!xrr_server_mode() || !mgr || !mgr->is_host() || mgr->has_active_peers() ||
+        !mgr->is_game_loaded() || !xrr_host_transition().settled() || Device.Paused())
+        return;
+    Device.Pause(TRUE, TRUE, TRUE, "s3_idle");
+    server_idle = !!Device.Paused();
+    Msg("[s3server] idle paused=%d", int(server_idle));
+    xrLogger::FlushLog();
+}
+
 void XrrNetManager::tick_host(XrrHost& host, lua_State* L, bool live)
 {
+    if (server_idle)
+    {
+        if (!Device.Paused() || has_active_peers())
+        {
+            server_idle = false;
+            Msg("[s3server] leaving idle for player");
+        }
+        else if (s32(GetTickCount() - server_poll_at) >= 0 || !server_poll_at)
+        {
+            server_poll_at = GetTickCount() + 250;
+            string_path path;
+            xr_strcpy(path, FS.get_path("$app_data_root$")->m_Path);
+            xr_strcat(path, "s3-command.txt");
+            WIN32_FILE_ATTRIBUTE_DATA attrs = {};
+            if (GetFileAttributesExA(path, GetFileExInfoStandard, &attrs) && attrs.nFileSizeLow)
+            {
+                server_idle = false;
+                Device.Pause(FALSE, TRUE, TRUE, "s3_command");
+                Msg("[s3server] leaving idle for command");
+            }
+        }
+    }
     if (live)
     {
         replay_deferred_client_ready(L);

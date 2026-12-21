@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../../xrRazom/core/xrr_server_mode.h"
 #include "monster_enemy_manager.h"
 #include "BaseMonster/base_monster.h"
 #include "../ai_monsters_misc.h"
@@ -291,7 +292,7 @@ bool CMonsterEnemyManager::is_enemy(const CEntityAlive* obj)
 {
 	// xrRazom: during the walk-in an avatar, unlike the player behind the arena door, can
 	// lure the monster out of the pit, and bar_arena_monstr_ready then never fires.
-	if (obj && xrr_arena_walkin_ignores(obj->ID()))
+	if (obj && ((xrr_server_mode() && obj->ID() == 0) || xrr_arena_walkin_ignores(obj->ID())))
 		return false;
 	return ((monster->g_Team() != obj->g_Team()) && monster->is_relation_enemy(obj) && obj->g_Alive());
 }

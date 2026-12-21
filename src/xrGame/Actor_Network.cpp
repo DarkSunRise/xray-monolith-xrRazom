@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "xrRazom/core/xrr_server_mode.h"
 #include "actor.h"
 #include "hudmanager.h"
 #include "Actor_Flags.h"
@@ -720,7 +721,11 @@ BOOL CActor::net_Spawn(CSE_Abstract* DC)
 
 	// xrRazom: the same local-player test as the g_actor assignment; peer avatars are CActors too.
 	if (E->s_flags.test(M_SPAWN_OBJECT_LOCAL) && E->s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
+	{
+		if (xrr_server_mode())
+			SpatialComponent->spatial.type &= ~STYPE_VISIBLEFORAI;
 		xrr_on_local_actor_net_spawned();
+	}
 
 	return TRUE;
 }

@@ -2,6 +2,7 @@
 // distance to the nearest peer, the bone-update anchors, and the per-frame crow set.
 
 #include "stdafx.h"
+#include "../core/xrr_server_mode.h"
 #include "../core/xrr_engine_bridge.h"
 #include "../core/xrr_perf_stats.h"
 #include "xrr_net_manager.h"
@@ -67,6 +68,8 @@ float xrr_nearest_actor_distance(const Fvector& obj_pos, float host_actor_dist)
     if (peer_sq < 0.f)
         return host_actor_dist;
     const float peer_dist = _sqrt(peer_sq);
+    // Keep the boot anchor only until a player has a scheduler view.
+    if (xrr_server_mode()) return peer_dist;
     return (peer_dist < host_actor_dist) ? peer_dist : host_actor_dist;
 }
 

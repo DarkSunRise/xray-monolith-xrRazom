@@ -1,6 +1,7 @@
 // xrRazom's console variables and commands. Registered from CCC_RegisterCommands,
 // which runs before user.ltx is replayed, so a persisted value lands on its variable.
 #include "stdafx.h"
+#include "xrr_server_mode.h"
 #include "xrr_engine_bridge.h"
 #include "xrr_settings.h"
 #include "../net/xrr_net_handshake.h"
@@ -21,6 +22,13 @@
 #include "../../../xrEngine/xr_ioc_cmd.h"
 
 namespace {
+
+class CCC_S3Idle : public IConsole_Command
+{
+public:
+    explicit CCC_S3Idle(LPCSTR name) : IConsole_Command(name) { bEmptyArgsHandled = TRUE; }
+    void Execute(LPCSTR) override { xrr_server_idle(); }
+};
 
 // Wounded/rescue solo test gate + forced enter/exit.
 class CCC_XrrWoundedDebug : public IConsole_Command
@@ -290,6 +298,10 @@ void xrr_register_console_commands()
     // user.ltx; defaults live in the variable initialisers. Bools are masks, not
     // integers: the options page sends "on"/"off".
     CMD3(CCC_XrrPlayerName, "xrr_player_name", g_xrr_player_name, (int)sizeof(g_xrr_player_name));
+    if (xrr_server_mode())
+    {
+        CMD1(CCC_S3Idle, "s3_idle");
+    }
     CMD3(CCC_XrrMask, "xrr_host_session", &g_xrr_flags, XRR_SET_HOST_SESSION);
     CMD3(CCC_XrrMask, "xrr_host_steam", &g_xrr_flags, XRR_SET_HOST_STEAM);
     CMD4(CCC_Integer, "xrr_host_lan_port", &g_xrr_host_lan_port, 1024, 65535);

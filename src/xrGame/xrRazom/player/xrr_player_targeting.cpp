@@ -2,6 +2,7 @@
 // the host, the live avatars.
 
 #include "stdafx.h"
+#include "../core/xrr_server_mode.h"
 #include "../core/xrr_engine_bridge.h"
 #include "../net/xrr_net_manager.h"
 #include "xrr_player_dummy_registry.h"
@@ -50,7 +51,7 @@ CEntityAlive* xrr_find_nearest_proxy(const Fvector& pos, float max_dist)
 static u32 live_players(CEntityAlive** out, u32 cap)
 {
     u32 count = 0;
-    if (g_actor && g_actor->g_Alive() && count < cap) out[count++] = g_actor;
+    if (!xrr_server_mode() && g_actor && g_actor->g_Alive() && count < cap) out[count++] = g_actor;
     XrrHost* host = xrr_host();
     if (!host) return count;
     for (u32 host_id : host->net.dummies().ids())

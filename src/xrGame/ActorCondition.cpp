@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "xrRazom/core/xrr_server_mode.h"
 #include "actorcondition.h"
 #include "actor.h"
 #include "actorEffector.h"
@@ -196,6 +197,9 @@ float CActorCondition::GetZoneMaxPower(ALife::EHitType hit_type) const
 
 void CActorCondition::UpdateCondition()
 {
+	if (xrr_server_mode() && object().ID() == 0)
+		return;
+
 	// xrRazom: wounded co-op — catch health a script wrote past the staged-delta
 	// pipeline below. Ahead of the early-outs: a lethal write leaves g_Alive()
 	// false and the caller kills the actor as soon as this returns.

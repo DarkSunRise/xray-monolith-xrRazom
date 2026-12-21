@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "xrRazom/core/xrr_server_mode.h"
 #include "Actor_Flags.h"
 #include "hudmanager.h"
 #ifdef DEBUG
@@ -559,6 +560,9 @@ struct playing_pred
 
 void CActor::Hit(SHit* pHDS)
 {
+	if (xrr_server_mode() && this == g_actor)
+		return;
+
 	bool b_initiated = pHDS->aim_bullet; // physics strike by poltergeist
 
 	pHDS->aim_bullet = false;
