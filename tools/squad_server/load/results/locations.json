@@ -1,0 +1,79 @@
+{
+  "separate_worlds": true,
+  "overlap_seconds": {
+    "16": 59.854,
+    "32": 59.862
+  },
+  "measurements": [
+    {
+      "run": "single-cordon-32",
+      "level": "l01_escape",
+      "players": 32,
+      "acked": 32,
+      "ticks_s": 36.73,
+      "tick_p99_ms": 37.63,
+      "host_payload_mbps": 11.083,
+      "hold_s": 60.01,
+      "private_gib": 12.277,
+      "working_gib": 5.007,
+      "cpu_cores": 1.62,
+      "strict_status": "PASS"
+    },
+    {
+      "run": "pair-cordon-16",
+      "level": "l01_escape",
+      "players": 16,
+      "acked": 16,
+      "ticks_s": 38.78,
+      "tick_p99_ms": 26.5,
+      "host_payload_mbps": 3.008,
+      "hold_s": 60.0,
+      "private_gib": 12.277,
+      "working_gib": 10.138,
+      "cpu_cores": 1.44,
+      "strict_status": "PASS"
+    },
+    {
+      "run": "pair-bar-16",
+      "level": "l05_bar",
+      "players": 16,
+      "acked": 16,
+      "ticks_s": 38.64,
+      "tick_p99_ms": 26.87,
+      "host_payload_mbps": 3.243,
+      "hold_s": 60.0,
+      "private_gib": 12.568,
+      "working_gib": 5.801,
+      "cpu_cores": 1.48,
+      "strict_status": "PASS"
+    },
+    {
+      "run": "pair-cordon-32",
+      "level": "l01_escape",
+      "players": 32,
+      "acked": 32,
+      "ticks_s": 38.72,
+      "tick_p99_ms": 26.52,
+      "host_payload_mbps": 11.216,
+      "hold_s": 60.0,
+      "private_gib": 12.278,
+      "working_gib": 10.138,
+      "cpu_cores": 1.62,
+      "strict_status": "PASS"
+    },
+    {
+      "run": "pair-bar-32",
+      "level": "l05_bar",
+      "players": 32,
+      "acked": 32,
+      "ticks_s": 38.64,
+      "tick_p99_ms": 26.52,
+      "host_payload_mbps": 11.102,
+      "hold_s": 60.0,
+      "private_gib": 12.569,
+      "working_gib": 5.802,
+      "cpu_cores": 1.63,
+      "strict_status": "PASS"
+    }
+  ]
+}

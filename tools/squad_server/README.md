@@ -26,11 +26,12 @@ Generate each client separately with a unique nickname and an empty destination.
 
 ## Experimental capacity
 
-The default is four remote players. Pass `--max-players 32` when provisioning the server to opt into the test ceiling. Existing servers read `xrr_max_players` from their own user.ltx. Standard player-hosted games keep the four-peer limit. The [headless load lab](load/README.md) exercises 8, 16 and 32 local connections. The [first series](load/RESULTS.md) reached 32 live avatars and recorded reliable send failures during logout. Keep the 32-player setting experimental.
+The default is four remote players. On an isolated dedicated host, pass `--max-players 100` to opt into the experimental ceiling. Existing servers read `xrr_max_players` from their own user.ltx. Standard player-hosted games keep the four-peer limit. The [headless load lab](load/README.md) now measures [64 and 100 connections](load/SCALE.md) in one crowd, four groups and two distant populations on the same level. The [earlier series](load/RESULTS.md) documents the previous limit and logout failures.
 
-* The AI broadcast code uses two 32-bit masks, one bit per peer. The server enforces this hard ceiling. The skeleton and actor target scans cover 32 peers. The party HUD still presents four slots, and inventory transfer menus have eight slots.
-* Characters share a 16-bit object ID pool with world entities. Each joining peer needs an initial lease of 512 IDs. The server excludes 1,024 IDs for world spawns and checks for outstanding leases and one spare grant per player at HELLO. Later inventory growth and refills can still exhaust IDs. Monitor the admission log, short grants and dry pools.
-* Before increasing capacity, measure join time, frame time, memory, RPC queues, disconnect/reconnect, save and restart at 4, 8, 16, 24 and 32 clients on multiple machines. For 100+ players, partition replication by player proximity, replace fixed masks and lease budgets, address persistent identity and split the simulation across maps. The current peer database relies on nicknames. Do not expose it to strangers.
+* Version `1.5-s3ds.3` changes the message table. Rebuild the server, clients and load generator together. A normal dedicated disconnect now waits briefly for the host to remove the departing peer. Power loss and forced exits can still interrupt the exchange.
+* The AI broadcast masks and actor scans use the same 100-peer ceiling. Dedicated hosts forward nearby pose updates at full rate. Beyond 80 m they normally send one in four, with exceptions for important changes and missing or stale positions. This leaves the A-Life simulation radius independent of the network cutoff. The party HUD still has four slots and the transfer menus have eight.
+* Characters share a 16-bit object ID pool with world entities. The configured capacity sets the initial grant. It is 512 IDs through 32 slots, 192 at 64 and 128 at 100. At admission the host reserves 1,024 world IDs, unissued grants and one extra grant per player. Later inventory growth and refills can still exhaust IDs. Monitor admission logs, short grants and dry pools.
+* The [player file](load/PERSISTENCE.md) holds at most 256 saved characters including offline players. The server reserves slots for pending creations and allows existing characters to rejoin when all profile slots are taken. Names remain the keys. Use trusted players only. Independent maps, long campaigns, inventory growth and real network conditions require more testing.
 
 ## Play
 
@@ -79,6 +80,6 @@ One Windows PC ran three independent processes on loopback with build tag `v1.5-
 
 The seed run logged 2,115 simulation-only ticks through the first post-disconnect pause and the restart logged another 2,012. Both counters reported zero completed frame submissions in that path. At initialization Windows reported a hidden, non-foreground window and the server audio listener reported zero gain. The game log still includes existing missing-script messages for a_faction_prices, mags_patches and zz_ui_inventory_better_stats_bars, also seen before these changes.
 
-For scale context, the first HELLO in the new world reported 36,818 available IDs after the engine reserve. A simultaneous initial lease and one extra grant per player consume 32,768 at 32 players. The initial leases alone would take 51,200 at 100 and 102,400 at 200. Actual usage varies by campaign. This calculation measures ID demand only.
+For scale context, the first HELLO in that earlier world reported 36,818 available IDs after the engine reserve. At 512 per peer, initial grants plus one spare grant each cost 32,768 IDs at 32 players. This led to the capacity-dependent grants above. World and gear usage vary by campaign.
 
 The two identities retained distinct player markers. The local object IDs changed as expected across loads. No session data or proprietary SDK binaries are included.
