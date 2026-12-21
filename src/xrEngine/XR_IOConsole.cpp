@@ -2,6 +2,7 @@
 // modify 15.05.2008 sea
 
 #include "stdafx.h"
+#include "HiddenWindow.h"
 #include "XR_IOConsole.h"
 #include "line_editor.h"
 
@@ -811,7 +812,7 @@ void CConsole::Hide()
 	// if ( g_pGameLevel ||
 	// ( g_pGamePersistent && g_pGamePersistent->m_pMainMenu && g_pGamePersistent->m_pMainMenu->IsActive() ))
 
-	if (pInput->get_exclusive_mode())
+	if (!xr_hidden_window() && pInput->get_exclusive_mode())
 	{
 		SetCursorPos(m_mouse_pos.x, m_mouse_pos.y);
 	}

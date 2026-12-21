@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../xrEngine/HiddenWindow.h"
 #include <dinput.h>
 #include "../xrEngine/xr_ioconsole.h"
 #include "entity_alive.h"
@@ -141,7 +142,7 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
     p.x = Device.clientWidth / 2;
     p.y = Device.clientHeight / 2;
     ClientToScreen(Device.m_hWnd, &p);
-    SetCursorPos(p.x, p.y);
+    if (!xr_hidden_window()) SetCursorPos(p.x, p.y);
 }
 
 // Обработка нажатия клавиш

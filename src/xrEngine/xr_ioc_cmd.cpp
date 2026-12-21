@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "HiddenWindow.h"
 #include "igame_level.h"
 
 //#include "xr_effgamma.h"
@@ -655,6 +656,11 @@ public:
 
 	virtual void Execute(LPCSTR args)
 	{
+		if (xr_hidden_window())
+		{
+			g_screenmode = 0;
+			return;
+		}
 		u32 prev_mode = g_screenmode;
 		CCC_Token::Execute(args);
 

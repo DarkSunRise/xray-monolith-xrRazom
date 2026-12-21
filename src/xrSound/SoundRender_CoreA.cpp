@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "SoundRender_CoreA.h"
+#include "../xrGame/xrRazom/core/xrr_server_mode.h"
 #include "SoundRender_TargetA.h"
 #include "SoundRender_Environment.h"
 
@@ -363,6 +364,8 @@ void CSoundRender_CoreA::switch_device(LPCSTR device_name)
 	snd_device_name = deviceDesc.name;
 
 	alcMakeContextCurrent(pContext);
+	if (xrr_server_mode())
+		alListenerf(AL_GAIN, 0.f);
 	alcDestroyContext(oldContext);
 	alcCloseDevice(oldDevice);
 	m_device_generation++;
@@ -386,6 +389,10 @@ void CSoundRender_CoreA::_initialize(int stage)
 {
 	if (stage == 0)
 	{
+		// Keep sound events for NPC hearing and Lua, with no hardware output.
+		// The environment change is local to this process.
+		if (xrr_server_mode())
+			_putenv_s("ALSOFT_DRIVERS", "null");
 		pDeviceList = xr_new<ALDeviceList>();
 
 		if (0 == pDeviceList->GetNumDevices())
@@ -444,7 +451,13 @@ void CSoundRender_CoreA::_initialize(int stage)
 	A_CHK(alListener3f (AL_VELOCITY,0.f,0.f,0.f));
 	Fvector orient[2] = {{0.f, 0.f, 1.f}, {0.f, 1.f, 0.f}};
 	A_CHK(alListenerfv (AL_ORIENTATION,&orient[0].x));
-	A_CHK(alListenerf (AL_GAIN,1.f));
+	A_CHK(alListenerf (AL_GAIN, xrr_server_mode() ? 0.f : 1.f));
+	if (xrr_server_mode())
+	{
+		ALfloat gain = -1.f;
+		alGetListenerf(AL_GAIN, &gain);
+		Msg("[s3server] audio gain=%.2f device=%s", gain, deviceDesc.name);
+	}
 
 	// Check for EFX extension
 
@@ -531,7 +544,7 @@ void CSoundRender_CoreA::set_master_volume(float f)
 {
 	if (bPresent)
 	{
-		A_CHK(alListenerf (AL_GAIN,f));
+		A_CHK(alListenerf (AL_GAIN, xrr_server_mode() ? 0.f : f));
 	}
 }
 

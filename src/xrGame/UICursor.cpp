@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../xrEngine/HiddenWindow.h"
 #include "uicursor.h"
 
 #include "ui/UIStatic.h"
@@ -133,5 +134,5 @@ void CUICursor::SetUICursorPosition(Fvector2 pos)
 	p.y = iFloor(vPos.y / (UI_BASE_HEIGHT / (float)Device.clientHeight));
 	if (m_b_use_win_cursor)
 		ClientToScreen(Device.m_hWnd, (LPPOINT)&p);
-	SetCursorPos(p.x, p.y);
+	if (!xr_hidden_window()) SetCursorPos(p.x, p.y);
 }

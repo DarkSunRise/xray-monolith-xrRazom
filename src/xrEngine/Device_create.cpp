@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "HiddenWindow.h"
 
 //#include "resourcemanager.h"
 #include "../Include/xrRender/DrawUtils.h"
@@ -182,6 +183,8 @@ PROTECT_API void CRenderDevice::Create()
 		psCurrentVidMode[1] = h;
 	}
 
+	const bool hidden = xr_hidden_window();
+	if (hidden) g_screenmode = 0;
 	DWORD style;
 	if (g_screenmode == 0)
 	{
@@ -195,7 +198,8 @@ PROTECT_API void CRenderDevice::Create()
 	}
 
 	SetWindowLongPtr(m_hWnd, GWL_STYLE, style);
-	SetWindowPos(m_hWnd, HWND_TOP, monX, monY, w, h, SWP_FRAMECHANGED);
+	SetWindowPos(m_hWnd, HWND_TOP, monX, monY, w, h, SWP_FRAMECHANGED |
+		(hidden ? SWP_NOACTIVATE | SWP_NOZORDER | SWP_HIDEWINDOW : 0));
 
 	Statistic = xr_new<CStats>();
 #ifdef DEBUG
@@ -241,7 +245,7 @@ PROTECT_API void CRenderDevice::Create()
 	clientWidth = winRect.right;
 	clientHeight = winRect.bottom;
 	MapWindowPoints(m_hWnd, nullptr, reinterpret_cast<LPPOINT>(&winRect), 2);
-	if (!Core.ParamsData.test(ECoreParams::no_focus))
+	if (!hidden && !Core.ParamsData.test(ECoreParams::no_focus))
 	{
 		ClipCursor(&winRect);
 		SetActiveWindow(m_hWnd);

@@ -1,10 +1,20 @@
 #include "stdafx.h"
+#include "HiddenWindow.h"
 #include "MonitorList.h"
 
 bool CRenderDevice::on_message(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, LRESULT& result)
 {
 	switch (uMsg)
 	{
+	case WM_WINDOWPOSCHANGING:
+		if (xr_hidden_window())
+		{
+			// Keep the DXGI target hidden even if a driver requests visibility.
+			auto* pos = reinterpret_cast<WINDOWPOS*>(lParam);
+			pos->flags &= ~SWP_SHOWWINDOW;
+			pos->flags |= SWP_NOACTIVATE | SWP_NOZORDER;
+		}
+		return false;
 	case WM_SYSKEYDOWN:
 		{
 			return true;

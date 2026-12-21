@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "HiddenWindow.h"
 #include "../xrCDB/frustum.h"
 #include "xr_ioconsole.h"
 #include "xr_input.h"
@@ -21,7 +22,9 @@
 bool xrr_session_active();          // xrRazom: defined in xrGame, declared in bridge/xrr_bridge_core.h
 #include "render.h"
 #include "renderdoc_integration.h"
+#include "xrRazom/core/xrr_server_mode.h"
 #include <chrono>
+#include <thread>
 
 // must be defined before include of FS_impl.h
 #define INCLUDE_FROM_ENGINE
@@ -117,6 +120,10 @@ void CRenderDevice::Clear()
 
 extern u32 g_screenmode;
 
+// Measure completed render submissions separately from the world tick counter.
+// The bootstrap menu, level loading and GPU precache still need real frames.
+static u32 s3_render_submissions = 0;
+
 // Focus changes raise no OnAppActivate/OnAppDeactivate in this mode.
 static bool always_active()
 {
@@ -173,6 +180,8 @@ void CRenderDevice::End(void)
 	if (g_SASH.IsBenchmarkRunning())
 		g_SASH.DisplayFrame(Device.fTimeGlobal);
 	m_pRender->End();
+	if (xrr_server_mode())
+		++s3_render_submissions;
 
 # ifdef INGAME_EDITOR
     if (load_finished && m_editor)
@@ -352,6 +361,9 @@ void CRenderDevice::SetStreamlineMarker(sl::PCLMarker marker)
 
 void CRenderDevice::on_idle()
 {
+	const bool server = xrr_server_mode();
+	const auto tick_start = server ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+	const u32 submitted_before = s3_render_submissions;
 #if defined(STATIC_RENDERER_R4)
     if (slGetNewFrameToken(PCL_currentFrame) != sl::Result::eOk)
         PCL_currentFrame = nullptr;
@@ -452,6 +464,10 @@ void CRenderDevice::on_idle()
 		frame_record.start = CPU::QPC();
 	FrameMove();
 	const bool record = frame_record_on;
+	// End() advances the precache countdown. Leave the normal loop intact until
+	// that countdown finishes and the loading screen has dismissed itself.
+	const bool simulate_only = server && g_pGameLevel && g_pGameLevel->bReady &&
+		!dwPrecacheFrame && g_loading_events.empty() && !load_screen_renderer.IsActive() && !IsMainMenuActive();
 
     if (g_pGamePersistent != nullptr)
     {
@@ -537,7 +553,10 @@ void CRenderDevice::on_idle()
 	STOP_PROFILE;
 
     // TODO: Try to move this upper
-    secondary_tasks.run(&XRay::Engine::PreRenderPostTransformsThread);
+	// Detail and occlusion rendering are unnecessary here. Bones still drive
+	// NPC motion and targeting, and GameThread still owns deferred scheduling.
+	if (!simulate_only)
+		secondary_tasks.run(&XRay::Engine::PreRenderPostTransformsThread);
 	if (mt_calc_bones)
 		secondary_tasks.run(&XRay::Engine::CalculateBonesThread);
 	else
@@ -548,7 +567,7 @@ void CRenderDevice::on_idle()
 	Device.LuaGCCount = 0;
 
 #if defined(STATIC_RENDERER_R4)
-    if (PCL_currentFrame)
+    if (!simulate_only && PCL_currentFrame)
         slReflexSleep(*PCL_currentFrame);
 #endif
 
@@ -557,7 +576,7 @@ void CRenderDevice::on_idle()
 	if (record)
 		frame_record.cap[0] = CPU::QPC();
 #ifdef ECO_RENDER // ECO_RENDER START
-	if (Device.Paused() || IsMainMenuActive() || ps_framelimiter)
+	if (!simulate_only && (Device.Paused() || IsMainMenuActive() || ps_framelimiter))
 	{
 		PROF_EVENT("Eco Render", PROF_CAT(Wait));
 
@@ -589,7 +608,7 @@ void CRenderDevice::on_idle()
 	Statistic->RenderTOTAL_Real.FrameStart();
 	Statistic->RenderTOTAL_Real.Begin();
 
-	if (b_is_Active && Begin())
+	if (!simulate_only && b_is_Active && Begin())
 	{
 		START_PROFILE("Process seqRender", PROF_CAT(Rendering));
 		seqRender.Process(rp_Render);
@@ -627,6 +646,28 @@ void CRenderDevice::on_idle()
 	if (psLua_ParallelGC_debug && psLua_ParallelGC && Device.LuaGCDebug)
 	{
 		Device.LuaGCDebug();
+	}
+
+	if (simulate_only)
+	{
+		static u32 ticks = 0, paused_ticks = 0, submissions = 0, last_log_ms = 0;
+		static bool was_paused = false;
+		const bool paused = !!Paused();
+		++ticks;
+		paused_ticks += paused ? 1u : 0u;
+		submissions += s3_render_submissions - submitted_before;
+		const u32 now = GetTickCount();
+		if (ticks == 1 || paused != was_paused || now - last_log_ms >= 10000)
+		{
+			Msg("[s3server] render world_ticks=%u paused_ticks=%u submitted=%u paused=%d visible=%d",
+				ticks, paused_ticks, submissions, int(paused), int(IsWindowVisible(m_hWnd)));
+			xrLogger::FlushLog();
+			last_log_ms = now;
+			was_paused = paused;
+		}
+		// Avoid ECO_RENDER's busy wait while preserving the network frame pump.
+		const int hz = paused ? 10 : (ps_framelimiter > 0 ? ps_framelimiter : 40);
+		std::this_thread::sleep_until(tick_start + std::chrono::microseconds(1000000 / hz));
 	}
 
 #ifdef DEDICATED_SERVER
@@ -742,7 +783,13 @@ void CRenderDevice::Run()
 	seqAppStart.Process(rp_AppStart);
 
 	//m_pRender->ClearTarget();
-	if (!Core.ParamsData.test(ECoreParams::no_focus))
+	if (xr_hidden_window())
+	{
+		b_is_Active = TRUE;
+		Msg("[s3] hidden window visible=%d foreground=%d active=%d", int(IsWindowVisible(m_hWnd)),
+			int(GetForegroundWindow() == m_hWnd), int(b_is_Active));
+	}
+	else if (!Core.ParamsData.test(ECoreParams::no_focus))
 		SetForegroundWindow(m_hWnd);
 	message_loop();
 
@@ -895,6 +942,11 @@ bool CRenderDevice::Paused()
 
 void CRenderDevice::OnWM_Activate(WPARAM wParam, LPARAM lParam)
 {
+	if (xr_hidden_window())
+	{
+		Device.b_is_Active = TRUE;
+		return;
+	}
 	u16 fActive = LOWORD(wParam);
 	BOOL fMinimized = (BOOL)HIWORD(wParam);
 	BOOL bActive = ((fActive != WA_INACTIVE) && (!fMinimized)) ? TRUE : FALSE;

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "HiddenWindow.h"
 #pragma hdrstop
 
 #include "xr_input.h"
@@ -170,17 +171,20 @@ HRESULT CInput::CreateInputDevice(LPDIRECTINPUTDEVICE8* device, GUID guidDevice,
 
 void CInput::SetAllAcquire(BOOL bAcquire)
 {
+	if (xr_hidden_window()) return;
 	if (pMouse) bAcquire ? pMouse->Acquire() : pMouse->Unacquire();
 	if (pKeyboard) bAcquire ? pKeyboard->Acquire() : pKeyboard->Unacquire();
 }
 
 void CInput::SetMouseAcquire(BOOL bAcquire)
 {
+	if (xr_hidden_window()) return;
 	if (pMouse) bAcquire ? pMouse->Acquire() : pMouse->Unacquire();
 }
 
 void CInput::SetKBDAcquire(BOOL bAcquire)
 {
+	if (xr_hidden_window()) return;
 	if (pKeyboard) bAcquire ? pKeyboard->Acquire() : pKeyboard->Unacquire();
 }
 
@@ -189,6 +193,7 @@ BOOL b_altF4 = FALSE;
 
 void CInput::KeyUpdate()
 {
+	if (xr_hidden_window()) return;
 	if (b_altF4) return;
 
 	HRESULT hr;
@@ -433,6 +438,7 @@ BOOL CInput::iGetAsyncBtnState(int btn)
 
 void CInput::MouseUpdate()
 {
+	if (xr_hidden_window()) return;
 	HRESULT hr;
 	DWORD dwElements = MOUSEBUFFERSIZE;
 	auto od = std::make_unique<DIDEVICEOBJECTDATA[]>(MOUSEBUFFERSIZE);
@@ -755,6 +761,7 @@ void CInput::unacquire()
 
 void CInput::acquire(const bool& exclusive)
 {
+	if (xr_hidden_window()) return;
 	pKeyboard->SetCooperativeLevel(
 #ifdef INGAME_EDITOR
         Device.editor() ? Device.editor()->main_handle() :

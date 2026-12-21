@@ -94,8 +94,8 @@ struct SpatialSnapshot
 // admit beyond the host camera's query.
 static void xrr_add_peer_bone_spatials(xr_vector<SpatialSnapshot>& spatialsSnapshot)
 {
-	static XrrPeerAnchor s_xrr_peers[8];
-	const u32 xrr_peer_count = xrr_peer_anchors(s_xrr_peers, 8);
+	static XrrPeerAnchor s_xrr_peers[32];
+	const u32 xrr_peer_count = xrr_peer_anchors(s_xrr_peers, _countof(s_xrr_peers));
 	if (xrr_peer_count)
 	{
 		static std::unordered_set<void*> s_xrr_seen;

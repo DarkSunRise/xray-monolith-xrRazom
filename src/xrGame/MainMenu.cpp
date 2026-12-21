@@ -1,4 +1,6 @@
 #include "stdafx.h"
+#include "../xrEngine/HiddenWindow.h"
+#include "xrRazom/core/xrr_server_mode.h"
 #include "MainMenu.h"
 #include "UI/UIDialogWnd.h"
 #include "ui/UIMessageBoxEx.h"
@@ -587,6 +589,7 @@ extern u32 g_screenmode;
 
 void CMainMenu::OnDeviceCreate()
 {
+	if (xr_hidden_window()) return;
 	RECT winRect;
 	GetClientRect(Device.m_hWnd, &winRect);
 	MapWindowPoints(Device.m_hWnd, nullptr, reinterpret_cast<LPPOINT>(&winRect), 2);
@@ -596,6 +599,8 @@ void CMainMenu::OnDeviceCreate()
 
 void CMainMenu::Screenshot(IRender_interface::ScreenshotMode mode, LPCSTR name)
 {
+	if (xrr_server_mode() && mode == IRender_interface::SM_FOR_GAMESAVE)
+		return;
 	if (mode != IRender_interface::SM_FOR_GAMESAVE)
 	{
 		::Render->Screenshot(mode, name);

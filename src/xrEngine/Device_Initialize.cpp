@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "HiddenWindow.h"
 #include "resource.h"
 #include "dedicated_server_only.h"
 
@@ -70,7 +71,9 @@ PROTECT_API void CRenderDevice::Initialize()
 		AdjustWindowRect(&rc, m_dwWindowStyle, FALSE);
 
 		// Create the render window
-		m_hWnd = CreateWindowEx(Core.ParamsData.test(ECoreParams::no_focus) ? 0 : WS_EX_TOPMOST,
+		const DWORD exStyle = xr_hidden_window() ? WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE :
+			(Core.ParamsData.test(ECoreParams::no_focus) ? 0 : WS_EX_TOPMOST);
+		m_hWnd = CreateWindowEx(exStyle,
 		                        wndclass, "S.T.A.L.K.E.R.: Anomaly", m_dwWindowStyle,
 		                        /*rc.left, rc.top, */CW_USEDEFAULT, CW_USEDEFAULT,
 		                        (rc.right - rc.left), (rc.bottom - rc.top), 0L,

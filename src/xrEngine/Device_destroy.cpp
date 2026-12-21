@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "HiddenWindow.h"
 
 #include "../Include/xrRender/DrawUtils.h"
 #include "render.h"
@@ -39,8 +40,11 @@ void CRenderDevice::Destroy(void)
 
 	Log("Destroying Direct3D...");
 
-	ShowCursor(TRUE);
-	ClipCursor(NULL);
+	if (!xr_hidden_window())
+	{
+		ShowCursor(TRUE);
+		ClipCursor(NULL);
+	}
 	m_pRender->ValidateHW();
 
 	_Destroy(FALSE);
@@ -90,7 +94,7 @@ void CRenderDevice::Reset(bool precache)
 	u32 dwWidth_before = dwWidth;
 	u32 dwHeight_before = dwHeight;
 
-	ShowCursor(TRUE);
+	if (!xr_hidden_window()) ShowCursor(TRUE);
 	u32 tm_start = TimerAsync();
 
 	m_pRender->Reset(m_hWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
@@ -114,7 +118,7 @@ void CRenderDevice::Reset(bool precache)
 		seqResolutionChanged.Process(rp_ScreenResolutionChanged);
 	}
 
-	if (g_screenmode == 1)
+	if (!xr_hidden_window() && g_screenmode == 1)
 	{
 		u32 w, h;
 		int monX, monY;
@@ -125,13 +129,13 @@ void CRenderDevice::Reset(bool precache)
 	}
 
 #ifndef DEDICATED_SERVER
-	ShowCursor(FALSE);
+	if (!xr_hidden_window()) ShowCursor(FALSE);
 	RECT winRect;
 	GetClientRect(m_hWnd, &winRect);
 	clientWidth = winRect.right;
 	clientHeight = winRect.bottom;
 	MapWindowPoints(m_hWnd, nullptr, reinterpret_cast<LPPOINT>(&winRect), 2);
-	ClipCursor(&winRect);
+	if (!xr_hidden_window()) ClipCursor(&winRect);
 #endif
 
 	m_imgui.OnDeviceResetEnd();
@@ -145,6 +149,7 @@ void CRenderDevice::Reset(bool precache)
 
 bool CRenderDevice::ChangeOutputMonitor(HMONITOR hTargetMon)
 {
+	if (xr_hidden_window()) return false;
 	static bool s_swap_in_progress = false;
 	if (!b_is_Ready)
 		return false;

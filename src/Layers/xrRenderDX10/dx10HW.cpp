@@ -2,6 +2,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "../../xrEngine/HiddenWindow.h"
 #pragma hdrstop
 
 #pragma warning(disable:4995)
@@ -1185,6 +1186,7 @@ BOOL CHW::support(D3DFORMAT fmt, DWORD type, DWORD usage)
 
 void CHW::updateWindowProps(HWND m_hWnd)
 {
+    if (xr_hidden_window()) return;
     BOOL bWindowed = (g_screenmode != 2);
     const bool no_focus = Core.ParamsData.test(ECoreParams::no_focus);
 

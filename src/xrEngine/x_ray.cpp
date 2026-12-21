@@ -6,6 +6,7 @@
 // AlexMX - Alexander Maksimchuk
 //-----------------------------------------------------------------------------
 #include "stdafx.h"
+#include "HiddenWindow.h"
 #include "igame_level.h"
 #include "igame_persistent.h"
 #include "xrRazom/net/xrr_net_init.h"  // xrRazom: decl-only boot header (deliberate non-bridge include)
@@ -1060,7 +1061,7 @@ int APIENTRY WinMain_impl(HINSTANCE hInstance,
 #endif // DEDICATED_SERVER
 
 	// Title window. xrRazom: its template sets the foreground, so -no_focus skips it.
-	if (!strstr(GetCommandLine(), "-no_focus"))
+	if (!xr_hidden_window() && !strstr(GetCommandLine(), "-no_focus"))
 	{
     logoWindow = CreateDialog(GetModuleHandle(NULL), MAKEINTRESOURCE(IDD_STARTUP), 0, logDlgProc);
    
