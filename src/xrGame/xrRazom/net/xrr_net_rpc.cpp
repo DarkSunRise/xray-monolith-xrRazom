@@ -626,8 +626,8 @@ bool XrrRpcDispatcher::send_reliable_pkt(HSteamNetConnection conn,
             conn, pkt.data(), static_cast<u32>(pkt.size()),
             k_nSteamNetworkingSend_Reliable, nullptr);
     if (res != k_EResultOK)
-        Msg("![xrRazom][RPC] RELIABLE SEND FAILED %s (%u bytes) res=%d — receiver will desync",
-            xrr_msg_type_name(static_cast<u8>(type)), (u32)pkt.size(), (int)res);
+        Msg("![xrRazom][RPC] RELIABLE SEND FAILED %s (%u bytes) res=%d — receiver will desync (conn=%u)",
+            xrr_msg_type_name(static_cast<u8>(type)), (u32)pkt.size(), (int)res, unsigned(conn));
     xrr_reliable_send_refused(conn, static_cast<u8>(type), res);
     return res == k_EResultOK;
 }
