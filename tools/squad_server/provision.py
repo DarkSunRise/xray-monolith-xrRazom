@@ -90,7 +90,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('game', type=Path)
     parser.add_argument('dest', type=Path)
-    parser.add_argument('--role', choices=['server','client','test'], required=True)
+    parser.add_argument('--role', choices=['server','client','test','load'], required=True)
     parser.add_argument('--port', type=int, default=28751)
     parser.add_argument('--max-players', type=int, default=4,
                         help='Server only. Experimental above 4, absolute maximum 32.')
@@ -107,8 +107,14 @@ if __name__ == '__main__':
         parser.error('Use a separate directory on the same volume')
     if a.role == 'client' and not re.fullmatch('[a-zA-Z0-9_]{1,20}',a.nick or ''):
         parser.error('Pass a unique --nick for this client')
-    if a.role == 'test':
-        for role,nick in [('server','S3Server'),('peer1','SquadQA1'),('peer2','SquadQA2')]:
+    if a.role in ('test','load'):
+        roles = [('server','S3Server'),('peer1','SquadQA1')]
+        if a.role == 'test':
+            roles.append(('peer2','SquadQA2'))
+        for role,nick in roles:
             install(base, root/role, role, True, a.port, nick, a.max_players)
+        if a.role == 'load':
+            with (root/'server/appdata/user.ltx').open('ab') as cfg:
+                cfg.write(b'\r\nxrr_rpc_stats 1\r\nxrr_perf_probe 1\r\n')
     else:
         install(base, root, a.role, False, a.port, 'S3Server' if a.role == 'server' else a.nick, a.max_players)

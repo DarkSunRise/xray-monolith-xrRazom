@@ -1,9 +1,10 @@
 # Windows 10+ x64. Start stays in the foreground so the server can be supervised.
-param([Parameter(Mandatory=$true)][string]$Root,
+param([Parameter(Mandatory=$true)][string]$Root, [switch]$Benchmark,
       [ValidateSet('start','save','stop','status')][string]$Action='start')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Root).Path
 if ((Get-Content "$root\s3-instance.txt" -First 1) -ne 'server') {throw 'Select a provisioned server folder.'}
+if ($Benchmark -and (Get-Content "$root\s3-instance.txt")[1] -ne 'qa') {throw 'Use a disposable QA server for load tests.'}
 $app="$root\appdata"
 $status="$app\s3-status.txt"
 $cmd="$app\s3-command.txt"
@@ -44,6 +45,7 @@ if (Test-Path $status) {
 }
 [IO.File]::WriteAllText($cmd,'')
 $argsGame="-nointro -no_focus -silent_error_mode -s3_server $boot"
+if ($Benchmark) {$argsGame+=' -s3_bench'}
 $oldDriver=$env:ALSOFT_DRIVERS
 try {
     $env:ALSOFT_DRIVERS='null'

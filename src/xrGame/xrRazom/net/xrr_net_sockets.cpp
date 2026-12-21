@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "xrr_net_sockets.h"
 #include "xrr_transport.h"
+#include "../core/xrr_server_mode.h"
 
 static constexpr int XRR_NET_SEND_OPTS = 3;
 
@@ -47,6 +48,11 @@ bool XrrServer::open_listen_socket_ip(u16 port,
     SteamNetworkingIPAddr localAddr;
     localAddr.Clear();
     localAddr.m_port = port;
+    if (xrr_server_benchmark())
+    {
+        localAddr.SetIPv4(0x7f000001u, port);
+        Msg("[s3bench] loopback 127.0.0.1:%u", unsigned(port));
+    }
 
     SteamNetworkingConfigValue_t opts[1 + XRR_NET_SEND_OPTS];
     opts[0].SetInt32(k_ESteamNetworkingConfig_IP_AllowWithoutAuth, 2);

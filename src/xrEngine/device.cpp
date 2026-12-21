@@ -665,6 +665,15 @@ void CRenderDevice::on_idle()
 			last_log_ms = now;
 			was_paused = paused;
 		}
+		if (xrr_server_benchmark())
+		{
+			using namespace std::chrono;
+			static auto prev = tick_start;
+			const auto period = duration_cast<microseconds>(tick_start - prev).count();
+			const auto busy = duration_cast<microseconds>(steady_clock::now() - tick_start).count();
+			prev = tick_start;
+			xrr_server_load_tick(u32(period), u32(busy), paused);
+		}
 		// Avoid ECO_RENDER's busy wait while preserving the network frame pump.
 		const int hz = paused ? 10 : (ps_framelimiter > 0 ? ps_framelimiter : 40);
 		std::this_thread::sleep_until(tick_start + std::chrono::microseconds(1000000 / hz));

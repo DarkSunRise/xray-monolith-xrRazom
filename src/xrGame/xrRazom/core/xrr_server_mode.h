@@ -24,3 +24,21 @@ inline bool xrr_server_mode()
 }
 
 void xrr_server_idle();
+
+inline bool xrr_server_benchmark()
+{
+    static const bool enabled = xrr_server_mode() && [] {
+        constexpr char flag[] = "-s3_bench";
+        for (const char* p = Core.Params; (p = strstr(p, flag)) != nullptr; ++p)
+        {
+            const char after = p[sizeof(flag) - 1];
+            if ((p == Core.Params || p[-1] == ' ' || p[-1] == '\t') &&
+                (!after || after == ' ' || after == '\t'))
+                return true;
+        }
+        return false;
+    }();
+    return enabled;
+}
+
+void xrr_server_load_tick(u32 interval_us, u32 work_us, bool paused);
