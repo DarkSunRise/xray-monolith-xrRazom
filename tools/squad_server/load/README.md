@@ -6,6 +6,8 @@ This lab runs a real GAMMA host with a local-only LAN socket and synthetic peers
 
 [Two simultaneous levels](LOCATIONS.md) documents the separate Cordon and Bar hosts and the disposable PostgreSQL transfer test. [Checkpoint recovery](PERSISTENCE.md) covers the native file reader and SQLite export.
 
+[One-character travel](TRAVEL.md) connects two full clients and two hosts to the transfer experiment. It runs without a load generator.
+
 ## Run on Windows
 
 Follow [the server build instructions](../README.md) to compile the instrumented EXE in this checkout and prepare the matching Squad3 MT donor. Use a short path without spaces on the same NTFS volume. PowerShell, Python 3.10+ and the engine build tools are sufficient. In the first terminal, from the repository root, run

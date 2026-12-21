@@ -1,5 +1,7 @@
 # Population across locations
 
+The [Cordon to Garbage prototype](TRAVEL.md) now connects the ownership experiment to real engine profiles. The earlier Cordon and Bar measurements below used disjoint populations.
+
 Treat 100 as a possible **campaign population** and a worst-case load test. Level capacity is a separate design decision. The first playtest should try two to four squads of up to four people on a location. That gives 8–16 players with a full squad size, with a second trial up to 32 at a busy hub. These are playtest targets. They do not measure loot availability, encounters per hour or an engine ceiling.
 
 A split of 100 into groups of 10 across ten levels has 900 directed pairs of players on the same level. A single level of 100 has 9,900. That is a count of potential local pose recipients, not a bandwidth estimate. Each additional process also brings an engine, scripts, physics, a world save and memory overhead. The test installation contains 33 level archives, including interiors. Keeping all 33 loaded at once is not a realistic starting assumption.
@@ -36,7 +38,7 @@ The test observed actual lock waits between independent SQL sessions in three ra
 
 This is a three-character model for a trusted coordinator. The game has no live database connection. Authentication, process recovery, orphaned reservations, party-wide transfers, local ID remapping and a shared A-Life simulation are open problems.
 
-## First shared-world experiment to design
+## Shared-world roadmap
 
 Use two adjacent maps, for example Cordon and Garbage. One squad changes levels through a normal exit. Another keeps fighting on the original level. Keep base-only manual saving as a gameplay rule. A server checkpoint used for recovery should not become a player-controlled reload point.
 
@@ -45,4 +47,4 @@ Use two adjacent maps, for example Cordon and Garbage. One squad changes levels 
 3. Freeze changes on the source, persist the accepted state and a unique transfer number, then grant the destination the right to activate it exactly once. Reject stale or repeated admissions. Validate ownership on the server. The destination must allocate local object IDs and remap references. Runtime NPC and inventory IDs cannot be copied blindly.
 4. Keep a single authority for the campaign clock, emissions, migratory NPCs, unique loot, shared stashes and quest state. Only one simulation may update any given object at a time. Two independent processes with matching player rows still fail this criterion.
 
-Test disconnection before and after each step, a full destination, duplicate arrivals, restart of either process, return trips and a failed item transfer. Require no lost items, duplicate rewards or simultaneous active copies of one character. If one server fails the other squad must remain in play. The [SQLite test](PERSISTENCE.md) recreates the player file for one existing checkpoint. It does not implement any of this transfer protocol.
+Longer-term cases include disconnection before and after each step, a full destination, duplicate arrivals, restart of either process, return trips and a failed item transfer. Require no lost items, duplicate rewards or simultaneous active copies of one character. If one server fails the other squad must remain in play. The [SQLite test](PERSISTENCE.md) recreates the player file for one existing checkpoint.

@@ -2,6 +2,8 @@
 
 This experiment runs one Windows host process with no human at its controls. Friends use matching clients and can disconnect independently. The server owns the campaign slot, simulates the current map and keeps xrRazom's player database. It pauses the simulation when empty and wakes on a player connection or a local control request.
 
+The [two-host travel prototype](load/TRAVEL.md) adds an opt-in QA coordinator. It transfers one offline v20 character between Cordon and Garbage with PostgreSQL ownership and a fresh client connection. Use only its dedicated travel driver and disposable profiles for that scenario.
+
 ## Scope
 
 - A logged-in Windows session with DX11 is still required. The server hides its window from startup, disables input capture, selects the null OpenAL backend and sets listener gain to zero. The operator console stays visible. Loading, the menu and GPU precache still initialize and render. After loading, simulation ticks bypass Begin, seqRender, End and the detail/occlusion task. Save thumbnails are skipped.

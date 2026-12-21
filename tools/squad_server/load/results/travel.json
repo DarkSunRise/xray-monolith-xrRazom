@@ -1,0 +1,15 @@
+{
+  "items_verified": 30,
+  "se_blob_changes": 1,
+  "normalized_only": 2,
+  "money": 6301,
+  "health_before": 0.7806888222694397,
+  "health_after": 0.7811621427536011,
+  "source_items": 30,
+  "stale_write_rejected": true,
+  "crash_before_accept": true,
+  "replay_accepted": true,
+  "full_clients": 2,
+  "rejoined": true,
+  "stayed_on_cordon": true
+}
