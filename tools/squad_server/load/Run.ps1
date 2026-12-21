@@ -6,7 +6,7 @@ param([Parameter(Mandatory=$true)][string]$Root,
       [ValidateRange(10,600)][int]$Seconds=60,
       [ValidateRange(100,10000)][int]$Stagger=650,
       [ValidateRange(100,5000)][int]$Drain=250,
-      [ValidateRange(0,1)][int]$Observers=0,
+      [ValidateRange(0,2)][int]$Observers=0,
       [switch]$Combat,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='series')
 $ErrorActionPreference='Stop'
@@ -22,14 +22,14 @@ $comparison=''
 if (Test-Path -LiteralPath "$app\s3-benchmark.txt") {
     $stamp=$hostProcess.StartTime.ToUniversalTime().Ticks
     $metadata=[IO.File]::ReadAllText("$app\s3-benchmark.txt")
-    if ($metadata -match "^$($hostProcess.Id) $stamp (short_prediction=[01] all_poses=[01])$") {
+    if ($metadata -match "^$($hostProcess.Id) $stamp (short_prediction=[01] all_poses=[01](?: lighting=1)?)$") {
         $comparison=' '+$Matches[1]
     }
 }
 $port=(Select-String '^xrr_host_lan_port (\d+)' -Path "$app\user.ltx" | Select-Object -Last 1).Matches[0].Groups[1].Value
 $log=Get-ChildItem "$app\logs\xray*.log" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (!(Select-String -Quiet -SimpleMatch "[s3bench] loopback 127.0.0.1:$port" -Path $log.FullName)) {throw 'Start with -Benchmark'}
-if ($Combat -and $Observers -ne 1) {throw 'Combat requires one full client'}
+if ($Combat -and $Observers -lt 1) {throw 'Combat requires at least one full client'}
 $profileName=if ($Combat) {'combat-profile.log'} else {'profile.log'}
 if ($Root -match '\s' -or !(Test-Path "$Root\$profileName")) {throw "Use a path without spaces and capture $profileName first"}
 function Get-TickMs {return [Environment]::TickCount -band 0xffffffffL}

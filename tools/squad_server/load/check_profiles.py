@@ -158,23 +158,35 @@ def check(data, bots=0, grid=0, observer=False, *, on_profile=None, on_item=None
     return totals
 
 
-def check_loot(data, witness, bots=0, grid=0):
-    """Verify one Combat.ps1 drop in a stopped, single-encounter QA world."""
+def confirmed_drop(witness):
     events = witness.splitlines()
     proofs = [re.fullmatch(rb"PASS count=(\d+) item=(\d+) owner=(\d+) section=([A-Za-z0-9_]+)", line)
               for line in events if line.startswith(b"PASS ")]
     if len(proofs) != 1 or not proofs[0] or any(line.startswith(b"FAIL ") for line in events):
         raise InvalidProfiles("missing or ambiguous encounter confirmation")
-    count, item, _, section = proofs[0].groups()
-    owners = []
+    count, item, owner, section = proofs[0].groups()
+    return int(count), int(item), int(owner), section
+
+
+def check_loot(data, witness, bots=0, grid=0, second=None):
+    """Witnesses must be in peer1, peer2 order for split combat."""
+    count, item, owner, section = confirmed_drop(witness)
+    expected = {item: (b"squadqa1", section)}
+    if second is not None:
+        peers, other, avatar, kind = confirmed_drop(second)
+        if count != peers or item == other or owner == avatar:
+            raise InvalidProfiles("inconsistent split combat confirmations")
+        expected[other] = b"squadqa2", kind
+    owners = {}
 
     def inspect(owner, identity, saved_section):
-        if identity == int(item):
-            owners.append((owner, saved_section))
+        if identity in expected:
+            owners[identity] = owner, saved_section
 
     totals = check(data, bots, grid, True, on_item=inspect, unique_items=True)
-    if totals["profiles"] != int(count) or owners != [(b"squadqa1", section)]:
-        raise InvalidProfiles("expected exactly one copy of the confirmed loot on the QA observer")
+    if totals["profiles"] != count or owners != expected:
+        raise InvalidProfiles("expected one copy of each confirmed drop on its QA owner")
+    totals["drops_verified"] = len(expected)
     return dict(totals, saved_loot_verified=True)
 
 
@@ -184,9 +196,11 @@ def main():
     parser.add_argument("--bots", type=int, default=0, help="require S3Bot01 through N")
     parser.add_argument("--grid", type=int, default=0, help="require S3Grid01 through N")
     parser.add_argument("--observer", action="store_true", help="require the provisioned QA observer")
-    parser.add_argument("--combat-log", type=Path, help="check the saved owner of a Combat.ps1 drop")
+    parser.add_argument("--combat-log", type=Path, nargs="+", help="Combat.ps1 logs in peer1, peer2 order")
     parser.add_argument("--unique-items", action="store_true", help="reject duplicate IDs across saved inventories")
     args = parser.parse_args()
+    if args.combat_log and len(args.combat_log) > 2:
+        parser.error("expected one combat log or a pair from a split encounter")
     if not (0 <= args.bots <= 256 and 0 <= args.grid <= 256):
         parser.error("expected counts must be between 0 and 256")
     try:
@@ -196,7 +210,8 @@ def main():
                 raise InvalidProfiles("expected a regular file with a complete 12-byte header")
             with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
                 if args.combat_log:
-                    result = check_loot(data, args.combat_log.read_bytes(), args.bots, args.grid)
+                    logs = [path.read_bytes() for path in args.combat_log]
+                    result = check_loot(data, logs[0], args.bots, args.grid, logs[1] if len(logs) == 2 else None)
                 else:
                     result = check(data, args.bots, args.grid, args.observer, unique_items=args.unique_items)
     except InvalidProfiles as error:

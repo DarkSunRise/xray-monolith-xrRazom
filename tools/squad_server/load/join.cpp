@@ -210,11 +210,14 @@ void join_receive(Peer& p, const uint8_t* data, size_t n, uint64_t now) {
             break;
         case Msg::LOAD_LEVEL:
             require(e.phase == Phase::Selected || e.phase == Phase::Hello, "level changed during load test");
-            require(r.str() == "l01_escape", "test requires a Cordon world");
+            p.level = r.str();
+            require(p.level == "l01_escape" || (p.level == "l05_bar" && p.scenario == Scenario::idle),
+                    "expected Cordon, or Bar in the idle scenario");
             e.lvid = r.u32(); e.gvid = r.u32();
             p.x = r.f32(); p.y = r.f32(); p.z = r.f32();
             require(r.left == 5 && std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z),
                     "invalid spawn position");
+            p.log("DEST level=" + p.level);
             e.phase = Phase::Destination;
             break;
         case Msg::WORLD_ROWS: read_rows(e, r); break;

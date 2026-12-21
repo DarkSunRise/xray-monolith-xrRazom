@@ -1,11 +1,11 @@
 # Windows 10+ x64. Start stays in the foreground so the server can be supervised.
-param([Parameter(Mandatory=$true)][string]$Root, [switch]$Benchmark, [switch]$AllPoses, [switch]$ShortPrediction,
-      [ValidateSet('start','save','stop','status')][string]$Action='start')
+param([Parameter(Mandatory=$true)][string]$Root, [switch]$Benchmark, [switch]$AllPoses, [switch]$ShortPrediction, [switch]$Lighting,
+      [switch]$Bar, [ValidateSet('start','save','stop','status')][string]$Action='start')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Root).Path
 if ((Get-Content "$root\s3-instance.txt" -First 1) -ne 'server') {throw 'Select a provisioned server folder.'}
 if ($Benchmark -and (Get-Content "$root\s3-instance.txt")[1] -ne 'qa') {throw 'Use a disposable QA server for load tests.'}
-if (($AllPoses -or $ShortPrediction) -and !$Benchmark) {throw 'Comparison flags require -Benchmark'}
+if (($AllPoses -or $ShortPrediction -or $Lighting -or $Bar) -and !$Benchmark) {throw 'QA flags require -Benchmark'}
 $app="$root\appdata"
 $status="$app\s3-status.txt"
 $cmd="$app\s3-command.txt"
@@ -28,6 +28,7 @@ $slot="$app\savedgames\s3_world"
 $roster="$app\s3-has-players.txt"
 $boot='-s3_new'
 if ((Test-Path "$slot.scop") -or (Test-Path "$slot.scoc") -or (Test-Path "$slot.xrr_peers") -or (Test-Path $roster)) {
+    if ($Bar) {throw 'Use -Bar only when creating a fresh benchmark world'}
     foreach ($ext in 'scop','scoc') {
         if (!(Test-Path "$slot.$ext") -or !(Get-Item "$slot.$ext").Length) {throw 'Incomplete world. Restore the complete save set first.'}
     }
@@ -58,6 +59,8 @@ $argsGame="-nointro -no_focus -silent_error_mode -s3_server $boot"
 if ($Benchmark) {$argsGame+=' -s3_bench'}
 if ($AllPoses) {$argsGame+=' -s3_all_poses'}
 if ($ShortPrediction) {$argsGame+=' -s3_short_prediction'}
+if ($Lighting) {$argsGame+=' -s3_lighting'}
+if ($Bar) {$argsGame+=' -s3_bar'}
 $oldDriver=$env:ALSOFT_DRIVERS
 try {
     $env:ALSOFT_DRIVERS='null'
@@ -70,6 +73,7 @@ if ($Benchmark) {
     # Bind comparison flags to a particular process, even if a PID is reused.
     $stamp=$p.StartTime.ToUniversalTime().Ticks
     $metadata="$($p.Id) $stamp short_prediction=$([int]$ShortPrediction.IsPresent) all_poses=$([int]$AllPoses.IsPresent)"
+    if ($Lighting) {$metadata+=' lighting=1'}
     [IO.File]::WriteAllText("$app\s3-benchmark.txt",$metadata,[Text.Encoding]::ASCII)
 }
 $n=0

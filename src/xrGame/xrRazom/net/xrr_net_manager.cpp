@@ -687,6 +687,27 @@ bool server_idle = false;
 u32 server_poll_at = 0;
 }
 
+// Borrow live avatars only for the synchronous QA pass after the worker join.
+u32 xrr_server_light_avatars(IRenderable** out, u32 capacity)
+{
+    auto* mgr = XrrNetManager::get();
+    if (!mgr || !mgr->is_host() || !mgr->is_game_loaded() || !xrr_world_ready() ||
+        !xrr_host_transition().settled())
+        return 0;
+
+    u32 count = 0;
+    for (const auto& peer : mgr->get_player_manager()->peers())
+    {
+        if (count == capacity) break;
+        const u16 id = mgr->dummies().avatar_id(peer.netid);
+        if (id == u16(-1)) continue;
+        CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(id));
+        if (actor && !actor->getDestroy() && actor->g_Alive())
+            out[count++] = actor;
+    }
+    return count;
+}
+
 // QA only. Batch per-frame intervals so the measurement itself costs one
 // log write per second. Sample the live game registry independently of sockets.
 void xrr_server_load_tick(u32 interval_us, u32 work_us, bool paused)

@@ -372,6 +372,40 @@ void CROS_impl::update_smooth(IRenderable* O)
 	}
 }
 
+#if RENDER==R_R4
+// Simulate-only skips CRender::Calculate and apply_object. Keep their CPU
+// lighting inputs current without touching the draw state or issuing a draw.
+u32 xrr_server_light_pass(IRenderable* const* avatars, u32 count, float& min_l, float& max_l)
+{
+	if (!count || !g_pGameLevel || !g_pGameLevel->bReady || !g_SpatialSpaceLights ||
+		!g_pGamePersistent || !g_pGamePersistent->Environment().CurrentEnv ||
+		!RImplementation.Lights.sun_adapted._get())
+		return 0;
+
+	RImplementation.Lights.Update();
+	u32 sampled = 0;
+	for (u32 i = 0; i < count; ++i)
+	{
+		IRenderable* obj = avatars[i];
+		if (!obj->renderable.visual) continue;
+		auto* lt = static_cast<CROS_impl*>(obj->renderable_ROS());
+		if (!lt) continue;
+
+		// Prime immediately, then spread the ray tests over four ticks. The
+		// normal smart_update can defer a stationary avatar for 1000+ frames.
+		if (!lt->result_count || (Device.dwFrame + i) % 4 == 0)
+			lt->update(obj);
+		else
+			lt->update_smooth();
+		const float l = lt->get_luminocity();
+		min_l = _min(min_l, l);
+		max_l = _max(max_l, l);
+		++sampled;
+	}
+	return sampled;
+}
+#endif
+
 void CROS_impl::calc_sun_value(Fvector& position, CObject* _object)
 {
 #if RENDER==R_R1

@@ -58,6 +58,12 @@ Pose pose_at(const Peer& peer, Session& s) {
     constexpr float base_x = -221.08f, base_y = -19.94f, base_z = -168.18f;
     const float phase = float(peer.id) * 2.39996323f;
     const float look = 1.8f * std::sin(phase + float(s.ticks % 600) * 0.0104719755f);
+    if (peer.level == "l05_bar") {
+        // Idle only. A fixed centre keeps repeated visits from accumulating
+        // offsets relative to the position saved on the previous disconnect.
+        const float radius = 0.41f * std::sqrt(float(peer.id - 1));
+        return {115.59f + radius * std::cos(phase), 1.0f, 65.61f + radius * std::sin(phase), look};
+    }
     if (peer.scenario == Scenario::move) {
         // Concentric rings use one shared clock, preserving spacing as
         // additional players enter the world at different times.
@@ -191,7 +197,7 @@ void events(Peer& p, Session& s, uint64_t now) {
             put(data, uint8_t(0)); // point tag
             put(data, uint8_t(0)); // non-hostile
             put(data, uint16_t(5)); // expiry if disconnected before REMOVE
-            put_string(data, "l01_escape");
+            put_string(data, p.level);
             put(data, s.pose.x); put(data, s.pose.y); put(data, s.pose.z);
             if (p.send(data)) ++s.stats.tag_tx;
             s.remove_at = now + 1000;

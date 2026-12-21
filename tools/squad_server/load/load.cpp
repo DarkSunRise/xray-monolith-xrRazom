@@ -24,6 +24,19 @@ extern "C" {
 }
 
 namespace {
+// Cover the 32/33 boundary and every possible configured capacity, including
+// non-powers of two. Small co-op games keep their legacy 512-ID grants.
+static_assert([] {
+    using namespace xrr::idspace;
+    for (unsigned cap = 1; cap <= max_load_players; ++cap) {
+        const unsigned n = lease_for_capacity(cap);
+        if (n < 128 || n > LEASE_INITIAL || n % 16) return false;
+        if (cap <= 32 ? n != LEASE_INITIAL : n * cap > LEASE_BUDGET) return false;
+        if (cap > 1 && n > lease_for_capacity(cap - 1)) return false;
+    }
+    return true;
+}(), "invalid initial lease size");
+
 using Clock = std::chrono::steady_clock;
 const auto start = Clock::now();
 uint64_t clock_ms() {
@@ -69,7 +82,7 @@ Options arguments(int argc, char** argv) {
         else if (key == "--refill-burst") o.refill_burst = parse(0, 1) != 0;
         else if (key == "--cohort") o.cohort = parse(0, 9);
         else if (key == "--abrupt") o.abrupt = parse(0, 1) != 0;
-        else if (key == "--observers") o.observers = parse(0, 1);
+        else if (key == "--observers") o.observers = parse(0, 2);
         else if (key == "--port") o.port = parse(1024, 65535);
         else if (key == "--seconds") o.seconds = parse(1, 600);
         else if (key == "--stagger") o.stagger = parse(100, 10000);
@@ -442,8 +455,8 @@ int run(const Options& o) {
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
     const auto final = Metrics(peers);
-    // The full observer joins and exits independently. Observe.ps1 checks
-    // its roster while it is in the game.
+    // Full clients join and exit independently. Observe.ps1 or Combat.ps1
+    // checks their in-game rosters.
     const unsigned required = unsigned(o.players - 1);
     const bool events = !result.event_errors &&
         (!o.tags || (result.tag_tx && result.tag_tx == result.remove_tx &&

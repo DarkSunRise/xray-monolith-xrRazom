@@ -42,6 +42,15 @@ def groups(n=4, scenario='split', full=False, diameter=1070, exclusive=1, bad_mi
 
 
 class AnalysisTests(unittest.TestCase):
+    def test_lighting_requires_every_avatar(self):
+        rows = [f"[s3light] ms={ms} alive=100 sampled=100 frames=120 avg_us=95.7 "
+                f"max_us=140 min_l=0.25 max_l=0.66" for ms in range(3000, 28000, 3000)]
+        stats = analyze.lighting_stats(rows, int, 0, 30000, 100)
+        self.assertEqual((stats['samples'], stats['avg_us']), (8, 95.7))
+        for bad in (rows[:4]+rows[5:], [r.replace('sampled=100', 'sampled=99') for r in rows]):
+            with self.assertRaises(ValueError):
+                analyze.lighting_stats(bad, int, 0, 30000, 100)
+
     def test_batch_alignment(self):
         batches = {1000: (2, 20), 2000: (3, 60)}
         first = dict(ms=1000, frames=2, work_us=10, main_us=6, wait_us=2)

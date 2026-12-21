@@ -51,6 +51,24 @@ def phase_stats(cpu, batches):
             for k in valid[0] if k not in ('ms','frames') and '_max' not in k}
 
 
+def lighting_stats(server, rel, hold, end, players):
+    # Each row samples all players at one instant and times the last ~3 s.
+    # Skip any timing window that includes the join ramp.
+    rows = [fields(line) for line in server if '[s3light]' in line]
+    rows = [r for r in rows if hold+3500 <= rel(r['ms']) <= end-1000]
+    coverage([rel(r['ms']) for r in rows], hold+3500, end-1000, 4500, 'lighting')
+    for r in rows:
+        require(r['alive'] == r['sampled'] == players and r['frames'] > 0,
+                'Missing lighting samples for connected players')
+        require(0 <= r['min_l'] <= r['max_l'] and 0 <= r['avg_us'] <= r['max_us'],
+                'Invalid lighting counters')
+    total = sum(r['frames'] for r in rows)
+    return dict(samples=len(rows), frames=total, players=players,
+                min_l=min(r['min_l'] for r in rows), max_l=max(r['max_l'] for r in rows),
+                avg_us=round(sum(r['avg_us']*r['frames'] for r in rows)/total, 2),
+                max_us=max(r['max_us'] for r in rows))
+
+
 def analyze(root):
     manifest = lines(root/'run.txt')[0]
     run = fields(manifest)
@@ -68,6 +86,10 @@ def analyze(root):
         return fields(matches[0])
 
     config = one('START')
+    destinations = [line.split(' DEST level=', 1)[1] for line in client if ' DEST level=' in line]
+    if destinations:
+        require(len(destinations) == target and len(set(destinations)) == 1 and
+                destinations[0] in ('l01_escape', 'l05_bar'), 'Unexpected level or missing destination')
     require(config['players'] == config['total'] == bots and not config['observers'] and
             config['seconds'] == run['seconds'] and config['stagger_ms'] == run['stagger'] and
             config['drain_ms'] == run['drain'], 'Run/client settings disagree')
@@ -238,6 +260,13 @@ def analyze(root):
         require(cpu or 'refill' not in config, 'Missing phase measurements')
         if cpu:
             out.update(phase_data=True, phases=phase_stats(cpu, batches))
+        if run.get('lighting'):
+            out['lighting'] = lighting_stats(server, rel, hold, end, target)
+        else:
+            require(not any('[s3light]' in s for s in server), 'Unlabelled lighting run')
+    if destinations:
+        out['level'] = destinations[0]
+        require(out['level'] == 'l01_escape' or out['scenario'] == 'idle', 'Unexpected Bar layout')
     return out
 
 

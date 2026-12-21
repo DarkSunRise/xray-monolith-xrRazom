@@ -61,7 +61,10 @@ local function on_menu()
         put("faction", "stalker")
         put("loadout", "wpn_pm,medkit,bandage,bread,bolt,wpn_knife")
         put("money", 1000)
-        put("map", "rookie_village")
+        -- Optional second QA world. This is a separate campaign, never a
+        -- change to the active level or the normal dedicated start point.
+        local bar = args:find("%s%-s3_bench%s") and args:find("%s%-s3_bar%s")
+        put("map", bar and "lodging_house" or "rookie_village")
         config:save()
         event("starting new")
         ui_main_menu.main_menu.StartGame({})

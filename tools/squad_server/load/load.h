@@ -20,6 +20,7 @@ struct Peer {
     int id = 0;
     uint64_t netid = 0;
     std::string nick;
+    std::string level;
     bool world = false, ready = false, failed = false;
     float x = 0, y = 0, z = 0;
     uint16_t avatar = 0xffff;

@@ -26,7 +26,8 @@ def install(base, dest, role, qa, port, nick, max_players):
                 out.mkdir(exist_ok=True,parents=True)
                 for name in filenames:
                     src = here/name
-                    if name in ('modxml_squad_server.script','modxml_xrr_test.script','xrrazom_lan_id.bin'):
+                    if name in ('modxml_squad_server.script','modxml_xrr_test.script',
+                                'modxml_s3_combat.script','xrrazom_lan_id.bin'):
                         continue
                     if sub == 'bin' and src.suffix.lower() not in ('.dll','.ini','.txt'):
                         continue
@@ -95,14 +96,14 @@ if __name__ == '__main__':
     parser.add_argument('--max-players', type=int, default=4,
                         help='Server only. Experimental above 4, absolute maximum 100.')
     parser.add_argument('--combat-qa', action='store_true',
-                        help='Enable the optional combat fixture on a disposable --role load instance')
+                        help='Enable combat on a disposable --role load (one full client) or test (two)')
     parser.add_argument('--nick')
     a = parser.parse_args()
     base, root = a.game.resolve(strict=True), a.dest.resolve()
     if not 1 <= a.max_players <= 100 or (a.role == 'client' and a.max_players != 4):
         parser.error('Use --max-players 1..100 only on a server or test group')
-    if a.combat_qa and a.role != 'load':
-        parser.error('--combat-qa requires --role load')
+    if a.combat_qa and a.role not in ('test', 'load'):
+        parser.error('--combat-qa requires --role load or test')
     if not (base/'db/files.db0').is_file() or not (base/'gamedata/scripts/zcc_casual_coop.script').is_file():
         parser.error('Use the Game folder of an installed Squad3 MT beta 2')
     if not 1024 <= a.port <= 65535 or not re.fullmatch(r'[A-Za-z]:[\\/][A-Za-z0-9._\\/,-]+',str(root)):
@@ -120,7 +121,7 @@ if __name__ == '__main__':
             if a.combat_qa:
                 shutil.copyfile(tools/'load/modxml_s3_combat.script',
                                 root/role/'gamedata/scripts/modxml_s3_combat.script')
-        if a.role == 'load':
+        if a.role == 'load' or a.combat_qa:
             with (root/'server/appdata/user.ltx').open('ab') as cfg:
                 cfg.write(b'\r\nxrr_rpc_stats 1\r\nxrr_perf_probe 1\r\n')
     else:

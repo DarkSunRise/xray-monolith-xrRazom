@@ -5,6 +5,9 @@ local function arg(key)
 end
 local run, others = assert(arg("s3_combat")), assert(tonumber(arg("s3_others")))
 assert(#run == 16 and run:match("^[a-f0-9]+$") and others >= 0 and others <= 99)
+local dual, role = arg("s3_dual") == "1", arg("xrr_role")
+if dual then assert(others > 0 and (role == "peer1" or role == "peer2"), "invalid dual roster") end
+local suffix = dual and "-" .. role or ""
 
 -- A dedicated server has no host-side xrr_test runner to open the peer gate.
 local function release()
@@ -35,7 +38,7 @@ local function result(t)
         t.fail("player disconnected, killed or wounded")
     end
     local val = XrrPlayers():GetPeerVar("s3c_result"):match("^" .. run .. ":(.*)$") or ""
-    if val == "fail" then t.fail("dedicated server rejected encounter, see s3-combat-" .. run .. ".log") end
+    if val == "fail" then t.fail("dedicated server rejected encounter, see s3-combat-" .. run .. suffix .. ".log") end
     return val
 end
 
@@ -132,7 +135,31 @@ local function take(t, target)
     t.wait_until(function() return result(t) == "ok:" .. item end, 10, "host ownership confirmation")
     t.wait(1)
     if not held() or not ready() then t.fail("lost loot or roster before confirmation") end
+    if dual then
+        XrrPlayers():SetPeerVar("s3c_done", run)
+        t.wait_until(function()
+            result(t)
+            if not held() then t.fail("lost item while waiting for other player") end
+            return XrrPlayers():GetPeerVar("s3c_release") == run
+        end, 65, "both players and server to confirm loot")
+    end
     t.log("S3_COMBAT PASS run=" .. run .. " others=" .. others .. " item=" .. item .. " section=" .. section)
+end
+
+local function field_node(origin)
+    if not dual then return level.vertex_id(vector():set(origin.x + 110, origin.y, origin.z + 19)) end
+    -- Search close to each split group, leaving room for the line-of-sight move.
+    local goal = role == "peer1" and vector():set(-134, -30, -312) or vector():set(14, 16, 617)
+    for radius = 0, 6, 2 do
+        for i = 0, (radius == 0 and 0 or 7) do
+            local angle = math.pi * i / 4
+            local v = level.vertex_id(vector():set(goal.x + radius*math.cos(angle), goal.y,
+                                                   goal.z + radius*math.sin(angle)))
+            if v and v >= 0 and v < 4294967295 and level.vertex_position(v):distance_to(goal) < 8 then
+                return v
+            end
+        end
+    end
 end
 
 local function probe(t)
@@ -147,7 +174,7 @@ local function probe(t)
     if not ready() then t.fail("unstable roster") end
     local origin = vector():set(db.actor:position())
     t.main(function()
-        local v = level.vertex_id(vector():set(origin.x + 110, origin.y, origin.z + 19))
+        local v = field_node(origin)
         assert(v and v >= 0 and v < 4294967295, "missing field node")
         db.actor:set_actor_position(level.vertex_position(v))
     end)
@@ -161,7 +188,7 @@ local function probe(t)
         target = tonumber(result(t):match("^npc:(%d+)$"))
         local obj = target and level.object_by_id(target)
         return obj and obj:alive()
-    end, 20, "server bandit mirrored at real player")
+    end, dual and 60 or 20, "server bandit mirrored at real player")
     -- Place the QA player in front of the NPC on a reachable node. Leave
     -- faction relations, vision, memory and target selection to GAMMA.
     -- The host reports both actual sight and actual enemy selection. Keep the
@@ -190,7 +217,11 @@ local function probe(t)
     if others > 0 then
         t.wait_until(function()
             result(t)
-            return XrrPlayers():GetPeerCount() == 0
+            local p = XrrPlayers()
+            if dual and role == "peer2" then
+                return p:GetPeerCount() == 1 and p:GetPeerNicknameAt(1):lower() == "squadqa1"
+            end
+            return p:GetPeerCount() == 0
         end, 300, "load clients to leave")
     end
     t.wait(1)
