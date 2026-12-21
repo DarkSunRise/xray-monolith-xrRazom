@@ -5,6 +5,7 @@ import json
 import mmap
 import os
 from pathlib import Path
+import re
 import stat
 import struct
 import sys
@@ -60,9 +61,11 @@ class Reader:
             self.skip(size)
         return count
 
-    def item(self):
-        self.skip(4)  # item ID
-        self.string()  # section
+    def item(self, owner, on_item):
+        item = self.skip(4)
+        section = self.string()
+        if on_item is not None:
+            on_item(owner, struct.unpack_from("<I", self.data, item)[0], self.data[section:self.pos - 1])
         self.skip(2 + 4 + 2 + 5)  # count, condition, ammo, five byte fields
         self.strings(self.u8())  # upgrades
         has_blob = self.u8()
@@ -73,7 +76,7 @@ class Reader:
         self.skip(4)  # grenades, scope index, fire mode, launcher mode
         self.string()  # v20 scope section
 
-    def profile(self, seen, totals):
+    def profile(self, seen, totals, on_item):
         # Mirror XrrPeerDb::save, whose item order differs from WORLD_CREATE.
         start = self.string(limit=63)
         key = self.data[start:self.pos - 1].lower()
@@ -93,7 +96,7 @@ class Reader:
         items = self.u16()
         totals["inventory_entries"] += items
         for _ in range(items):
-            self.item()
+            self.item(key, on_item)
         self.skip(8)  # reputation and rank
         self.skip(self.u16() * 5)  # community goodwill
         self.skip(self.u16() * 6)  # personal goodwill
@@ -104,7 +107,7 @@ class Reader:
         self.skip(8 + 8 + 2)  # mdata time, last seen, lights, palette
 
 
-def check(data, bots=0, grid=0, observer=False, *, on_profile=None):
+def check(data, bots=0, grid=0, observer=False, *, on_profile=None, on_item=None, unique_items=False):
     """Optionally report (ordinal, start, end) slices. Trust them only after a successful return."""
     r = Reader(data)
     magic, version, count = struct.unpack_from("<4sII", data, r.skip(12))
@@ -118,11 +121,22 @@ def check(data, bots=0, grid=0, observer=False, *, on_profile=None):
     totals = dict(version=version, bytes=len(data), profiles=count,
                   inventory_entries=0, pstor_entries=0, mdata_entries=0)
     seen = set()
+    item_ids = set()
+
+    def checked_item(owner, identity, section):
+        if identity in item_ids:
+            raise InvalidProfiles("duplicate item ID in saved inventories")
+        item_ids.add(identity)
+        if on_item is not None:
+            on_item(owner, identity, section)
+
     for ordinal in range(count):
         start = r.pos
-        r.profile(seen, totals)
+        r.profile(seen, totals, checked_item if unique_items else on_item)
         if on_profile is not None:
             on_profile(ordinal, start, r.pos)
+    if unique_items:
+        totals['unique_item_ids'] = len(item_ids)
 
     # Optional host passenger seat is the only extension accepted after v20.
     if r.pos != len(data):
@@ -144,12 +158,34 @@ def check(data, bots=0, grid=0, observer=False, *, on_profile=None):
     return totals
 
 
+def check_loot(data, witness, bots=0, grid=0):
+    """Verify one Combat.ps1 drop in a stopped, single-encounter QA world."""
+    events = witness.splitlines()
+    proofs = [re.fullmatch(rb"PASS count=(\d+) item=(\d+) owner=(\d+) section=([A-Za-z0-9_]+)", line)
+              for line in events if line.startswith(b"PASS ")]
+    if len(proofs) != 1 or not proofs[0] or any(line.startswith(b"FAIL ") for line in events):
+        raise InvalidProfiles("missing or ambiguous encounter confirmation")
+    count, item, _, section = proofs[0].groups()
+    owners = []
+
+    def inspect(owner, identity, saved_section):
+        if identity == int(item):
+            owners.append((owner, saved_section))
+
+    totals = check(data, bots, grid, True, on_item=inspect, unique_items=True)
+    if totals["profiles"] != int(count) or owners != [(b"squadqa1", section)]:
+        raise InvalidProfiles("expected exactly one copy of the confirmed loot on the QA observer")
+    return dict(totals, saved_loot_verified=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sidecar", type=Path)
     parser.add_argument("--bots", type=int, default=0, help="require S3Bot01 through N")
     parser.add_argument("--grid", type=int, default=0, help="require S3Grid01 through N")
     parser.add_argument("--observer", action="store_true", help="require the provisioned QA observer")
+    parser.add_argument("--combat-log", type=Path, help="check the saved owner of a Combat.ps1 drop")
+    parser.add_argument("--unique-items", action="store_true", help="reject duplicate IDs across saved inventories")
     args = parser.parse_args()
     if not (0 <= args.bots <= 256 and 0 <= args.grid <= 256):
         parser.error("expected counts must be between 0 and 256")
@@ -159,12 +195,15 @@ def main():
             if not stat.S_ISREG(info.st_mode) or info.st_size < 12:
                 raise InvalidProfiles("expected a regular file with a complete 12-byte header")
             with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
-                result = check(data, args.bots, args.grid, args.observer)
+                if args.combat_log:
+                    result = check_loot(data, args.combat_log.read_bytes(), args.bots, args.grid)
+                else:
+                    result = check(data, args.bots, args.grid, args.observer, unique_items=args.unique_items)
     except InvalidProfiles as error:
         print(f"Profile check failed. {error}", file=sys.stderr)
         return 1
     except (OSError, OverflowError, ValueError):
-        print("Profile check failed. Cannot read the sidecar.", file=sys.stderr)
+        print("Profile check failed. Cannot read the supplied files.", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
     return 0

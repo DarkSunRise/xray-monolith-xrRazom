@@ -1,0 +1,205 @@
+-- QA-only witness for a single encounter on a disposable dedicated server.
+-- No xrr_test host role. The real client runs combat.lua, the other peers
+-- remain normal load clients. Nothing is spawned by a network request alone.
+local args = " " .. command_line() .. " "
+local enabled = args:find("%s%-s3_server%s") and args:find("%s%-s3_new%s")
+    and args:find("%s%-s3_bench%s") and not args:find("%s%-s3_load%s")
+local run, count, nick, avatar, target, loot, section
+local shots, hits, deaths, killer, targeted = 0, 0, 0, -1, false
+local sighted, spawned, notified = false, nil, false
+local sight_poll, next_lane = 0, 0
+local poll, deadline, died_at, done = 0, nil, nil, false
+
+local function path(name)
+    return getFS():update_path("$app_data_root$", "") .. name
+end
+
+local function event(text)
+    log("[s3combat] " .. run .. " " .. text)
+    flush()
+    local file = assert(io.open(path("s3-combat-" .. run .. ".log"), "a"))
+    file:write(text .. "\n")
+    file:close()
+end
+
+local function notify(value)
+    XrrPlayers():SetPeerVarOf(nick, "s3c_result", run .. ":" .. value)
+end
+
+local function on_fired(obj)
+    if not done and target and obj and obj:id() == avatar then shots = shots + 1 end
+end
+
+local function on_hit(npc, amount, dir, who)
+    if done or not target or npc:id() ~= target or not who then return end
+    if amount > 0 and who:id() == avatar then hits = hits + 1 end
+end
+
+local function on_death(npc, who)
+    if done or not target or npc:id() ~= target then return end
+    killer = who and who:id() or -1
+    deaths = deaths + 1
+    died_at = time_continual()
+end
+
+-- Pick a reachable point on the AI graph just ahead of the actual player.
+local function spawn(av)
+    local best, range = nil, 0
+    local look = av:direction()
+    local facing = math.atan2(look.z, look.x)
+    for i = 0, 7 do
+        local angle = facing + i * math.pi / 4
+        local dir = vector():set(math.cos(angle), 0, math.sin(angle))
+        local v = level.vertex_in_direction(av:level_vertex_id(), dir, 5)
+        if v and v >= 0 and v < 4294967295 then
+            local d = level.vertex_position(v):distance_to(av:position())
+            if d > range then best, range = v, d end
+            if range > 4 then break end
+        end
+    end
+    assert(best and range > 3 and range < 7, "no encounter node")
+    local se = assert(alife_create("sim_default_bandit_0", level.vertex_position(best), best, av:game_vertex_id()))
+    target = se.id
+    spawned = time_continual()
+    event(string.format("SPAWN count=%d avatar=%d target=%d range=%.1f", count, avatar, target, range))
+    notify("npc:" .. target)
+end
+
+-- Select a real drop only after GAMMA has processed death. Prefer a gun,
+-- then any non-ammo item. Never mint an object to satisfy the check.
+local function corpse_item(npc)
+    local best, score = nil, 0
+    npc:iterate_inventory(function(_, item)
+        local name = item:section()
+        local rank = name:match("^wpn_") and 3 or (name:match("^ammo_") and 1 or 2)
+        if rank > score and not name:match("^bolt") then
+            best, score = item:id(), rank
+        end
+    end, npc)
+    return best
+end
+
+local function update()
+    local now = time_continual()
+    if done or now < poll or not db.actor then return end
+    poll = now + (target and 50 or 250)
+    local net, p = XrrNet(), XrrPlayers()
+    if not net:IsGameLoaded() or not net:IsHost() or not net:IsListening() then return end
+    if not run then
+        local f = io.open(path("s3-combat.txt"), "r")
+        if not f then return end
+        local line = f:read(64)
+        f:close()
+        local id, n = (line or ""):match("^([a-f0-9]+) (%d+)%s*$")
+        if not id or #id ~= 16 or tonumber(n) > 99 then return end
+        run, count = id, tonumber(n) + 1
+        event("ARMED count=" .. count)
+    end
+    if not target then
+        if p:GetPeerCount() ~= count then return end
+        for i = 1, count do
+            local name, id = p:GetPeerNicknameAt(i), p:GetPeerLocalIdAt(i)
+            if name:lower() == "squadqa1" and p:GetPeerVarOf(name, "s3c_field") == run then
+                local av = level.object_by_id(id)
+                if not av or not p:IsPlayerDummy(id) or not av:alive() then return end
+                -- The player must have reached the field, well away from idle bots.
+                local pos = av:position()
+                if level.name() ~= "l01_escape" or math.abs(pos.x + 111) > 20 or math.abs(pos.z + 149) > 20 then return end
+                nick, avatar, deadline = name, id, now + 60000
+                spawn(av)
+                return
+            end
+        end
+        return
+    end
+    assert(now < deadline, "encounter timed out")
+    assert(p:GetPeerCount() == count, "roster changed during combat")
+    local av = level.object_by_id(avatar)
+    assert(av and av:alive() and p:IsPlayerDummy(avatar), "lost player")
+    local npc = level.object_by_id(target)
+    if not died_at then
+        if npc and npc:alive() and not notified then
+            local enemy = npc:best_enemy()
+            if not sighted and npc:see(av) then
+                sighted = true
+                event(string.format("SIGHT before_fire=%d ms=%d", shots == 0 and 1 or 0, now-spawned))
+            end
+            if not targeted and enemy and enemy:id() == avatar then
+                targeted = true
+                event(string.format("TARGET before_fire=%d ms=%d", shots == 0 and 1 or 0, now-spawned))
+            end
+            if sighted and targeted and shots == 0 then
+                notified = true
+                p:SetPeerVarOf(nick, "s3c_alert", run)
+            elseif shots == 0 and now >= sight_poll then
+                sight_poll = now + 1000
+                local head = npc:head_orientation()
+                local delta = vector():sub(av:position(), npc:position())
+                local dist = delta:magnitude()
+                local dot = (head.x*delta.x + head.y*delta.y + head.z*delta.z) / math.max(.01, dist)
+                event(string.format("SENSE ms=%d range=%.1f dot=%.2f luminance=%.4f hostile=%s",
+                    now-spawned, dist, dot, av:get_luminocity(), tostring(npc:relation(av) >= game_object.enemy)))
+                if now-spawned >= 900 and now >= next_lane and not sighted then
+                    next_lane = now + 7000
+                    head.y = 0
+                    if head:magnitude() > .1 then
+                        local v = level.vertex_in_direction(npc:level_vertex_id(), head:normalize(), 4)
+                        if v and v >= 0 and v < 4294967295 and
+                           level.vertex_position(v):distance_to(npc:position()) > 2 then
+                            p:SetPeerVarOf(nick, "s3c_lane", run .. ":" .. v)
+                        end
+                    end
+                end
+            end
+        end
+        return
+    end
+    assert(deaths == 1 and killer == avatar, "wrong killer or duplicate death: " .. killer .. "/" .. deaths)
+    if now - died_at < 2000 then return end
+    assert(npc and not npc:alive(), "server corpse missing")
+    if not loot then
+        if shots == 0 or hits == 0 then
+            assert(now - died_at < 7000, "missing avatar shot or positive hit")
+            return
+        end
+        loot = corpse_item(npc)
+        if not loot then
+            assert(now - died_at < 8000, "corpse has no loot")
+            return
+        end
+        local se = assert(alife_object(loot), "loot missing")
+        assert(se.parent_id == target, "item is not on corpse")
+        section = se:section_name()
+        event(string.format("KILL avatar=%d target=%d killer=%d shots=%d hits=%d deaths=%d targeted=%s",
+            avatar, target, killer, shots, hits, deaths, tostring(targeted)))
+        event("DROP corpse=" .. target .. " item=" .. loot .. " section=" .. section)
+        notify("loot:" .. loot .. ":" .. section)
+        return
+    end
+    if p:GetPeerVarOf(nick, "s3c_taken") ~= run .. ":" .. loot then return end
+    local se = alife_object(loot)
+    if not se or se.parent_id ~= avatar then return end
+    assert(se:section_name() == section, "loot section changed")
+    event("PASS count=" .. count .. " item=" .. loot .. " owner=" .. avatar .. " section=" .. section)
+    notify("ok:" .. loot)
+    done = true
+end
+
+local function tick()
+    if done then return end
+    local ok, err = pcall(update)
+    if not ok then
+        done = true
+        if run then pcall(event, "FAIL " .. tostring(err)) end
+        if nick then pcall(notify, "fail") end
+        log("[s3combat] FAIL " .. tostring(err))
+    end
+end
+
+function on_game_start()
+    if not enabled then return end
+    RegisterScriptCallback("actor_on_update", tick)
+    RegisterScriptCallback("avatar_on_weapon_fired", on_fired)
+    RegisterScriptCallback("npc_on_hit_callback", on_hit)
+    RegisterScriptCallback("npc_on_death_callback", on_death)
+end

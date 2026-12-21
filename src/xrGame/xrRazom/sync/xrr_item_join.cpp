@@ -6,6 +6,7 @@
 #include "../net/xrr_net_manager.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_id_space.h"
+#include "../core/xrr_server_mode.h"
 #include "Level.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
@@ -43,8 +44,13 @@ void xrr_send_join_player_items(HSteamNetConnection conn, u64 joiner_netid)
     if (!alife) return;
 
     xr_vector<u16> players;
-    if (CObject* actor = Level().CurrentEntity())
-        players.push_back(static_cast<u16>(actor->ID()));
+    // The dedicated simulation actor has no network avatar. Sending its
+    // loadout would leave each client waiting for XRR_PARENT_HOST_ACTOR.
+    if (!xrr_server_mode())
+    {
+        if (CObject* actor = Level().CurrentEntity())
+            players.push_back(static_cast<u16>(actor->ID()));
+    }
     for (const auto& info : host->net.get_player_manager()->peers())
     {
         if (info.netid == joiner_netid) continue;

@@ -94,11 +94,15 @@ if __name__ == '__main__':
     parser.add_argument('--port', type=int, default=28751)
     parser.add_argument('--max-players', type=int, default=4,
                         help='Server only. Experimental above 4, absolute maximum 100.')
+    parser.add_argument('--combat-qa', action='store_true',
+                        help='Enable the optional combat fixture on a disposable --role load instance')
     parser.add_argument('--nick')
     a = parser.parse_args()
     base, root = a.game.resolve(strict=True), a.dest.resolve()
     if not 1 <= a.max_players <= 100 or (a.role == 'client' and a.max_players != 4):
         parser.error('Use --max-players 1..100 only on a server or test group')
+    if a.combat_qa and a.role != 'load':
+        parser.error('--combat-qa requires --role load')
     if not (base/'db/files.db0').is_file() or not (base/'gamedata/scripts/zcc_casual_coop.script').is_file():
         parser.error('Use the Game folder of an installed Squad3 MT beta 2')
     if not 1024 <= a.port <= 65535 or not re.fullmatch(r'[A-Za-z]:[\\/][A-Za-z0-9._\\/,-]+',str(root)):
@@ -113,6 +117,9 @@ if __name__ == '__main__':
             roles.append(('peer2','SquadQA2'))
         for role,nick in roles:
             install(base, root/role, role, True, a.port, nick, a.max_players)
+            if a.combat_qa:
+                shutil.copyfile(tools/'load/modxml_s3_combat.script',
+                                root/role/'gamedata/scripts/modxml_s3_combat.script')
         if a.role == 'load':
             with (root/'server/appdata/user.ltx').open('ab') as cfg:
                 cfg.write(b'\r\nxrr_rpc_stats 1\r\nxrr_perf_probe 1\r\n')
