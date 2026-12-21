@@ -35,6 +35,12 @@ inline bool xrr_server_travel()
     return enabled;
 }
 
+inline bool xrr_server_ingame()
+{
+    static const bool enabled = xrr_server_travel() && xrr_server_has_flag("-s3_ingame");
+    return enabled;
+}
+
 // Loopback comparison runs can disable distance-based pose throttling.
 inline bool xrr_server_all_poses()
 {

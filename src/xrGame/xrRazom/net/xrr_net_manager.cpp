@@ -419,6 +419,14 @@ void XrrNetManager::finish_goodbye(HSteamNetConnection conn, u64 netid, lua_Stat
     xrr_host_transition().drop_conn(conn);
     xrr_drop_held_hello(conn);
     unregister_peer(netid, L, "graceful exit");
+    // The controller can now freeze the offline profile before another HELLO.
+    // A transport failure never reaches this callback.
+    if (L && xrr_server_ingame())
+    {
+        xrr_lua_push_u64_str(L, netid);
+        xrr_lua_push_u64_str(L, conn);
+        xrr_lua_call_safe(L, "OnS3TravelGoodbye", 2);
+    }
     SteamNetworkingSockets()->CloseConnection(conn, k_ESteamNetConnectionEnd_App_Generic, "s3_goodbye", false);
 }
 

@@ -1355,6 +1355,8 @@ static void handle_peer_live(XrrUp& up)
 
 static void handle_peer_level_request(XrrUp& up)
 {
+    // Independent maps never inject a peer's M_CHANGE_LEVEL into the whole world.
+    if (xrr_server_ingame()) return;
     XrrReader& rd = up.rd;
     u16     gvid = rd.r_u16();
     u32     lvid = rd.r_u32();
@@ -1390,6 +1392,8 @@ static void handle_peer_level_request(XrrUp& up)
 // A cancel only travels host -> peer, so the host takes only PENDING.
 static void handle_transition_pending(XrrUp& up)
 {
+    // Do not fade or lock the other clients while a traveller uses the exit.
+    if (xrr_server_ingame()) return;
     const u8 notice = up.rd.r_u8();
     if (!up.rd.good()) return;
     if (notice == XRR_TRANSITION_NOTICE_CANCEL)

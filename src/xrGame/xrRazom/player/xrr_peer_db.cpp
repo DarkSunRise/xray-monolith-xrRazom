@@ -305,6 +305,15 @@ bool XrrPeerDb::can_admit_character(pcstr nickname, const XrrPlayerManager& play
     return claimed < profile_limit;
 }
 
+bool XrrPeerDb::travel_waiting(pcstr nickname, u64 netid) const
+{
+    const auto it = m_travel.find(to_lower(nickname));
+    if (it == m_travel.end()) return false;
+    const TravelGate& gate = it->second;
+    return !gate.open && gate.wait_until && s32(gate.wait_until - GetTickCount()) > 0 &&
+           gate.netid == netid && gate.nickname == nickname;
+}
+
 bool XrrPeerDb::travel_admit(pcstr nickname, u64 netid)
 {
     const xr_string key = to_lower(nickname);
@@ -344,13 +353,25 @@ bool XrrPeerDb::travel(pcstr command, pcstr nickname, u64 netid,
             if (entry.first != key && entry.second.netid == netid) return false;
     }
 
-    if (!std::strcmp(command, "seed") || !std::strcmp(command, "stage"))
+    if (xrr_server_ingame() && !std::strcmp(command, "forget"))
     {
-        if (pd || gate != m_travel.end() || !can_admit_character(nickname, players) ||
+        if (pd || !netid || gate == m_travel.end() || !gate->second.wait_until ||
+            gate->second.netid != netid || gate->second.nickname != nickname) return false;
+        m_travel.erase(gate);
+        return true;
+    }
+
+    const bool expect = xrr_server_ingame() && !std::strcmp(command, "expect");
+    const bool seed = !std::strcmp(command, "seed");
+    if (expect || seed || !std::strcmp(command, "stage"))
+    {
+        if (pd || !can_admit_character(nickname, players) ||
             (capacity > 0 && players.peers().size() >= size_t(capacity))) return false;
-        const bool seed = !std::strcmp(command, "seed");
-        if (!seed && (!netid || !stage_traveler(nickname, netid))) return false;
-        m_travel.emplace(key, TravelGate{nickname, netid, seed});
+        if (xrr_server_ingame() && !expect && !seed)
+            return netid && travel_waiting(nickname, netid) && stage_traveler(nickname, netid);
+        if (gate != m_travel.end() || (!seed && !netid)) return false;
+        if (!expect && !seed && !stage_traveler(nickname, netid)) return false;
+        m_travel.emplace(key, TravelGate{nickname, netid, seed, expect ? GetTickCount() + 60000u : 0u});
         return true;
     }
 
@@ -397,7 +418,9 @@ void XrrPeerDb::save(pcstr save_name, u16 host_car, u8 host_seat) const
         Msg("! [xrRazom][PeerDb] Refusing to save %u profiles above the limit of %u", count, profile_limit);
         return;
     }
-    if (count == 0 && host_seat == 0)
+    // Moving the last player out of an in-game travel world is a valid empty
+    // checkpoint. The controller must see a new zero-count header after drop.
+    if (count == 0 && host_seat == 0 && !xrr_server_ingame())
     {
         // A stale sidecar would resurrect a previous session's peers.
         if (FS.exist(full_path))
