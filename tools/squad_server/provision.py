@@ -27,7 +27,7 @@ def install(base, dest, role, qa, port, nick, max_players):
                 for name in filenames:
                     src = here/name
                     if name in ('modxml_squad_server.script','modxml_xrr_test.script',
-                                'modxml_s3_combat.script','xrrazom_lan_id.bin'):
+                                'modxml_s3_combat.script','modxml_s3_travel.script','xrrazom_lan_id.bin'):
                         continue
                     if sub == 'bin' and src.suffix.lower() not in ('.dll','.ini','.txt'):
                         continue
@@ -118,6 +118,7 @@ if __name__ == '__main__':
         for folder, role, nick in [('cordon','server','S3Cordon'), ('garbage','server','S3Garbage'),
                                    ('peer1','peer1','SquadQA1'), ('peer2','peer2','SquadQA2')]:
             install(base, root/folder, role, True, a.port + (folder == 'garbage'), nick, a.max_players)
+            shutil.copyfile(tools/'modxml_s3_travel.script',root/folder/'gamedata/scripts/modxml_s3_travel.script')
             (root/folder/'s3-instance.txt').write_text(f'{role}\nqa\ntravel\n','ascii')
     elif a.role in ('test','load'):
         roles = [('server','S3Server'),('peer1','SquadQA1')]

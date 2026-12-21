@@ -1,0 +1,164 @@
+-- One opt-in LAN route. Only the source host can supply a destination port.
+local args = " " .. command_line() .. " "
+local run = args:match("%s%-s3_run%s+(%x+)%s")
+local enabled = run and args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
+local exits = {esc_space_restrictor_to_garbage_1 = true, esc_space_restrictor_to_garbage_2 = true}
+local status, nonce, target, deadline = "idle"
+local entered, triggered, automatic, poll_at = false, false, nil, 0
+local menu_checked = false
+
+local function event(line)
+    log("[s3travel] " .. line)
+    flush()
+end
+
+local function port(value)
+    local n = value and #value <= 5 and tonumber(value)
+    if n and n >= 1024 and n <= 65535 then return n end
+end
+
+-- Disconnect discards this world's Lua state. This record belongs solely to
+-- this client launch. A zero port consumes the route before making one attempt.
+local function local_route()
+    return getFS():update_path("$app_data_root$", "s3-travel-local.txt")
+end
+
+local function store(value)
+    local file = io.open(local_route(), "w")
+    if not file then return false end
+    local written = file:write(run .. " " .. value)
+    return file:close() and written
+end
+
+local function menu_tick()
+    if level.present() or menu_checked then return end
+    menu_checked = true
+    local file = io.open(local_route(), "r")
+    local record = file and file:read("*l") or ""
+    if file then file:close() end
+    local next_port = record:match("^" .. run .. " (%d+)$")
+    local dest = port(next_port)
+    local kind = "destination"
+    -- A test runner owns initial connection only. A manual launch uses the
+    -- configured source once, even if the player later returns to this menu.
+    if not next_port and not args:find("%s%-xrr_test%s") and not args:find("%s%-xrr_suite%s") then
+        dest, kind = port(args:match("%s%-s3_source%s+(%d+)%s")), "source"
+    end
+    if not dest then return end
+    local net = XrrNet()
+    if net:IsConnected() or net:IsConnecting() then return end
+    if not store(0) then return event("could not consume local route") end
+    event("connect " .. kind .. " port=" .. dest)
+    if not net:Connect("127.0.0.1:" .. dest) then event("connect refused") end
+end
+
+function on_xml_read()
+    if not enabled then return end
+    local cls = ui_main_menu.main_menu
+    local update = cls.Update
+    cls.Update = function(self, ...)
+        update(self, ...)
+        menu_tick()
+    end
+end
+
+function state()
+    return status
+end
+
+-- The server checks its own avatar and restrictor. Never send a position,
+-- a player identity or a client-selected map.
+function request()
+    if not enabled or not XrrPeering or not XrrNet():IsConnected() or
+       level.name() ~= "l01_escape" or status == "requested" or status == "approved" then return false end
+    triggered, automatic = triggered or entered, nil
+    local now = time_continual()
+    nonce = tostring(math.max(now, (tonumber(nonce) or 0) + 1))
+    if not xrr_script_event.send("s3_exit", "host", nonce) then return false end
+    -- Outlive the source's pose check and 60 s reservation deadline.
+    status, deadline = "requested", now + 70000
+    event(status)
+    return true
+end
+
+local function denied()
+    status = "denied"
+    event(status)
+    actor_menu.set_msg(1, game.translate_string("st_route_unknown"), 4)
+end
+
+local function answer(text, sender)
+    if sender ~= "host" or status ~= "requested" then return end
+    local id, reply = text:match("^(%d+) (%w+)$")
+    if id ~= nonce then return end
+    if reply == "denied" then return denied() end
+    target = port(reply:match("^%d+$"))
+    if not target then return end
+    status = "approved"
+    event(status)
+    -- Do not end the session from inside the inbound RPC dispatch.
+end
+
+local function inside()
+    local pos = db.actor:position()
+    for name in pairs(exits) do
+        local id = get_story_object_id(name)
+        local zone = (db.zone_by_name and db.zone_by_name[name]) or (id and level.object_by_id(id))
+        if zone and zone:inside(pos) then return true end
+    end
+    return false
+end
+
+local function tick()
+    if not XrrPeering or not db.actor then return end
+    if target then
+        if not store(target) then
+            target = nil
+            event("could not persist local route")
+            return denied()
+        end
+        target, menu_checked = nil, false
+        XrrNet():EndSession()  -- final inventory and reliable GOODBYE
+        exec_console_cmd("disconnect")
+        return
+    end
+    local now = time_continual()
+    if status == "requested" and now >= deadline then denied() end
+    if automatic and now >= automatic then
+        automatic = nil
+        request()
+    end
+    if now < poll_at then return end
+    poll_at = now + 200
+    if not inside() then
+        if entered then entered, triggered, automatic = false, false, nil end
+    elseif not entered then
+        entered = true
+        local key = ui_mcm.display_key(bind_to_dik(key_bindings.kUSE))
+        actor_menu.set_msg(1, "[" .. key .. "] " .. game.translate_string("l02_garbage"), 6)
+    end
+end
+
+local function first_update()
+    if level.name() ~= "l01_escape" or not XrrPeering then return end
+    -- Install outside xrr_patch_common's OnMsgOk wrapper. Calling through for
+    -- these exits would announce a party-wide fade before the host's decision.
+    local cls = ui_sr_teleport.msg_box_ui
+    local original = cls.OnMsgOk
+    cls.OnMsgOk = function(self)
+        if not exits[self.name] or not XrrPeering then return original(self) end
+        if not triggered then
+            -- Let a pose reach the source before its validation of this entry.
+            triggered, automatic = true, time_continual() + 700
+        end
+    end
+    xrr_script_event.register("s3_route", answer)
+    RegisterScriptCallback("actor_on_update", tick)
+    RegisterScriptCallback("on_key_press", function(key)
+        if XrrPeering and dik_to_bind(key) == key_bindings.kUSE and inside() then request() end
+    end)
+end
+
+function on_game_start()
+    if enabled then RegisterScriptCallback("actor_on_first_update", first_update) end
+end

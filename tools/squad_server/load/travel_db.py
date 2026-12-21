@@ -1,4 +1,4 @@
-"""Trusted local coordinator for the one-way, two-player QA crossing.
+"""Trusted local coordinator for one crossing from a one- or two-player world.
 
 The servers own live gameplay. Only a frozen Cordon roster enters this
 disposable PostgreSQL instance. A cancelled attempt reuses the same snapshot.
@@ -15,17 +15,23 @@ class DestinationFull(RuntimeError):
     """The database refused a reservation without changing ownership."""
 
 
-def _roster(data, expected):
+def _profiles(data):
     """Validate before using record boundaries. Never copy a world SEAT trailer."""
     records = {}
 
     def collect(_, start, end):
         record = data[start:end]
-        records[record.split(b"\0", 1)[0].lower()] = record
+        records[record.split(b"\0", 1)[0]] = record
 
     check(data, on_profile=collect, unique_items=True)
+    return {name: Profile(record) for name, record in records.items()}
+
+
+def _roster(data, expected):
+    """Only the fixed two-client regression test assigns identities by QA name."""
+    records = {name.lower(): profile for name, profile in _profiles(data).items()}
     require(records.keys() == {b"squadqa%d" % n for n in expected}, "unexpected QA roster")
-    return {n: Profile(records[b"squadqa%d" % n]) for n in expected}
+    return {n: records[b"squadqa%d" % n] for n in expected}
 
 
 class Profile:
@@ -121,10 +127,15 @@ class TravelDB:
         require(re.fullmatch(r"[a-z0-9_]+", level), "invalid QA level")
         self._sql(f"INSERT INTO s3_lab.instance VALUES ({int(boot)},'{level}',{int(capacity)});")
 
-    def seed(self, boot: int, roster: bytes):
-        profiles = _roster(roster, (1, 2))
+    def seed(self, boot: int, roster: bytes, nickname: str, netid: int = 0):
+        # Actor 1 in this disposable database is the traveller, irrespective
+        # of roster order. The original scripted crossing has no ID until save.
+        profiles = _profiles(roster)
+        require(1 <= len(profiles) <= 2, "expected one or two saved characters")
+        traveller = profiles.pop(nickname.encode("ascii"), None)
+        require(traveller and (not netid or traveller.netid == netid), "traveller identity mismatch")
         statements = ["BEGIN; ALTER TABLE s3_lab.avatar ADD COLUMN v20 bytea NOT NULL;"]
-        for actor, profile in profiles.items():
+        for actor, profile in enumerate((traveller, *profiles.values()), 1):
             require(profile.netid and profile.items and 0 < profile.health <= 1, "invalid QA avatar")
             # Preserve the full u64 bit pattern in PostgreSQL's signed bigint.
             account = int.from_bytes(profile.netid.to_bytes(8, "little"), "little", signed=True)
@@ -133,12 +144,13 @@ class TravelDB:
                               f"decode('{profile.record.hex()}','hex'));")
             for ordinal, item in enumerate(profile.items.values(), 1):
                 section = item.split(b"\0", 1)[0]
-                require(re.fullmatch(rb"[A-Za-z0-9_]+", section), "unsupported QA section")
+                # GAMMA includes e.g. mag_mp7_5.7x28_default and wpn_mp7_c-more.
+                require(re.fullmatch(rb"[A-Za-z0-9_.-]+", section), "unsupported item section")
                 # Identity stays with this immutable inventory across retries.
                 statements.append(f"INSERT INTO s3_lab.item VALUES "
                                   f"({actor * 65536 + ordinal},{actor},'{section.decode('ascii')}');")
         self._sql("\n".join(statements) + "\nCOMMIT;")
-        self.netid = profiles[1].netid
+        self.netid = traveller.netid
         self.source = int(boot)
 
     def prepare(self, ticket: str, source: int, target: int) -> bytes:
