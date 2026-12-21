@@ -305,7 +305,7 @@ void xrr_register_console_commands()
     CMD3(CCC_XrrMask, "xrr_host_session", &g_xrr_flags, XRR_SET_HOST_SESSION);
     CMD3(CCC_XrrMask, "xrr_host_steam", &g_xrr_flags, XRR_SET_HOST_STEAM);
     CMD4(CCC_Integer, "xrr_host_lan_port", &g_xrr_host_lan_port, 1024, 65535);
-    CMD4(CCC_Integer, "xrr_max_players", &g_xrr_max_players, 1, 4);
+    CMD4(CCC_Integer, "xrr_max_players", &g_xrr_max_players, 1, xrr_server_mode() ? S3_SERVER_PEERS : 4);
     CMD3(CCC_XrrMask, "xrr_skip_mod_check", &g_xrr_flags, XRR_SET_SKIP_MOD_CHECK);
     CMD3(CCC_XrrMask, "xrr_friendly_fire", &g_xrr_flags, XRR_SET_FRIENDLY_FIRE);
     CMD3(CCC_XrrMask, "xrr_allow_peer_save_load", &g_xrr_flags, XRR_SET_ALLOW_PEER_SAVE_LOAD);

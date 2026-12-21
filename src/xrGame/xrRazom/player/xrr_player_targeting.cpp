@@ -17,7 +17,7 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/monster_enemy_memory.h"
 
-static const u32 XRR_MAX_PLAYERS = 17;
+static const u32 XRR_MAX_PLAYERS = S3_SERVER_PEERS + 1;
 
 CEntityAlive* xrr_find_nearest_proxy(const Fvector& pos, float max_dist)
 {
@@ -92,8 +92,8 @@ bool xrr_arena_walkin_ignores(u16 id)
 
 void xrr_add_avatar_enemies(CMonsterEnemyMemory* memory, CBaseMonster* monster, float feel_enemy_max_distance)
 {
-    u16 dummy_ids[16];
-    const u32 dummy_count = xrr_player_dummy_ids(dummy_ids, 16);
+    u16 dummy_ids[S3_SERVER_PEERS];
+    const u32 dummy_count = xrr_player_dummy_ids(dummy_ids, _countof(dummy_ids));
     for (u32 i = 0; i < dummy_count; ++i)
     {
         CObject* obj = Level().Objects.net_Find(dummy_ids[i]);

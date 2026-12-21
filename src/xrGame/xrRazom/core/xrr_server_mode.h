@@ -1,5 +1,10 @@
 #pragma once
 
+// NPC relevance uses one bit per remote player in a u32. Do not raise this
+// without changing both the mask and the object-id allocation strategy.
+constexpr int S3_SERVER_PEERS = 32;
+static_assert(S3_SERVER_PEERS <= 32, "NPC broadcast mask overflow");
+
 // A simulation host still needs X-Ray's actor, Lua binder and normal game loop.
 // Do not use DEDICATED_SERVER here: it disables single-player subsystems.
 inline bool xrr_server_mode()

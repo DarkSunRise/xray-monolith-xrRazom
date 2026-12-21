@@ -6,6 +6,8 @@
 #include "xrr_send.h"
 #include "xrr_host_transition.h"
 #include "../core/xrr_lifetime.h"
+#include "../core/xrr_server_mode.h"
+#include "../core/xrr_id_space.h"
 #include "../core/xrr_lua_call.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_engine_bridge.h"
@@ -626,6 +628,27 @@ static void answer_hello(lua_State* L, HSteamNetConnection conn,
         mgr.queue_join_notice(notice_nick, "reject", "ui_xrr_session_full");
         SteamNetworkingSockets()->CloseConnection(conn, 0, "ui_xrr_session_full", false);
         return;
+    }
+
+    // Reserve room for grants still in flight and one more grant per player.
+    // HELLO can run before previous joiners have entered the world.
+    if (xrr_server_mode())
+    {
+        u32 pending = 1;
+        for (const auto& peer : players.peers())
+            if (!xrr::idspace::host_has_lease(peer.netid))
+                ++pending;
+        const u32 total = u32(players.peers().size()) + 1;
+        const u32 required = (pending + total) * xrr::idspace::LEASE_INITIAL;
+        const u32 available = xrr::idspace::host_available_ids();
+        Msg("[s3server] admission players=%u cap=%d available_ids=%u required_ids=%u",
+            total, cap, available, required);
+        if (total > S3_SERVER_PEERS || available < required)
+        {
+            mgr.queue_join_notice(notice_nick, "reject", "ui_xrr_session_full");
+            SteamNetworkingSockets()->CloseConnection(conn, 0, "ui_xrr_session_full", false);
+            return;
+        }
     }
 
     // A peer sanitizes its own name, so a difference is a stale or hand-edited

@@ -26,6 +26,7 @@ namespace idspace
     u32 host_mint_lease_inline(u64 netid, u32 count, xr_vector<u16>& out_ids);
 
     bool host_has_lease(u64 netid);
+    u32 host_available_ids(); // after the engine's own reserve
 
     void host_refill_lease(u64 netid, u32 count);
 

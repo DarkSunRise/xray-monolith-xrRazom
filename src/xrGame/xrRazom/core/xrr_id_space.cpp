@@ -174,6 +174,12 @@ namespace
     }
 }
 
+u32 xrr::idspace::host_available_ids()
+{
+    xrServer* srv = xrr_server();
+    return srv ? host_free_id_count(*srv) : 0;
+}
+
 // out_ids != nullptr: fill it and send nothing.
 static void host_mint_into_lease(u64 netid, HostLease& lease, u32 count,
                                  xr_vector<u16>* out_ids = nullptr)
