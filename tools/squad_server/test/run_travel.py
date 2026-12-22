@@ -38,6 +38,7 @@ class Lab:
         self.run = uuid4().hex
         self.processes = []
         self.clients = {}
+        self.client_flags = []
         self.hosts = {}
         require(1024 <= port < 65535 and not re.search(r"\s", str(root) + str(HERE)), "invalid port or path")
         if not interactive:
@@ -71,7 +72,8 @@ class Lab:
             startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
             startup.wShowWindow = subprocess.SW_HIDE
         process = subprocess.Popen([str(folder / exe), "-nointro", "-no_focus", "-silent_error_mode", *flags],
-                                   cwd=folder, env=None if visible else dict(os.environ, ALSOFT_DRIVERS="null"),
+                                   cwd=folder, env=None if visible else dict(os.environ, ALSOFT_DRIVERS="null",
+                                                                              ALSOFT_CONF=str(HERE / "alsoft.ini")),
                                    startupinfo=startup)
         self.processes.append(process)
         print("Started", role, "PID", process.pid)
@@ -145,6 +147,7 @@ class Client:
             text = path.read_text() if path.exists() else ""
             return text.endswith("end=\n") and dict(line.split("=", 1) for line in text.splitlines())
         seen = wait_for(answered, path.name, timeout)
+        require("error" not in seen, f"{self.role}: {seen.get('error')}")
         require((seen["marker"] == "true") != fresh, self.role + " plays a different character")
         for name in ("x", "y", "z", "hp", "wear", "rounds", "cash", "wounds"):
             seen[name] = float(seen[name])
@@ -155,6 +158,12 @@ class Client:
     def do(self, *words):
         self.send(*words)
         return self.result()
+
+    def lua(self, text):
+        """Run an expression or statements in this game."""
+        path = self.lab.sync / f"{self.role}.lua"
+        publish(path, text.encode("cp1251"))
+        return self.do("lua", path)["value"]
 
     def until(self, label, **expected):
         """Observe until each named value is as expected."""

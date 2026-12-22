@@ -1,0 +1,47 @@
+-- Only in QA installations. Lua that a driver sends to a running game: to a map
+-- through this file, to a client through travel.lua.
+local request = "s3-lua.txt"
+local last, next_look = nil, 0
+
+local function read(path)
+    local file = io.open(path, "r")
+    if not file then return nil end
+    local text = file:read("*a")
+    file:close()
+    return text
+end
+
+local function show(value, depth)
+    if type(value) ~= "table" or depth > 3 then return tostring(value) end
+    local parts = {}
+    for name, one in pairs(value) do parts[#parts + 1] = tostring(name) .. "=" .. show(one, depth + 1) end
+    table.sort(parts)
+    return "{" .. table.concat(parts, ", ") .. "}"
+end
+
+-- An expression or statements. The answer is one line.
+function run(path)
+    local text = assert(read(path), "no file " .. path)
+    local chunk = loadstring("return " .. text, "=driver") or assert(loadstring(text, "=driver"))
+    return (show(chunk(), 0):gsub("[\r\n]+", " "))
+end
+
+-- The driver removes a request after its answer, so a restarted map never repeats one.
+local function look()
+    if time_global() < next_look then return end
+    next_look = time_global() + 100
+    local path = getFS():update_path("$app_data_root$", request)
+    local id = (read(path) or ""):match("^%-%-(%d+)\n")
+    if not id or id == last then return end
+    last = id
+    local ok, result = pcall(run, path)
+    local file = io.open(getFS():update_path("$app_data_root$", "s3-lua-answer.txt"), "w")
+    file:write(id, "\n", ok and "ok" or "error", "\n", (tostring(result):gsub("[\r\n]+", " ")), "\nend\n")
+    file:close()
+end
+
+function on_game_start()
+    if (" " .. command_line() .. " "):find("%s%-s3_server%s") then
+        RegisterScriptCallback("actor_on_update", look)
+    end
+end

@@ -16,6 +16,7 @@ from uuid import uuid4
 from run_travel import (CORDON, GARBAGE, HERE, PARTNER, TRAVELLER, Client, Lab, distance, log_for, require,
                         same_character, wait_for)
 from travel.database import Database
+from travel.host import publish
 from travel.mapserver import RunningProcess
 
 
@@ -30,6 +31,7 @@ class OnlineLab(Lab):
         require(self.config["database"].endswith("-qa"), "not a QA world")
         self.port, self.ingame = self.config["port"], True
         self.processes, self.clients, self.hosts, self.service = [], {}, {}, None
+        self.client_flags, self.questions = ["-s3_headless"], 0
         self.outputs, self.pristine = 0, root / "pristine"
         for one in self.config["maps"]:
             running = self.server(one["level"])
@@ -112,13 +114,31 @@ class OnlineLab(Lab):
     def client(self, role, faction="stalker"):
         flags = ["-s3_hidden", "-xrr_role", role, "-xrr_peers", "2", "-xrr_test", str(HERE / "travel.lua"),
                  "-s3_run", self.run, "-s3_sync", str(self.sync), "-xrr_repl", str(self.sync), "-s3_ingame",
-                 "-s3_online", f"127.0.0.1:{self.port}", "-s3_faction", faction]
+                 "-s3_online", f"127.0.0.1:{self.port}", "-s3_faction", faction, *self.client_flags]
         # A shortcut gives every launch its own -s3_run. Here all of them share one.
         (self.root / role / "appdata/s3-travel-local.txt").unlink(missing_ok=True)
         old = self.clients.get(role)
         self.clients[role] = Client(self, role, self.launch(role, "AnomalyDX11AVX.exe", flags),
                                     old.number + 1 if old else 0)
         return self.clients[role]
+
+    def lua(self, text, level=CORDON):
+        """Run an expression or statements in the process of a map."""
+        app = self.root / "maps" / level / "appdata"
+        request, answer = app / "s3-lua.txt", app / "s3-lua-answer.txt"
+        self.questions += 1
+        publish(request, f"--{self.questions}\n{text}".encode("cp1251"))
+
+        def answered():
+            self.all_alive()
+            lines = answer.read_text("cp1251").splitlines() if answer.exists() else []
+            return len(lines) == 4 and lines[0] == str(self.questions) and lines
+        try:
+            _, verdict, result, _ = wait_for(answered, level + " to answer", 30, 0.05)
+        finally:
+            request.unlink()
+        require(verdict == "ok", result)
+        return result
 
     def owner(self, action, *words):
         subprocess.run([sys.executable, "-B", str(HERE.parent / "online.py"), action, str(self.root), *words], check=True)
@@ -445,8 +465,11 @@ if __name__ == "__main__":
     parser.add_argument("--underground", action="store_true", help="only down to an underground and back")
     parser.add_argument("--net", metavar="LAG,LOSS,REORDER", help="ms each way and percents, such as 40,1,1")
     parser.add_argument("--new", action="store_true", help="create the maps again, for a changed save format")
+    parser.add_argument("--gpu", action="store_true", help="clients that draw")
     a = parser.parse_args()
     lab = OnlineLab(a.root.resolve(strict=True))
+    if a.gpu:
+        lab.client_flags = []
     try:
         lab.prepare(a.new)
         if a.net:

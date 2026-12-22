@@ -1,0 +1,145 @@
+"""A QA world that stays up between checks, with two full clients in it.
+
+  python live.py start ROOT             opens it and serves until "stop"
+  python live.py run ROOT check.py      runs a file that uses lab, first, second and what run_online.py knows
+  python live.py run ROOT -c "print(first.lua('db.actor:money()'))"
+  python live.py reload ROOT            installs changed scripts (and the server's build), all games read them again
+  python live.py reload ROOT --new      the same with a new world and new characters
+  python live.py reload ROOT --clients  the same with the current build for the clients too
+  python live.py stop ROOT
+
+Changes of travel.lua and of a check need no reload.
+"""
+import argparse
+from contextlib import redirect_stderr, redirect_stdout
+import json
+from multiprocessing.connection import Client as Connect, Listener
+from pathlib import Path
+import sys
+import time
+import traceback
+
+import run_online
+from run_online import CORDON, HERE, OnlineLab, publish, require
+
+sys.path.insert(0, str(HERE.parent))
+from provision import redeploy
+
+
+class Live(OnlineLab):
+    first = second = None
+
+    def enter(self, new):
+        """Both players in the running world."""
+        for role in ("peer1", "peer2"):
+            if role not in self.clients or self.clients[role].finished:
+                self.client(role)
+        self.first, self.second = self.clients["peer1"], self.clients["peer2"]
+        for client, cash in ((self.first, 1301), (self.second, 2702)):
+            client.result(fresh=new)
+            if new:
+                client.do("seed", cash, 0.9, 1)
+
+    def open(self):
+        since = len(self.lines())
+        self.serve()
+        self.said(CORDON + " running", since)
+
+    def reload(self, new, clients):
+        for client in self.clients.values():
+            if clients:
+                client.process.kill()
+                client.process.wait()
+            if client.process.poll() is None:
+                client.send("outage")
+            else:
+                client.finished = True  # or it had crashed, and a new process continues
+        self.stop()
+        if new:
+            self.forget_world()
+            self.prepare(False)
+        redeploy(self.root, clients)
+        self.open()
+        self.enter(new)
+
+
+class Remote:
+    """Text for the terminal that asked."""
+    def __init__(self, connection):
+        self.connection = connection
+
+    def write(self, text):
+        self.connection.send(text)
+
+    def flush(self):
+        pass
+
+
+def obey(lab, action, text, name):
+    if action == "reload":
+        lab.reload("new" in text, "clients" in text)
+    elif action == "run":
+        lab.all_alive()
+        space = {**vars(run_online), "lab": lab, "first": lab.first, "second": lab.second, "__name__": "check"}
+        exec(compile(text, name, "exec"), space)
+
+
+def start(root, gpu):
+    lab = Live(root)
+    if gpu:
+        lab.client_flags = []
+    lab.client_flags += ["-s3_idle", "100000"]
+    try:
+        lab.prepare(False)
+        lab.open()
+        lab.enter(True)
+        with Listener(("127.0.0.1", 0), authkey=lab.run.encode()) as door:
+            publish(root / "live.json", json.dumps([door.address[1], lab.run]).encode())
+            print("Ready", flush=True)
+            action = ""
+            while action != "stop":
+                with door.accept() as connection:
+                    action, text, name = connection.recv()
+                    began = time.monotonic()
+                    remote, good = Remote(connection), True
+                    with redirect_stdout(remote), redirect_stderr(remote):
+                        try:
+                            obey(lab, action, text, name)
+                        except Exception:
+                            good = False
+                            traceback.print_exc()
+                        print(f"{'OK' if good else 'FAILED'} in {time.monotonic() - began:.1f} s")
+                    connection.send(good)
+        lab.stop()
+    finally:
+        (root / "live.json").unlink(missing_ok=True)
+        lab.close()
+
+
+def ask(root, *request):
+    port, key = json.loads((root / "live.json").read_text())
+    with Connect(("127.0.0.1", port), authkey=key.encode()) as connection:
+        connection.send(request)
+        while isinstance(answer := connection.recv(), str):
+            print(answer, end="", flush=True)
+    return answer
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("action", choices=["start", "run", "reload", "stop"])
+    parser.add_argument("root", type=Path)
+    parser.add_argument("file", type=Path, nargs="?")
+    parser.add_argument("-c", dest="code", help="run this text and not a file")
+    parser.add_argument("--new", action="store_true", help="reload into a new world")
+    parser.add_argument("--clients", action="store_true", help="reload with new processes of the clients")
+    parser.add_argument("--gpu", action="store_true", help="start clients that draw, for screenshots")
+    a = parser.parse_args()
+    root = a.root.resolve(strict=True)
+    if a.action == "start":
+        start(root, a.gpu)
+    else:
+        text = "new " * a.new + "clients" * a.clients
+        if a.action == "run":
+            text = a.code or a.file.read_text("utf-8")
+        sys.exit(not ask(root, a.action, text, str(a.file or "-c")))

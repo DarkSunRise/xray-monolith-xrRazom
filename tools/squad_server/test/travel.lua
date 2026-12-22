@@ -34,8 +34,6 @@ local function answer(number, result)
     write(prefix .. "-" .. number .. ".out", table.concat(lines, "\n") .. "\n")
 end
 
-local wounds = 0
-
 local function learned()
     local names = {}
     for name, entry in pairs(game_statistics.actor_achievements) do
@@ -54,11 +52,14 @@ local function release()
     UnregisterScriptCallback("actor_on_update", release)
     XrrPlayers():SetPeerVar("xrr_t_go", "1|1")
 end
-if level.present() and level.name() ~= "fake_start" then
+if level.present() and level.name() ~= "fake_start" and not s3_qa.hooked then
+    s3_qa.hooked = true  -- this file is read again for every command
     RegisterScriptCallback("actor_on_update", release)
     -- Counts what other players did.
     RegisterScriptCallback("actor_on_before_hit", function(hit)
-        if hit and hit.draftsman and hit.draftsman:id() == db.actor:id() and hit.power > 0 then wounds = wounds + 1 end
+        if hit and hit.draftsman and hit.draftsman:id() == db.actor:id() and hit.power > 0 then
+            s3_qa.wounds = (s3_qa.wounds or 0) + 1
+        end
     end)
     -- Keep random NPC fire out of the health comparison. Never reset HP on join.
     RegisterScriptCallback("actor_on_before_hit", function(hit)
@@ -193,7 +194,7 @@ function commands.observe(t)
         if section == PART then result.parts = result.parts + 1 end
         if section:find("^quest_package_") then result.packages = result.packages + 1 end
     end
-    result.wounds = wounds
+    result.wounds = s3_qa.wounds or 0
     result.infos, result.stashes = known(), t.main(stashes)
     result.ping, result.target = on_map("ShowsPing"), on_map("ShowsTarget")
     t.log(string.format("S3_QUEST quests=%s parts=%d ping=%s target=%s", result.quests, result.parts,
@@ -552,6 +553,14 @@ function commands.shoot(t)
     return commands.observe(t)
 end
 
+-- Lua written by the driver, on the main thread. Its result is "value".
+function commands.lua(t, path)
+    local value = t.main(function() return s3_qa.run(path) end)
+    local seen = commands.observe(t)
+    seen.value = value
+    return seen
+end
+
 -- Waits for the emission that this map runs.
 function commands.emission(t)
     t.wait_until(function() return surge_manager.is_started() end, 240, "an emission")
@@ -653,7 +662,24 @@ function commands.cross(t, destination, only)
     t.wait(1e6) -- The game module owns teardown, reconnect and the new VM.
 end
 
+-- The commands as they are in this file now, so that a driver can change them while the game runs.
+local function current()
+    local file = assert(io.open(arg("xrr_test"):gsub('"', ""), "r"))
+    local text = file:read("*a")
+    file:close()
+    return assert(loadstring(text, "@travel.lua"))().commands
+end
+
+local function carry_out(t, words)
+    local ok, result = pcall(function()
+        return assert(current()[words[1]], "unknown command")(t, unpack(words, 2))
+    end)
+    if ok then return result end
+    return { error = type(result) == "table" and "failed, see FAIL in the client's log" or tostring(result):gsub("[\r\n]+", " ") }
+end
+
 local function probe(t)
+    local patience = tonumber(command_line():match("%-s3_idle%s+(%d+)")) or 1200
     t.wait(4)
     local number = tonumber(read(prefix .. ".seq") or 0)
     answer(number, commands.observe(t))
@@ -664,7 +690,7 @@ local function probe(t)
             live(t)
             line = read(prefix .. "-" .. number .. ".cmd")
             return line
-        end, 1200, "command " .. number)
+        end, patience, "command " .. number)
         write(prefix .. ".seq", number)
         local words = {}
         for word in line:gmatch("%S+") do words[#words + 1] = word end
@@ -672,8 +698,8 @@ local function probe(t)
             answer(number, commands.observe(t))
             return
         end
-        answer(number, assert(commands[words[1]], "unknown command")(t, unpack(words, 2)))
+        answer(number, carry_out(t, words))
     end
 end
 
-return { peer = probe, timeout = 10000, join_timeout = 180 }
+return { peer = probe, commands = commands, timeout = 1e6, join_timeout = 180 }
