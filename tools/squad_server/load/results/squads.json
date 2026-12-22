@@ -1,0 +1,29 @@
+{
+  "full_clients": 2,
+  "same_client_process": true,
+  "characters_moved": 5,
+  "returned_after_refusal": 1,
+  "party_crossings": 1,
+  "simultaneous_opposite": true,
+  "arrived_at_exit": true,
+  "exits": [
+    "esc_space_restrictor_to_garbage_2",
+    "gar_space_restrictor_to_escape_1"
+  ],
+  "items_followed": 213,
+  "items_at_end": [
+    31,
+    30
+  ],
+  "picked_up_once": true,
+  "rounds": [
+    5,
+    3
+  ],
+  "money": [
+    6301,
+    7702
+  ],
+  "replay_accepted": true,
+  "stale_write_rejected": true
+}
