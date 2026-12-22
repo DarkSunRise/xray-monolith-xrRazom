@@ -169,6 +169,16 @@ class OnlineLab(Lab):
 CAR_PARK, BARRACKS = (106.27, -2.86, -1.75), (230.95, -3.79, 128.78)  # new_game_start_locations.ltx
 
 
+# Whether the story sends this player to the leader of the faction for the first work, and to nobody else.
+LEADER = """(function()
+    local leaders, right = axr_task_manager.drx_sl_main_honcho_table, true
+    for _, leader in pairs(leaders) do
+        right = right and db.actor:has_info('drx_sl_start_game_' .. leader) == (leader == leaders['{0}'])
+    end
+    return right
+end)()"""
+
+
 def camps(lab):
     """New characters begin with their factions, and guides lead to other maps."""
     began = time.monotonic()
@@ -183,6 +193,8 @@ def camps(lab):
     lab.said(f"l05_bar login {PARTNER} open", timeout=240)
     second.do("seed", 2702, 0.85, 1)
     b = second.until("in the barracks", map="l05_bar", x=lambda x: abs(x - BARRACKS[0]) < 3)
+    for client, faction in ((first, "bandit"), (second, "dolg")):
+        require(client.lua(LEADER.format(faction)) == "true", f"the story sends a new member of {faction} to others")
     print("== A guide leads the Duty member back to Cordon.")
     second.send("guide", CORDON, -221.0, -19.9, -168.2)
     seen = second.result()
@@ -192,7 +204,7 @@ def camps(lab):
     second.release(sessions=3)
     lab.stop()
     return dict(full_clients=2, seconds=round(time.monotonic() - began), camp_on_this_map=True,
-                camp_on_another_map=True, guide_to_another_map=True)
+                camp_on_another_map=True, leader_of_the_faction=True, guide_to_another_map=True)
 
 
 def emission(lab):
