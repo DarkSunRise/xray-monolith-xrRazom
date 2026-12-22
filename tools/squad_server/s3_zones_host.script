@@ -1,0 +1,220 @@
+-- Zones that move a story on: somebody enters a cache with the right papers, a voice
+-- speaks, the next task begins. GAMMA has one player, so such a zone goes through
+-- its sections once, and then it is used up. Here every squad goes through it on its
+-- own: what one squad has done there stays ahead of the others.
+--
+-- Only zones that are nothing but conditions and effects. Those that also are a
+-- light, a particle, a timer on the screen or a cutscene exist once, like the place
+-- itself, and so does the arena with its one fight.
+local KEY = "s3_zones"
+local PERIOD = 200     -- ms between two looks
+
+local zones = {}       -- object id -> { active, sections = { name -> conditions } }
+local memory = {}      -- name of a zone -> player -> { section, time = when it began }
+local began = setmetatable({}, { __mode = "k" })  -- one of these -> ms
+local party            -- living avatars of the squad for whom a zone works right now
+local next_look = 0
+
+local function inside(zone)
+    for _, avatar in ipairs(zone and party or {}) do
+        if zone:inside(avatar:position()) then return true end
+    end
+    return false
+end
+
+-- Condition of a section -> whether it holds. A name that is not here keeps the zone the world's.
+local HOLDS = {
+    on_info = function() return true end,
+    on_signal = function(condition, _, signals) return signals and signals[condition.v1] end,
+    on_timer = function(condition, _, _, state) return time_global() >= began[state] + condition.v1 end,
+    on_game_timer = function(condition, _, _, state)
+        return game.get_game_time():diffSec(utils_data.CTime_from_table(state.time)) >= condition.v1
+    end,
+    on_actor_inside = function(_, zone) return inside(zone) end,
+    on_actor_outside = function(_, zone) return not inside(zone) end,
+    on_actor_in_zone = function(condition) return inside(db.zone_by_name[condition.v1]) end,
+    on_actor_not_in_zone = function(condition) return not inside(db.zone_by_name[condition.v1]) end,
+}
+
+local function is_story(zone, ini)
+    if zone:name():find("^bar_arena") then return false end
+    local acts, plain = false, true
+    ini:section_for_each(function(section)
+        local scheme = utils_data.get_scheme_by_section(section)
+        if scheme and scheme:find("^sr_") and scheme ~= "sr_idle" then plain = false end
+        for i = 0, ini:line_count(section) - 1 do
+            local _, key, value = ini:r_line_ex(section, i, "", "")
+            local name = key:gsub("%d*$", "")
+            if name:find("^on_") and not HOLDS[name] then plain = false end
+            acts = acts or value:find("%%") ~= nil
+        end
+    end)
+    return plain and acts
+end
+
+-- When a zone has got its logic, after its spawn or with a save.
+local function adopt(zone)
+    local st = db.storage[zone:id()]
+    zones[zone:id()] = nil
+    if st.stype ~= modules.stype_restrictor or st.xrr_local ~= false or not is_story(zone, st.ini) then return end
+    zones[zone:id()] = { sections = {}, active = xr_logic.cfg_get_condlist(st.ini, "logic", "active", zone).condlist }
+    if not st.active_scheme then
+        -- An older save has used it up for everybody.
+        for _, name in ipairs({ "sr_idle@wait", "sr_idle" }) do
+            if st.ini:section_exist(name) then
+                xr_logic.activate_by_section(zone, st.ini, name, "", true)
+                break
+            end
+        end
+    end
+end
+
+local function begin(section)
+    local state = { section = section, time = utils_data.CTime_to_table(game.get_game_time()) }
+    began[state] = time_global()
+    return state
+end
+
+-- Where this squad is. Progress is shared, so a mate's step is everybody's.
+local function state_of(zone, id, everybody)
+    local known = memory[zone:name()] or {}
+    memory[zone:name()] = known
+    for _, player in ipairs(everybody) do
+        local state = known[player]
+        if state then
+            began[state] = began[state] or time_global()
+            return state, known
+        end
+    end
+    local section = xr_logic.pick_section_from_condlist(db.actor, zone, zones[id].active) or "nil"
+    known[everybody[1]] = begin(section)
+    return known[everybody[1]], known
+end
+
+local function step(zone, id, st, everybody)
+    local state, known = state_of(zone, id, everybody)
+    local sections = zones[id].sections
+    sections[state.section] = sections[state.section] or
+        xr_logic.cfg_get_switch_conditions(st.ini, state.section, zone)
+    local signals = st[st.active_scheme] and st[st.active_scheme].signals
+    for _, condition in ipairs(sections[state.section]) do
+        if HOLDS[condition.name](condition, zone, signals, state) then
+            local section = xr_logic.pick_section_from_condlist(db.actor, zone, condition.condlist)
+            if section and section ~= "" and section ~= state.section then
+                log("[s3server] zone " .. zone:name() .. ": " .. section .. " for " .. s3_player_host.id())
+                local new = begin(section)
+                new.moved = true
+                for _, player in ipairs(everybody) do known[player] = new end
+                return
+            end
+        end
+    end
+end
+
+-- Sounds, hints and the like go to this squad alone, see audience() of the co-op.
+local function work(squad)
+    local audience, everybody = {}, { squad.player, unpack(s3_squad_host.mates(squad.player)) }
+    for _, avatar in ipairs(squad) do audience[avatar:id()] = true end
+    party = squad
+    for id in pairs(zones) do
+        local st = db.storage[id]
+        if st and st.object then
+            local before, scene = st.xrr_audience, st.xrr_scene
+            st.xrr_audience, st.xrr_scene = audience, true
+            local ok, why = pcall(step, st.object, id, st, everybody)
+            st.xrr_audience, st.xrr_scene = before, scene
+            if not ok then
+                log("![s3server] zone " .. st.object:name() .. ": " .. tostring(why))
+                zones[id] = nil  -- the same mistake every time would only fill the log
+            end
+        else
+            zones[id] = nil
+        end
+    end
+    party = nil
+end
+
+local function look()
+    if time_global() < next_look or not next(zones) then return end
+    next_look = time_global() + PERIOD
+    local players, squads = XrrPlayers(), {}
+    for i = 1, players:GetPeerCount() do
+        local id, avatar = players:GetPeerNetidAt(i), level.object_by_id(players:GetPeerLocalIdAt(i))
+        if avatar and avatar:alive() then
+            local key = s3_player_host.squad_of(id)
+            squads[key] = squads[key] or { player = id }
+            table.insert(squads[key], avatar)
+        end
+    end
+    for _, squad in pairs(squads) do s3_player_host.within(squad.player, work, squad) end
+    for id in pairs(zones) do
+        local st = db.storage[id]
+        local scheme = st and st[st.active_scheme]
+        if scheme then scheme.signals = {} end  -- heard by whoever waited for it
+    end
+end
+
+-- Conditions about places ask for this squad, and distances for its first player.
+local function scope_conditions()
+    for _, name in ipairs({ "actor_in_zone", "actor_inside_zone" }) do
+        local original = xr_conditions[name]
+        xr_conditions[name] = function(actor, npc, params)
+            if not party then return original(actor, npc, params) end
+            for _, zone in ipairs(params or {}) do
+                if inside(db.zone_by_name[zone]) then return true end
+            end
+            return false
+        end
+    end
+    for _, name in ipairs({ "distance_to_obj_ge", "distance_to_obj_le", "dist_to_story_obj_ge", "dist_to_story_obj_le" }) do
+        local original = xr_conditions[name]
+        xr_conditions[name] = function(actor, npc, params)
+            if not party then return original(actor, npc, params) end
+            local host = db.actor
+            db.actor = party[1]
+            local ok, result = pcall(original, actor, npc, params)
+            db.actor = host
+            if not ok then error(result, 0) end
+            return result
+        end
+    end
+end
+
+function ready()
+    memory = alife_storage_manager.get_state()[KEY] or {}
+end
+
+function install()
+    scope_conditions()
+    local try_switch, initialize = xr_logic.try_switch_to_another_section, xr_logic.initialize_obj
+    xr_logic.try_switch_to_another_section = function(npc, st, actor)
+        if zones[npc:id()] then return false end
+        return try_switch(npc, st, actor)
+    end
+    xr_logic.initialize_obj = function(obj, st, loaded, actor, stype)
+        initialize(obj, st, loaded, actor, stype)
+        if stype == modules.stype_restrictor then adopt(obj) end
+    end
+    for _, st in pairs(db.storage) do
+        if st.object and st.stype == modules.stype_restrictor and st.ini then adopt(st.object) end
+    end
+end
+
+-- Without the squads that have not done anything in a zone.
+local function save(m_data)
+    local all = {}
+    for name, known in pairs(memory) do
+        for player, state in pairs(known) do
+            if state.moved then
+                all[name] = all[name] or {}
+                all[name][player] = state
+            end
+        end
+    end
+    m_data[KEY] = all
+end
+
+function start()
+    RegisterScriptCallback("actor_on_update", look)
+    RegisterScriptCallback("save_state", save)
+end

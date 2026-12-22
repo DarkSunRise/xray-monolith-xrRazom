@@ -115,6 +115,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `unlocks`, `news`, `news_crash`, `story` | What the squad learns together, across maps, and across a crash |
 | `story_task`, `errand` | A story task that leads to another map, and what a task creates there |
 | `story_squads` | Whose step a killed squad is, and that two squads with one story cannot ruin it for each other |
+| `zones` | Two strangers get the next task from the same zone of the story, each their own |
 | `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
 | `underground` | A learnt road, a door down and one up |
 

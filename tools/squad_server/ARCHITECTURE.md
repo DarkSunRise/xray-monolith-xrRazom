@@ -24,6 +24,7 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Travelling tasks](s3_task_travel_host.script) | Which tasks mean the same on every map, and that they go there with their player | Stages, rewards |
 | [Errands](s3_errand_host.script) | That a squad or an item of a task appears on the map of its place, once | Why it is needed |
 | [Story squads](s3_story_squads_host.script) | Whose story a created squad is part of, who gets its death as a step, and who may hurt those who must live | Where and when a squad is created |
+| [Zones of a story](s3_zones_host.script) | How far each squad is in every zone that moves a story on | Lights, timers and cutscenes of zones |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
 | [Coordinator](travel/coordinator.py) | Which character may enter which map, and when. Passes squad changes to every map | Record format, SQL |
@@ -60,6 +61,7 @@ Places where the server does not do what the game means, and what would replace 
 | Tasks choose targets on their own map, and deliveries to other maps are not offered | Fewer tasks | Tasks whose target the other map chooses |
 | A squad that code of a story creates, and not the description of a task, is found only on its own map when the story removes it | It may stay on another map after its story | The errand host keeps where each named squad was put |
 | A story squad that no task created, such as people of a base, belongs to the world | Its death still counts for everybody, and can fail a task of others | Ownership for each player who talks to them |
+| A zone that is also a light, a particle, a timer or a cutscene belongs to the world, 24 of those that move progress | The first squad uses it up for everybody | A state of these schemes for each squad |
 | Only the client checks that the road through an exit is known, and it writes the list itself | A changed client can use every exit of its map | The server carries out the sale of a road, then checks it at the exit |
 | An anomaly that throws a player hours ahead only stuns them | The clock stays where it was | None: the clock belongs to everybody |
 | An underground or the generators may draw the next emission only an hour after it was due | None known | A schedule drawn by the coordinator |
@@ -139,6 +141,14 @@ GAMMA has one player, so there is one guide and one boss, and a death is a fact 
 - Its death is a step for its owners and their squads, whoever killed it and wherever they are. Strangers who did it get nothing of the story.
 - Two squads on the same step share a squad that has a name. Both get its death, and it leaves when the last of them is done. Enemies without a name come for each squad.
 - If its death fails a task, only its owner and their squad can hurt it, and nobody can while another squad has a share in it. This adds to GAMMA's own rule, which lets a player do 1 to 10% of the damage to such people.
+
+### Zones of a story
+
+A zone of GAMMA goes through its sections once: somebody enters, a voice speaks, the next task begins, and it is used up. On the server every squad goes through it on its own. The place of each player is saved with the map. Info portions, tasks and sounds go to that squad. What the zone puts into the world, such as an ambush, comes once for each squad.
+
+Only zones that are nothing but conditions and effects work this way. The others are in the table of shortcuts.
+
+A task may point at somebody who exists only in another map's process. Then the mark stands at the place where a task creates them.
 
 ### When a map stops
 
