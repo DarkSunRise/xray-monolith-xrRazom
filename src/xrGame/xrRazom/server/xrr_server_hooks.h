@@ -7,6 +7,7 @@
 
 struct lua_State;
 struct XrrUp;
+struct XrrHost;
 class XrrNetManager;
 
 // Handshake. False when the HELLO was refused, or parked until the character
@@ -34,6 +35,15 @@ struct XrrServerPose
     u32     mstate;
 };
 void xrr_server_relay_pose(XrrUp& up, const XrrServerPose& sample, const xr_vector<u8>& relay);
+
+// Squads. Without -s3_ingame everybody on the map is one party, as upstream has it.
+bool xrr_squad_shares(u64 first, u64 second);  // server: may one see the other's marks, pings and target
+bool xrr_squad_mate(u64 netid);                // client: show this player's name and position
+// To the owner's squadmates, except one connection.
+bool xrr_squad_send(XrrHost& host, u64 owner, HSteamNetConnection except, XrrMsgType type, const xr_vector<u8>& payload);
+void xrr_squad_relay(XrrUp& up);
+// Lua: XrrSquad().
+void xrr_squad_script_register(lua_State* L);
 
 // Lua: XrrTravel().
 void xrr_travel_script_register(lua_State* L);

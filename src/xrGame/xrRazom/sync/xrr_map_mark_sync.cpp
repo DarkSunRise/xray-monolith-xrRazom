@@ -12,6 +12,7 @@
 #include "../net/xrr_send.h"
 #include "../player/xrr_player_manager.h"
 #include "../player/xrr_player_roster.h"
+#include "../server/xrr_server_hooks.h"
 
 #include "Level.h"
 #include "GameTaskDefs.h"
@@ -66,7 +67,10 @@ void host_handle_request(const XrrUp& up, XrrMapMarkOp op, const SMapMark& mark)
     // The owner is whoever placed the mark; an edit keeps it.
     CMapMarkManager& marks = MapMarks();
     pcstr refused = nullptr;
-    if (op == XrrMapMarkOp::REMOVE)
+    const SMapMark* const existing = mark.id ? marks.get(mark.id) : nullptr;
+    if (existing && !xrr_squad_shares(from, existing->owner))
+        refused = "belongs to another squad";
+    else if (op == XrrMapMarkOp::REMOVE)
     {
         if (!marks.remove(mark.id)) refused = "remove: no such mark";
     }
@@ -155,7 +159,7 @@ bool host_send_focus(XrrHost& host, u64 owner, const Focus& focus, HSteamNetConn
     XrrWriter writer = focus_writer(owner, focus);
     if (to != k_HSteamNetConnection_Invalid)
         return xrr_send_to_conn(to, XrrMsgType::MAP_MARK, writer.buf);
-    return xrr_send_except(host, except, XrrMsgType::MAP_MARK, writer.buf);
+    return xrr_squad_send(host, owner, except, XrrMsgType::MAP_MARK, writer.buf);
 }
 
 bool send_focus_up(XrrPeer& peer, u64 owner, const Focus& focus)
@@ -306,7 +310,7 @@ static void host_send_upsert(XrrHost& host, const SMapMark& mark)
 {
     XrrWriter writer = op_writer(XrrMapMarkOp::UPSERT);
     write_mark(writer, mark);
-    xrr_send(host, XrrMsgType::MAP_MARK, writer.buf);
+    xrr_squad_send(host, mark.owner, k_HSteamNetConnection_Invalid, XrrMsgType::MAP_MARK, writer.buf);
 }
 
 static void host_send_remove(XrrHost& host, u32 id)
@@ -321,9 +325,14 @@ void xrr_map_mark_send_snapshot(HSteamNetConnection conn)
     const CMapMarkManager& marks = MapMarks();
     XrrWriter writer = op_writer(XrrMapMarkOp::SNAPSHOT);
     writer.w_u32(marks.next_id());
-    writer.w_u16(u16(marks.marks().size()));
+    XrrHost* const host = xrr_host();
+    const u64 to = host ? host->net.get_player_manager()->netid_by_conn(conn) : 0;
+    xr_vector<const SMapMark*> shown;
     for (const auto& it : marks.marks())
-        write_mark(writer, it.second);
+        if (xrr_squad_shares(to, it.second.owner)) shown.push_back(&it.second);
+    writer.w_u16(u16(shown.size()));
+    for (const SMapMark* mark : shown)
+        write_mark(writer, *mark);
     xrr_send_to_conn(conn, XrrMsgType::MAP_MARK, writer.buf);
 }
 
@@ -498,9 +507,10 @@ void xrr_map_focus_send_join(HSteamNetConnection conn)
 {
     if (XrrHost* host = xrr_host())
     {
+        const u64 to = host->net.get_player_manager()->netid_by_conn(conn);
         host_send_focus(*host, 0, my_focus(), conn);
         for (const auto& kv : s_focus)
-            host_send_focus(*host, kv.first, kv.second, conn);
+            host_send_focus(*host, kv.first, xrr_squad_shares(to, kv.first) ? kv.second : Focus(), conn);
         return;
     }
     XrrPeer* peer = xrr_peer();

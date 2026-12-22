@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_s3_squad_invited">
+		<text>%s кличе вас до загону. Напишіть у чат /squad join протягом хвилини.</text>
+	</string>
+	<string id="st_s3_squad_sent">
+		<text>Запрошення надіслано: %s.</text>
+	</string>
+	<string id="st_s3_squad_taken">
+		<text>%s вже в загоні або має інше запрошення.</text>
+	</string>
+	<string id="st_s3_squad_nobody">
+		<text>На цій мапі немає такого гравця.</text>
+	</string>
+	<string id="st_s3_squad_full">
+		<text>У загоні немає місця.</text>
+	</string>
+	<string id="st_s3_squad_no_invite">
+		<text>У вас немає запрошення до загону.</text>
+	</string>
+	<string id="st_s3_squad_leave_first">
+		<text>Спочатку залиште свій загін: /squad leave</text>
+	</string>
+	<string id="st_s3_squad_alone">
+		<text>Ви не в загоні. Запросити гравця: /squad invite ІМ'Я</text>
+	</string>
+	<string id="st_s3_squad_refused">
+		<text>Склад загону не змінився. Спробуйте ще раз.</text>
+	</string>
+	<string id="st_s3_squad_joined">
+		<text>%s тепер у вашому загоні.</text>
+	</string>
+	<string id="st_s3_squad_member_left">
+		<text>%s більше не у вашому загоні.</text>
+	</string>
+	<string id="st_s3_squad_left">
+		<text>Ви більше не в загоні.</text>
+	</string>
+	<string id="st_s3_squad_list">
+		<text>Ваш загін: %s</text>
+	</string>
+	<string id="st_s3_squad_help">
+		<text>/squad, /squad invite ІМ'Я, /squad join, /squad leave</text>
+	</string>
+</string_table>

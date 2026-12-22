@@ -10,7 +10,7 @@ from typing import NamedTuple
 from uuid import UUID
 
 from .common import require
-from .roster import Profile
+from .roster import Profile, account
 
 SCHEMA = Path(__file__).with_name("schema.sql")
 
@@ -27,6 +27,17 @@ class Lease(NamedTuple):
     character: int
     epoch: int
     revision: int
+
+
+class Member(NamedTuple):
+    netid: int
+    nickname: str
+    squad: int
+
+
+def _identity(netid, nickname):
+    require(re.fullmatch(r"[A-Za-z0-9_]{1,20}", nickname) and netid, "invalid character identity")
+    return f"{account(netid)},'{nickname}'"
 
 
 def _bytea(data):
@@ -55,12 +66,10 @@ class CharacterStore:
 
     def checkpoint(self, boot: int, profile: Profile):
         """Store what the owning world saved. The first checkpoint enrolls a character."""
-        require(re.fullmatch(r"[A-Za-z0-9_]{1,20}", profile.nickname) and profile.netid,
-                "invalid character identity")
+        identity = _identity(profile.netid, profile.nickname)
         lease = self._leases.get(profile.netid)
         if lease is None:
-            row = self._sql(f"SELECT * FROM s3.enroll({profile.account},'{profile.nickname}',"
-                            f"{int(boot)},{_bytea(profile.record)});")
+            row = self._sql(f"SELECT * FROM s3.enroll({identity},{int(boot)},{_bytea(profile.record)});")
             if not row:
                 raise StaleOwner("character already exists in another world")
             lease = Lease(*map(int, row.split("|")))
@@ -100,3 +109,16 @@ class CharacterStore:
         boot, record = self._sql("SELECT owner_boot,encode(record,'hex') FROM s3.character "
                                  f"WHERE character_id={lease.character} AND pending IS NULL;").split("|")
         return int(boot), Profile(bytes.fromhex(record))
+
+    # Squads. Independent of leases: membership moves nobody and saves nothing.
+    def join_squad(self, netid, nickname, leader, leader_nickname, limit) -> str:
+        return self._sql(f"SELECT s3.join_squad({_identity(netid, nickname)},"
+                         f"{_identity(leader, leader_nickname)},{int(limit)});")
+
+    def leave_squad(self, netid) -> str:
+        return self._sql(f"SELECT s3.leave_squad({account(netid)});")
+
+    def squads(self) -> list[Member]:
+        rows = self._sql("SELECT account_id,nickname,squad_id FROM s3.squad_member ORDER BY squad_id,account_id;")
+        return [Member(int(netid) % 2**64, nickname, int(squad))
+                for netid, nickname, squad in (row.split("|") for row in rows.splitlines())]

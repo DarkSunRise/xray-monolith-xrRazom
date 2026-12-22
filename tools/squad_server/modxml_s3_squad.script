@@ -1,0 +1,120 @@
+-- Client half of squads: chat commands, and a party panel without strangers.
+-- The engine hides their names and map positions, see xrr_squads.cpp. Marks,
+-- pings and targets of other squads never leave the server.
+local args = " " .. command_line() .. " "
+local enabled = args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
+local mates       -- identity -> nickname, nil until the server has answered
+local ask_at = 0
+
+local function say(key, name)
+    local text = game.translate_string("st_s3_squad_" .. key)
+    if name then text = text:gsub("%%s", (name:gsub("%%", "%%%%"))) end
+    news_manager.send_tip(db.actor, text, nil, nil, 6000)
+end
+
+-- Squadmates in alphabetical order, on this map or not. Nil before the first answer.
+function names()
+    if not mates then return nil end
+    local list = {}
+    for _, nick in pairs(mates) do list[#list + 1] = nick end
+    table.sort(list)
+    return table.concat(list, ",")
+end
+
+-- op: invite NICK, join, leave, or list
+function request(op, name)
+    return xrr_script_event.send("s3_squad", "host", name and name ~= "" and op .. " " .. name or op)
+end
+
+local function apply(list)
+    local fresh, ids = {}, {}
+    for id, nick in list:gmatch("(%d+):([%w_]+)") do
+        fresh[id] = nick
+        ids[#ids + 1] = id
+    end
+    local old = mates
+    mates = fresh
+    XrrSquad():SetMates(table.concat(ids, " "))
+    if not old then return end  -- the first answer in this world is no news
+    if next(old) and not next(fresh) then return say("left") end
+    for id, nick in pairs(fresh) do
+        if not old[id] then say("joined", nick) end
+    end
+    for id, nick in pairs(old) do
+        if not fresh[id] then say("member_left", nick) end
+    end
+end
+
+local ANSWERS = { invited = true, sent = true, taken = true, nobody = true, full = true, no_invite = true,
+                  leave_first = true, alone = true, refused = true }
+
+local function answer(text, sender)
+    if sender ~= "host" or not db.actor then return end
+    local kind, rest = text:match("^([%a_]+) ?(.*)$")
+    if kind == "roster" then
+        apply(rest)
+    elseif ANSWERS[kind] and rest:match("^[%w_]*$") then
+        say(kind, rest ~= "" and rest or nil)
+    end
+end
+
+local function chat_command(text)
+    local op, name = text:match("^%s*(%a*)%s*([%w_]*)%s*$")
+    if op == "" and name == "" then
+        local list = names()
+        say(list and list ~= "" and "list" or "alone", list)
+    elseif (op == "invite" and name ~= "") or ((op == "join" or op == "leave") and name == "") then
+        request(op, name)
+    else
+        say("help")
+    end
+end
+
+-- The panel walks the peer list by index. Give it a list of squadmates only.
+local function panel_players()
+    local shown = {}
+    local view = {}
+    function view:GetPeerCount()
+        local all = XrrPlayers()
+        shown = {}
+        for i = 1, all:GetPeerCount() do
+            if mates and mates[all:GetPeerNetidAt(i)] then shown[#shown + 1] = i end
+        end
+        return #shown
+    end
+    return setmetatable(view, { __index = function(_, method)
+        return function(_, index)
+            local all = XrrPlayers()
+            return all[method](all, shown[index] or 0)
+        end
+    end })
+end
+
+local function tick()
+    if not XrrPeering or mates then return end
+    local now = time_continual()
+    if now < ask_at then return end
+    ask_at = now + 3000
+    request("list")
+end
+
+local function first_update()
+    if not XrrPeering then return end
+    local view = panel_players()
+    xrr_peer_hud.XrrPlayers = function() return view end
+    local cls = xrr_chat.ChatBox
+    local send = cls.Send
+    cls.Send = function(self)
+        local rest = self.input:GetText():match("^/squad(.*)$")
+        if not rest or rest:match("^%S") then return send(self) end
+        self:Close()
+        chat_command(rest)
+    end
+    RegisterScriptCallback("actor_on_update", tick)
+end
+
+function on_game_start()
+    if not enabled then return end
+    xrr_script_event.register("s3_squad", answer)
+    RegisterScriptCallback("actor_on_first_update", first_update)
+end

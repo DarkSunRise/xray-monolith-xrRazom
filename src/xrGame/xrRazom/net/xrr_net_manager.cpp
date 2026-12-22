@@ -368,7 +368,7 @@ void XrrNetManager::set_draw_player_marks(bool marks)
         // crashes CMapLocation::UpdateSpot.
         const CALifeSimulator* ca = ai().get_alife();
         const bool owner_live = ca && ca->objects().object(id, true);
-        if (marks && !has && owner_live)
+        if (marks && !has && owner_live && xrr_squad_mate(m_dummies.peer_netid(id)))
         {
             if (CMapLocation* ml = mm.AddMapLocation("xrr_player_location", id))
                 ml->SetHint(xrr_lookup_dummy_name(id));
@@ -1481,7 +1481,7 @@ void XrrNetManager::register_player_dummy(u64 peer_netid, u16 id)
     m_dummies.add(peer_netid, id);
 
     // A deferred or failed spawn leaves no owner — see set_draw_player_marks.
-    if (g_pGameLevel && m_show_marks)
+    if (g_pGameLevel && m_show_marks && xrr_squad_mate(peer_netid))
     {
         const CALifeSimulator* ca = ai().get_alife();
         if (ca && ca->objects().object(id, true))

@@ -60,6 +60,31 @@ def save(actor, boot, epoch, revision, record):
     return f"SELECT coalesce(s3.save_record({actor},{boot},{epoch},{revision},'{record}'),-1);"
 
 
+def join(account, leader, limit=3):
+    return f"SELECT s3.join_squad({account},'P{account}',{leader},'P{leader}',{limit});"
+
+
+def squads(lab):
+    """None of these accounts has a character yet. Membership does not need one."""
+    everybody = "SELECT string_agg(account_id::text, ',' ORDER BY account_id) FROM s3.squad_member GROUP BY squad_id ORDER BY 1;"
+    lab.expect(join(1, 1), "same-player")
+    # Two people accept invitations of the same lone player at once.
+    race(lab, join(2, 1), join(3, 1), ("joined", "joined"))
+    lab.expect(everybody, "1,2,3")
+    lab.expect(join(4, 1), "full")
+    lab.expect(join(4, -5), "joined")
+    lab.expect(join(3, 4), "member")
+    lab.expect(everybody, "-5,4\n1,2,3")
+    lab.expect("SELECT s3.leave_squad(3);", "left")
+    lab.expect("SELECT s3.leave_squad(3);", "alone")
+    # The last place.
+    race(lab, join(3, 2), join(6, 1), ("joined", "full"))
+    lab.expect("SELECT s3.leave_squad(4);", "left")
+    lab.expect(everybody, "1,2,3")
+    lab.expect("SELECT count(*) FROM s3.squad;", "1")
+    print("PASS squads: concurrent joins, limit, one squad each, and no squad of one")
+
+
 def exercise(lab):
     lab.sql("INSERT INTO s3.instance VALUES (10,'cordon',8),(20,'bar',2),(30,'garbage',1);")
     for n in (1, 2, 3):
@@ -104,3 +129,4 @@ if __name__ == "__main__":
     parser.add_argument("--context", default="default", help="local Docker context")
     with PostgresLab(parser.parse_args().context).running() as database:
         exercise(database)
+        squads(database)

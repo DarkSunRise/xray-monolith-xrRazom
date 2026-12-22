@@ -186,6 +186,11 @@ def scan(data, *, on_profile=None, on_item=None, unique_items=False):
     return totals
 
 
+def account(netid):
+    """The u64 LAN identity as PostgreSQL's signed bigint, bit for bit."""
+    return int.from_bytes(netid.to_bytes(8, "little"), "little", signed=True)
+
+
 class Profile:
     """One validated record, exactly as the server saved it."""
     def __init__(self, record):
@@ -211,8 +216,7 @@ class Profile:
 
     @property
     def account(self):
-        """The u64 LAN identity as PostgreSQL's signed bigint, bit for bit."""
-        return int.from_bytes(self.netid.to_bytes(8, "little"), "little", signed=True)
+        return account(self.netid)
 
     def item(self, identity):
         r = Reader(self.items[identity])

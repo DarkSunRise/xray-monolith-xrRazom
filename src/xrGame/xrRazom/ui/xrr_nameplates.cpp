@@ -7,6 +7,7 @@
 #include "xrRazom/net/xrr_net_manager.h"
 #include "xrRazom/ui/xrr_nameplates.h"
 #include "xrRazom/net/xrr_net_health.h"
+#include "xrRazom/server/xrr_server_hooks.h"
 
 #include "Level.h"
 #include "Actor.h"
@@ -178,6 +179,7 @@ void xrr_render_nameplates()
     for (const auto& kv : dummies)
     {
         const u16 avatar_id = kv.second;
+        if (!xrr_squad_mate(kv.first)) continue;
 
         CObject* obj = Level().Objects.net_Find(avatar_id);
         if (!obj || obj->getDestroy()) continue;

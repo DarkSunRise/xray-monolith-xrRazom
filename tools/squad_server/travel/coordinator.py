@@ -3,7 +3,7 @@
 Leaving is concurrent: every player asks, is granted and disconnects on their
 own. Moving is serial and short. Players who left the same map for the same
 destination at about the same time move as one Crossing, with one pair of saves.
-Nobody waits for a player who is still packing, on this map or another one.
+Only squadmates wait for each other, and only for a moment.
 """
 from dataclasses import dataclass
 import time
@@ -15,7 +15,8 @@ from .roster import Profile, parse_roster
 from .store import CharacterStore, DestinationFull
 
 LEAVE_SECONDS = 45  # the source withdraws an unused grant after 30 s
-PARTY_SECONDS = 3   # wait this long for others already granted the same route
+PARTY_SECONDS = 3   # wait this long for squadmates already granted the same route
+SQUAD_LIMIT = 5     # also in s3_squad_host.script
 
 
 @dataclass
@@ -113,6 +114,7 @@ class Coordinator:
         self.store, self.capacity, self.clock = store, capacity, clock
         self.hosts = {}
         self.leaving = []
+        self.squads = {one.netid: one.squad for one in store.squads()}
 
     def attach(self, host: Host):
         """Add a started server, or replace a stopped one on the same map."""
@@ -121,6 +123,8 @@ class Coordinator:
         host.ready()
         self.store.register(host.boot, host.level, self.capacity)
         self.hosts[host.level] = host
+        if self.squads:
+            host.share_squads(self.store.squads())
 
     def serve(self, timeout, check=lambda: None) -> Crossing:
         """Wait for the next crossing that moved or returned somebody."""
@@ -131,14 +135,38 @@ class Coordinator:
 
     def poll(self):
         """Do whatever is due now. A stopped map only affects its own routes."""
-        for source in self.hosts.values():
-            if source.alive():
-                for trip in source.departures():
-                    self._request(source, trip)
+        self._change_squads()
+        # Until there are no more. A squadmate can ask while the first one is
+        # being granted, and must be known before anybody moves.
+        while asked := [(source, trip) for source in self.hosts.values() if source.alive()
+                        for trip in source.departures()]:
+            for source, trip in asked:
+                self._request(source, trip)
         for one in list(self.leaving):
             self._follow(one)
         party = self._ready_party()
         return self._cross(party) if party else None
+
+    def _change_squads(self):
+        requests = [one for host in self.hosts.values() if host.alive() for one in host.squad_requests()]
+        for one in requests:
+            if one.leader:
+                result = self.store.join_squad(*one, SQUAD_LIMIT)
+            else:
+                result = self.store.leave_squad(one.netid)
+            print("squad change:", result)
+        if not requests:
+            return
+        # Also after a refusal. It is how the server learns that nothing changed.
+        members = self.store.squads()
+        self.squads = {one.netid: one.squad for one in members}
+        for host in self.hosts.values():
+            if host.alive():
+                host.share_squads(members)
+
+    def _together(self, one, other):
+        squad = self.squads.get(one.trip.netid)
+        return squad is not None and squad == self.squads.get(other.trip.netid)
 
     def _request(self, source, trip):
         who = trip.nickname, trip.netid
@@ -182,14 +210,18 @@ class Coordinator:
             self.leaving.remove(one)
             self._forget(one.target, (one.trip.nickname, one.trip.netid))
 
+    def _waiting(self, one):
+        """Still held back by a squadmate who is packing for the same route."""
+        return self.clock() < one.gone_at + PARTY_SECONDS and any(
+            other.gone_at is None and other.source is one.source and other.target is one.target and
+            self._together(one, other) for other in self.leaving)
+
     def _ready_party(self):
-        gone = [one for one in self.leaving if one.gone_at is not None]
-        for first in sorted(gone, key=lambda one: one.gone_at):
-            route = [one for one in self.leaving if one.source is first.source and one.target is first.target]
-            party = [one for one in route if one.gone_at is not None]
-            if len(party) == len(route) or self.clock() >= first.gone_at + PARTY_SECONDS:
-                return party
-        return None
+        ready = [one for one in self.leaving if one.gone_at is not None and not self._waiting(one)]
+        if not ready:
+            return None
+        first = min(ready, key=lambda one: one.gone_at)
+        return [one for one in ready if one.source is first.source and one.target is first.target]
 
     def _cross(self, party):
         source, target = party[0].source, party[0].target

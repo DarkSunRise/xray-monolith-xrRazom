@@ -8,9 +8,9 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from travel import coordinator as module
 from travel.coordinator import Coordinator
-from travel.host import Departure, Host, Refused
+from travel.host import Departure, Host, Refused, SquadRequest
 from travel.roster import InvalidProfiles, Profile, compare, gear_mappings, parse_roster
-from travel.store import CharacterStore, DestinationFull, StaleOwner
+from travel.store import CharacterStore, DestinationFull, Member, StaleOwner
 
 
 def item(section=b"bandage", count=1, condition=1.0, rounds=0, modes=b"\0\0\0\0", blob=None):
@@ -110,6 +110,20 @@ class HostTests(unittest.TestCase):
             self.assertEqual(host.events(), ["ready"])
 
 
+    def test_squad_requests_are_read_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            host = Host(app, None, "l01_escape", 1)
+            (app / "s3-squad-1.txt").write_text("join 8 Bob 18446744073709551615 Alice\n")
+            (app / "s3-squad-2.txt").write_text("leave 7 Alice\n")
+            # The last file is gone, as after a restart of the coordinator.
+            (app / "s3-status.txt").write_text("".join(f"squad requested {n}\n" for n in (1, 2, 3)))
+            self.assertEqual(host.squad_requests(),
+                             [SquadRequest(8, "Bob", 2**64 - 1, "Alice"), SquadRequest(7, "Alice")])
+            self.assertEqual(host.squad_requests(), [])
+            self.assertFalse(list(app.glob("s3-squad-*")))
+
+
 class FakeHost:
     """The engine's admission gate, reduced to what the coordinator can see."""
     def __init__(self, level, boot, *records):
@@ -118,6 +132,7 @@ class FakeHost:
         self.open = set(self.records)
         self.expected, self.slow, self.dead = set(), set(), False
         self.lines, self.trips, self.log, self.refuse = [], [], [], set()
+        self.squad_changes, self.squads = [], None
 
     def ready(self): pass
     def alive(self): return not self.dead
@@ -128,6 +143,13 @@ class FakeHost:
     def departures(self):
         trips, self.trips = self.trips, []
         return trips
+
+    def squad_requests(self):
+        changes, self.squad_changes = self.squad_changes, []
+        return changes
+
+    def share_squads(self, members):
+        self.squads = {one.nickname: one.squad for one in members}
 
     def leave(self, nickname):
         self.lines.append(f"travel departed {nickname} 1")
@@ -161,8 +183,19 @@ class FakeStore(CharacterStore):
     def __init__(self):
         super().__init__(None)
         self.owners, self.full = {}, False
+        self.members = {}
 
     def register(self, *_): pass
+    def squads(self): return list(self.members.values())
+
+    def join_squad(self, netid, nickname, leader, leader_nickname, limit):
+        squad = self.members.setdefault(leader, Member(leader, leader_nickname, leader)).squad
+        self.members[netid] = Member(netid, nickname, squad)
+        return "joined"
+
+    def leave_squad(self, netid):
+        del self.members[netid]
+        return "left"
 
     def checkpoint(self, boot, profile):
         if self.owners.setdefault(profile.netid, [boot, None])[0] != boot:
@@ -227,7 +260,56 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(self.cordon.log, ["grant"] * 2 + ["freeze"] * 2 + ["save"] + ["drop"] * 2 + ["save"])
         self.assertEqual(self.garbage.log, ["expect"] * 2 + ["stage"] * 2 + ["save"] + ["open"] * 2)
 
+    def join(self, host, name, leader):
+        host.squad_changes.append(SquadRequest(self.IDS[name], name, self.IDS[leader], leader))
+        self.coordinator.poll()
+
+    def test_every_map_learns_about_a_squad(self):
+        self.join(self.cordon, "Bob", "Alice")
+        self.assertEqual(self.cordon.squads, {"Alice": 7, "Bob": 7})
+        self.assertEqual(self.garbage.squads, self.cordon.squads)
+        # Also a map that starts later, and a new coordinator on the same store.
+        bar = FakeHost("l05_bar", 3)
+        self.coordinator.attach(bar)
+        self.assertEqual(bar.squads, self.cordon.squads)
+        self.assertEqual(Coordinator(self.store, 4).squads, {7: 7, 8: 7})
+        # Apart from each other they are still a squad, and can leave it from anywhere.
+        self.travel(self.cordon, "l02_garbage", "Alice")
+        self.garbage.squad_changes.append(SquadRequest(7, "Alice"))
+        self.coordinator.poll()
+        self.assertEqual(self.cordon.squads, {"Bob": 7})
+        self.assertEqual(self.where(), ({"Bob"}, {"Alice", "Carol"}))
+
+    def test_strangers_do_not_wait_for_each_other(self):
+        self.cordon.slow = {"Alice"}
+        crossing = self.travel(self.cordon, "l02_garbage", "Alice", "Bob")
+        self.assertEqual([one.nickname for one in crossing.travellers], ["Bob"])
+
+    def test_squadmate_who_asks_during_a_grant_goes_along(self):
+        self.join(self.cordon, "Bob", "Alice")
+        gate = self.cordon.gate
+
+        def slow_gate(operation, nickname, *rest):
+            gate(operation, nickname, *rest)
+            if (operation, nickname) == ("grant", "Alice"):
+                self.ask(self.cordon, "l02_garbage", "Bob")
+        self.cordon.gate = slow_gate
+        crossing = self.travel(self.cordon, "l02_garbage", "Alice")
+        self.assertEqual([one.nickname for one in crossing.travellers], ["Alice", "Bob"])
+
+    def test_stranger_does_not_take_a_waiting_squadmate_along(self):
+        self.IDS = dict(self.IDS, Dave=10)
+        self.cordon.records["Dave"] = record(b"Dave", 10, ((42, item()),))
+        self.cordon.open.add("Dave")
+        self.join(self.cordon, "Bob", "Alice")
+        self.cordon.slow = {"Alice"}
+        crossing = self.travel(self.cordon, "l02_garbage", "Alice", "Bob", "Dave")
+        self.assertEqual([one.nickname for one in crossing.travellers], ["Dave"])
+        self.cordon.leave("Alice")
+        self.assertEqual([one.nickname for one in self.coordinator.poll().travellers], ["Alice", "Bob"])
+
     def test_slow_player_blocks_neither_party_nor_other_squad(self):
+        self.join(self.cordon, "Bob", "Alice")
         self.cordon.slow = {"Alice"}
         self.assertIsNone(self.travel(self.cordon, "l02_garbage", "Alice", "Bob"))
         # A squad on the other map crosses the opposite way meanwhile.

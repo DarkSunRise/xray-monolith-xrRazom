@@ -1475,4 +1475,5 @@ void xrr_script_register(lua_State* L)
     xrr_tick_wnd_script_register(L);
     xrr_voice_icon_script_register(L);
     xrr_travel_script_register(L);
+    xrr_squad_script_register(L);
 }

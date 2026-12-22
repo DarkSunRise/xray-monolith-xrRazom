@@ -1,0 +1,153 @@
+-- Server half of squads. Invitations live here, between two players of this
+-- map. The membership itself belongs to the coordinator, which sends it to all
+-- maps. A player who is offline or elsewhere stays in the squad.
+local LIMIT = 5  -- the client's panel shows four others
+local event, file_path
+local members = {}   -- LAN identity -> { nick, squad }
+local invites = {}   -- invited identity -> { from, nick, deadline }
+local waiting = {}   -- identity -> deadline of a change that the coordinator has not answered
+local nonce = 0
+
+local function tell(id, text)
+    return xrr_script_event.send("s3_squad", id, text)
+end
+
+local function valid(nick)
+    return nick ~= nil and #nick <= 20 and nick:match("^[%w_]+$") ~= nil
+end
+
+local function find(name)
+    local players = XrrPlayers()
+    for i = 1, players:GetPeerCount() do
+        local nick = players:GetPeerNicknameAt(i)
+        if nick:lower() == name:lower() and valid(nick) then
+            return players:GetPeerNetidAt(i), nick
+        end
+    end
+end
+
+local function size(squad)
+    local count = 0
+    for _, member in pairs(members) do
+        if member.squad == squad then count = count + 1 end
+    end
+    return count
+end
+
+local function full(id)
+    return members[id] ~= nil and size(members[id].squad) >= LIMIT
+end
+
+-- The squadmates of one player, without the player.
+local function roster(id)
+    local list, own = {}, members[id]
+    for other, member in pairs(own and members or {}) do
+        if other ~= id and member.squad == own.squad then list[#list + 1] = other .. ":" .. member.nick end
+    end
+    table.sort(list)
+    return "roster " .. table.concat(list, " ")
+end
+
+-- The coordinator reads this private file after the status event.
+local function submit(id, line)
+    nonce = nonce + 1
+    local name = file_path("s3-squad-" .. nonce .. ".txt")
+    local file = io.open(name, "w")
+    local ok = file and file:write(line .. "\n")
+    if file then ok = file:close() and ok end
+    if not ok then return tell(id, "refused") end
+    waiting[id] = time_continual() + 30000
+    event("squad requested " .. nonce)
+end
+
+local requests = {}
+
+function requests.list(id)
+    tell(id, roster(id))
+end
+
+function requests.invite(id, nick, name)
+    local target, target_nick = find(name)
+    if not target or target == id then return tell(id, "nobody") end
+    if members[target] then return tell(id, "taken " .. target_nick) end
+    if full(id) then return tell(id, "full") end
+    local now, invite = time_continual(), invites[target]
+    if invite and now < invite.deadline then
+        return tell(id, (invite.from == id and "sent " or "taken ") .. target_nick)
+    end
+    invites[target] = { from = id, nick = nick, deadline = now + 60000 }
+    tell(target, "invited " .. nick)
+    tell(id, "sent " .. target_nick)
+end
+
+function requests.join(id, nick)
+    local invite = invites[id]
+    if members[id] then return tell(id, "leave_first") end
+    if not invite or time_continual() >= invite.deadline or
+       XrrPlayers():PeerNickByNetid(invite.from) ~= invite.nick then return tell(id, "no_invite") end
+    invites[id] = nil
+    if full(invite.from) then return tell(id, "full") end
+    submit(id, string.format("join %s %s %s %s", id, nick, invite.from, invite.nick))
+end
+
+function requests.leave(id, nick)
+    if not members[id] then return tell(id, "alone") end
+    submit(id, string.format("leave %s %s", id, nick))
+end
+
+-- The dispatcher supplies the sender. A client names nobody but the invited.
+local function on_request(text, sender)
+    if sender == "host" or #text > 40 then return end
+    local op, name = text:match("^(%a+) ?([%w_]*)$")
+    local nick = XrrPlayers():PeerNickByNetid(sender)
+    if not requests[op] or not valid(nick) then return end
+    local deadline = waiting[sender]
+    if op ~= "list" and deadline and time_continual() < deadline then return end
+    requests[op](sender, nick, name)
+end
+
+local function load_members()
+    local file = io.open(file_path("s3-squads.txt"), "r")
+    if not file then return false end
+    local fresh, lines = {}, {}
+    for line in file:lines() do
+        local id, nick, squad = line:match("^(%d+) ([%w_]+) (%d+)$")
+        if not id then
+            file:close()
+            return false
+        end
+        fresh[id] = { nick = nick, squad = squad }
+        lines[#lines + 1] = id .. " " .. squad
+    end
+    file:close()
+    if not XrrSquad():Load(table.concat(lines, "\n")) then return false end
+
+    local players, before = XrrPlayers(), {}
+    for i = 1, players:GetPeerCount() do
+        local id = players:GetPeerNetidAt(i)
+        before[id] = roster(id)
+    end
+    local old = members
+    members = fresh
+    for id, line in pairs(before) do
+        if roster(id) ~= line then
+            tell(id, roster(id))
+        elseif waiting[id] and (old[id] ~= nil) == (fresh[id] ~= nil) then
+            tell(id, "refused")
+        end
+    end
+    waiting = {}
+    return true
+end
+
+-- Returns true for its own command line.
+function command(line)
+    if not line:match("^squads%s*$") then return false end
+    event(load_members() and "squads ok" or "squads refused")
+    return true
+end
+
+function start(options)
+    event, file_path = options.event, options.path
+    xrr_script_event.register("s3_squad", on_request)
+end

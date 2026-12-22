@@ -21,6 +21,14 @@ class Departure(NamedTuple):
     arrival: tuple = None  # on that level
 
 
+class SquadRequest(NamedTuple):
+    """Join the leader's squad, or leave the own one without a leader."""
+    netid: int
+    nickname: str
+    leader: int = None
+    leader_nickname: str = None
+
+
 def publish(path, data):
     # The paused engine wakes as soon as the command becomes nonempty.
     temp = path.with_suffix("." + uuid4().hex)
@@ -36,7 +44,7 @@ class Host:
         self.app, self.process, self.level, self.port = app, process, level, port
         self.boot = uuid4().int >> 65
         self.saves = app / "savedgames"
-        self._seen = 0  # events already searched for departures
+        self._seen = {}  # reader -> events already searched
 
     def alive(self):
         return self.process.poll() is None
@@ -90,11 +98,43 @@ class Host:
         finally:
             path.unlink(missing_ok=True)
 
+    def _fresh(self, reader):
+        lines = self.events()
+        start, self._seen[reader] = self._seen.get(reader, 0), len(lines)
+        return lines[start:]
+
+    def squad_requests(self):
+        """Changes that players of this map have agreed on, each once."""
+        found = []
+        for line in self._fresh("squads"):
+            match = re.fullmatch(r"squad requested ([0-9]{1,9})", line)
+            path = match and self.app / f"s3-squad-{match[1]}.txt"
+            if not path or not path.exists():
+                continue
+            text = path.read_text("ascii")
+            path.unlink()
+            player = r" ([0-9]{1,20}) ([A-Za-z0-9_]{1,20})"
+            join = re.fullmatch("join" + player + player + r"\s*", text)
+            leave = re.fullmatch("leave" + player + r"\s*", text)
+            require(join or leave, "invalid squad request")
+            words = (join or leave).groups()
+            request = SquadRequest(int(words[0]), words[1], *((int(words[2]), words[3]) if join else ()))
+            require(all(0 < one < 2**64 for one in (request.netid, request.leader or 1)), "invalid squad request")
+            found.append(request)
+        return found
+
+    def share_squads(self, members):
+        """Replace the membership this server knows, for all maps and also for offline players."""
+        path = self.app / "s3-squads.txt"
+        publish(path, "".join(f"{one.netid} {one.nickname} {one.squad}\n" for one in members).encode("ascii"))
+        try:
+            self.send("squads", "squads ok", "squads refused")
+        finally:
+            path.unlink(missing_ok=True)
+
     def departures(self):
         """Exits that this server has validated and not yet denied, each once."""
-        lines = self.events()
-        fresh, self._seen = lines[self._seen:], len(lines)
-        found = []
+        fresh, found = self._fresh("departures"), []
         for line in fresh:
             match = re.fullmatch(r"travel requested ([A-Za-z0-9_]{1,20}) ([0-9]{1,12})", line)
             if not match:

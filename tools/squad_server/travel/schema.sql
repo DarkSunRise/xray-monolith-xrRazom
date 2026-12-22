@@ -41,6 +41,19 @@ CREATE INDEX ON s3.character (owner_boot);
 CREATE UNIQUE INDEX ON s3.handoff (character_id) WHERE state = 'prepared';
 CREATE INDEX ON s3.handoff (target_boot) WHERE state = 'prepared';
 
+-- Who plays together, on whichever map each of them is. Keyed by account, since
+-- a player can join before the first crossing enrolls the character. Never a
+-- unit of ownership: characters move and are saved one by one.
+CREATE TABLE s3.squad (
+    squad_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY
+);
+CREATE TABLE s3.squad_member (
+    account_id bigint PRIMARY KEY,
+    nickname text NOT NULL,
+    squad_id integer NOT NULL REFERENCES s3.squad ON DELETE CASCADE
+);
+CREATE INDEX ON s3.squad_member (squad_id);
+
 -- Includes frozen players at the source, preserving their place on rollback.
 CREATE VIEW s3.slots AS
 SELECT i.boot_id, i.capacity,
@@ -128,5 +141,42 @@ BEGIN
     UPDATE s3.handoff SET state = CASE WHEN p_accept THEN 'accepted' ELSE 'cancelled' END
         WHERE ticket = p_ticket RETURNING state INTO h.state;
     RETURN h.state;
+END $$;
+
+-- Join the squad of another player, who gets a new one if still alone.
+CREATE FUNCTION s3.join_squad(p_account bigint, p_nickname text, p_with bigint,
+                              p_with_nickname text, p_limit integer)
+RETURNS text LANGUAGE plpgsql STRICT AS $$
+DECLARE
+    s integer;
+BEGIN
+    IF p_account = p_with THEN RETURN 'same-player'; END IF;
+    -- Changes are rare. One at a time keeps the limit and lone squads simple.
+    LOCK TABLE s3.squad_member IN SHARE ROW EXCLUSIVE MODE;
+    IF EXISTS (SELECT 1 FROM s3.squad_member WHERE account_id = p_account) THEN RETURN 'member'; END IF;
+    SELECT squad_id INTO s FROM s3.squad_member WHERE account_id = p_with;
+    IF NOT FOUND THEN
+        INSERT INTO s3.squad DEFAULT VALUES RETURNING squad_id INTO s;
+        INSERT INTO s3.squad_member VALUES (p_with, p_with_nickname, s);
+    ELSIF (SELECT count(*) FROM s3.squad_member WHERE squad_id = s) >= p_limit THEN
+        RETURN 'full';
+    END IF;
+    INSERT INTO s3.squad_member VALUES (p_account, p_nickname, s);
+    RETURN 'joined';
+END $$;
+
+-- A squad of one is no squad, so the last two part together.
+CREATE FUNCTION s3.leave_squad(p_account bigint)
+RETURNS text LANGUAGE plpgsql STRICT AS $$
+DECLARE
+    s integer;
+BEGIN
+    LOCK TABLE s3.squad_member IN SHARE ROW EXCLUSIVE MODE;
+    DELETE FROM s3.squad_member WHERE account_id = p_account RETURNING squad_id INTO s;
+    IF NOT FOUND THEN RETURN 'alone'; END IF;
+    IF (SELECT count(*) FROM s3.squad_member WHERE squad_id = s) < 2 THEN
+        DELETE FROM s3.squad WHERE squad_id = s;
+    END IF;
+    RETURN 'left';
 END $$;
 COMMIT;

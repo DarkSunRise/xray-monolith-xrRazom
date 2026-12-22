@@ -1472,7 +1472,7 @@ static void handle_player_tag(XrrUp& up)
     owner_peek.r_u8();   // op
     if (!xrr_sent_by(up, owner_peek.r_u64(), "PLAYER_TAG")) return;
     if (!xrr_tag_apply_wire(up.rd)) return;
-    xrr_relay(up.host, up.conn, up.raw);
+    xrr_squad_relay(up);
 }
 
 static void handle_player_tag(XrrDown& down)

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_s3_squad_invited">
+		<text>%s invites you to a squad. Type /squad join in chat within a minute.</text>
+	</string>
+	<string id="st_s3_squad_sent">
+		<text>Invitation sent to %s.</text>
+	</string>
+	<string id="st_s3_squad_taken">
+		<text>%s is already in a squad or has another invitation.</text>
+	</string>
+	<string id="st_s3_squad_nobody">
+		<text>There is no such player on this map.</text>
+	</string>
+	<string id="st_s3_squad_full">
+		<text>The squad is full.</text>
+	</string>
+	<string id="st_s3_squad_no_invite">
+		<text>You have no invitation to a squad.</text>
+	</string>
+	<string id="st_s3_squad_leave_first">
+		<text>Leave your squad first: /squad leave</text>
+	</string>
+	<string id="st_s3_squad_alone">
+		<text>You are not in a squad. Invite a player: /squad invite NAME</text>
+	</string>
+	<string id="st_s3_squad_refused">
+		<text>The squad did not change. Try again.</text>
+	</string>
+	<string id="st_s3_squad_joined">
+		<text>%s is in your squad.</text>
+	</string>
+	<string id="st_s3_squad_member_left">
+		<text>%s left the squad.</text>
+	</string>
+	<string id="st_s3_squad_left">
+		<text>You are no longer in a squad.</text>
+	</string>
+	<string id="st_s3_squad_list">
+		<text>Your squad: %s</text>
+	</string>
+	<string id="st_s3_squad_help">
+		<text>/squad, /squad invite NAME, /squad join, /squad leave</text>
+	</string>
+</string_table>

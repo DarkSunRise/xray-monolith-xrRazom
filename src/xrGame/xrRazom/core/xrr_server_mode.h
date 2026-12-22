@@ -41,6 +41,13 @@ inline bool xrr_server_ingame()
     return enabled;
 }
 
+// A full client that plays on such a server.
+inline bool xrr_client_ingame()
+{
+    static const bool enabled = !xrr_server_mode() && xrr_server_has_flag("-s3_ingame");
+    return enabled;
+}
+
 // Loopback comparison runs can disable distance-based pose throttling.
 inline bool xrr_server_all_poses()
 {

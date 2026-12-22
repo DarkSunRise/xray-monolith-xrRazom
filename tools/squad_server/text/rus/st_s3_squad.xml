@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_s3_squad_invited">
+		<text>%s зовёт вас в отряд. Напишите в чат /squad join в течение минуты.</text>
+	</string>
+	<string id="st_s3_squad_sent">
+		<text>Приглашение отправлено: %s.</text>
+	</string>
+	<string id="st_s3_squad_taken">
+		<text>%s уже в отряде или рассматривает другое приглашение.</text>
+	</string>
+	<string id="st_s3_squad_nobody">
+		<text>На этой карте нет такого игрока.</text>
+	</string>
+	<string id="st_s3_squad_full">
+		<text>В отряде нет места.</text>
+	</string>
+	<string id="st_s3_squad_no_invite">
+		<text>У вас нет приглашения в отряд.</text>
+	</string>
+	<string id="st_s3_squad_leave_first">
+		<text>Сначала покиньте свой отряд: /squad leave</text>
+	</string>
+	<string id="st_s3_squad_alone">
+		<text>Вы не в отряде. Пригласить игрока: /squad invite ИМЯ</text>
+	</string>
+	<string id="st_s3_squad_refused">
+		<text>Состав отряда не изменился. Попробуйте ещё раз.</text>
+	</string>
+	<string id="st_s3_squad_joined">
+		<text>%s теперь в вашем отряде.</text>
+	</string>
+	<string id="st_s3_squad_member_left">
+		<text>%s больше не в вашем отряде.</text>
+	</string>
+	<string id="st_s3_squad_left">
+		<text>Вы больше не в отряде.</text>
+	</string>
+	<string id="st_s3_squad_list">
+		<text>Ваш отряд: %s</text>
+	</string>
+	<string id="st_s3_squad_help">
+		<text>/squad, /squad invite ИМЯ, /squad join, /squad leave</text>
+	</string>
+</string_table>
