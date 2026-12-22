@@ -60,6 +60,7 @@ local function on_menu()
         put("difficulty", 2)
         put("economy", 2)
         put("economy_treasure", 2)
+        put("story_mode", true)  -- as the checkbox of the menu, which is on by default
         put("character_name", "SquadServer")
         put("faction", "stalker")
         put("loadout", "wpn_pm,medkit,bandage,bread,bolt,wpn_knife")

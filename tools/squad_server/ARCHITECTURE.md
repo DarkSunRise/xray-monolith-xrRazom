@@ -18,13 +18,14 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Local work](s3_tasks_host.script) | That a map only offers tasks within itself | How a task picks its target |
 | Quests, [host half](s3_quest_host.script) and [client half](modxml_s3_quest.script) | News to the players about their tasks | Everything else |
 | Squads, [host half](s3_squad_host.script), [client half](modxml_s3_squad.script) and [engine filter](../../src/xrGame/xrRazom/server/xrr_squads.cpp) | Invitations between two players of a map, and who is shown to whom | Databases, other maps |
+| [Start of a character](s3_start_host.script) | In which camp of the faction a new character appears, and what the story tells that faction at its start | How the story goes on |
 | [Roads](s3_roads.script) | Which roads a character knows, in a variable of its profile. A new one reaches the squad | Exits, other maps |
 | [Unlocks](s3_unlocks_host.script) | Which achievements and PDA articles a character has, in its profile. A new one reaches the squad | What an achievement gives |
 | [Squad news](s3_news_host.script) | That members on other maps, or offline, hear of a road, an achievement, an article and a new standing with a faction, once each | How each of them is earned |
 | [Travelling tasks](s3_task_travel_host.script) | Which tasks mean the same on every map, and that they go there with their player | Stages, rewards |
 | [Errands](s3_errand_host.script) | That a squad or an item of a task appears on the map of its place, once | Why it is needed |
 | [Story squads](s3_story_squads_host.script) | Whose story a created squad is part of, who gets its death as a step, and who may hurt those who must live | Where and when a squad is created |
-| [Zones of a story](s3_zones_host.script) | How far each squad is in every zone that moves a story on | Lights, timers and cutscenes of zones |
+| Zones of a story, [host half](s3_zones_host.script) and [client half](modxml_s3_zones.script) | How far each squad is in every zone that moves a story on | Lights, timers and cutscenes of zones |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
 | [Coordinator](travel/coordinator.py) | Which character may enter which map, and when. Passes squad changes to every map | Record format, SQL |
@@ -61,7 +62,11 @@ Places where the server does not do what the game means, and what would replace 
 | Tasks choose targets on their own map, and deliveries to other maps are not offered | Fewer tasks | Tasks whose target the other map chooses |
 | A squad that code of a story creates, and not the description of a task, is found only on its own map when the story removes it | It may stay on another map after its story | The errand host keeps where each named squad was put |
 | A story squad that no task created, such as people of a base, belongs to the world | Its death still counts for everybody, and can fail a task of others | Ownership for each player who talks to them |
+| A client does not remember a switch it has pressed. Whoever comes back to the map sees it on again | It can be pressed again, and nothing happens: the server knows that the squad has done it | The state of its switches for a player who joins |
+| A code lock and the door behind it are the world's | Once somebody has opened it, it is open for everybody | Fine for a door |
 | A zone that is also a light, a particle, a timer or a cutscene belongs to the world, 24 of those that move progress | The first squad uses it up for everybody | A state of these schemes for each squad |
+| What the story tells each faction at its start is copied from `on_game_load` of `ui_mm_faction_select.script`, where it is local | A faction that GAMMA adds or changes there has to be copied again | The same lists where other scripts can read them |
+| What the world itself asks of the story, such as how many mutants a smart terrain gets once the Brain Scorcher is off, is true as soon as one player known on that map has done it, or began as Monolith, Sin or a zombie | The south changes for everybody after the first of them | A choice: the world as its most advanced player left it, or as most of them did |
 | Only the client checks that the road through an exit is known, and it writes the list itself | A changed client can use every exit of its map | The server carries out the sale of a road, then checks it at the exit |
 | An anomaly that throws a player hours ahead only stuns them | The clock stays where it was | None: the clock belongs to everybody |
 | An underground or the generators may draw the next emission only an hour after it was due | None known | A schedule drawn by the coordinator |
@@ -145,6 +150,10 @@ GAMMA has one player, so there is one guide and one boss, and a death is a fact 
 ### Zones of a story
 
 A zone of GAMMA goes through its sections once: somebody enters, a voice speaks, the next task begins, and it is used up. On the server every squad goes through it on its own. The place of each player is saved with the map. Info portions, tasks and sounds go to that squad. What the zone puts into the world, such as an ambush, comes once for each squad.
+
+A switch that a player presses, such as the one of the Brain Scorcher or the four of X16, is the same thing. The co-op presses it for the whole world: the server and every client on the map would each take the step. Here the press reaches the presser's squad alone, runs on the server for that squad, and the switch stays on for everybody else.
+
+A zone that only looks at one player, such as the field of the Brain Scorcher, runs in each client by itself. The client half starts it anew on every arrival, because the state that comes with the map is that of whoever was first.
 
 Only zones that are nothing but conditions and effects work this way. The others are in the table of shortcuts.
 

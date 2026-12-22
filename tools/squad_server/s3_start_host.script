@@ -31,9 +31,36 @@ local function lead(id, list, index)
     s3_travel_host.send(id, conn, camp.level, camp.x, camp.y, camp.z, function() lead(id, list, index + 1) end)
 end
 
+-- What a new game with the story tells its player, by faction. The same as on_game_load of
+-- ui_mm_faction_select.script, which has done it only for the server's own actor, a loner.
+-- There it is a fact of the world. Here it belongs to the player for whom the server works.
+local INSTALLATIONS_OFF = {
+    "yan_labx16_switcher_1_off", "yan_labx16_switcher_2_off", "yan_labx16_switcher_3_off",
+    "yan_labx16_switcher_primary_off", "bar_deactivate_radar_done", "warlab_deactivate_generators_done",
+    "living_legend_psy_helmet",
+}
+local STORY = {
+    monolith = { "mortal_sin", unpack(INSTALLATIONS_OFF) },
+    greh = { "mortal_sin", unpack(INSTALLATIONS_OFF) },
+    zombied = INSTALLATIONS_OFF,
+    isg = { "isg_entered_the_zone", "faction_limited_playthrough", "faction_limited_playthrough_cf" },
+}
+
+function begin_story(faction)
+    if has_alife_info("story_mode_disabled") then return end
+    local first = axr_task_manager.drx_sl_main_honcho_table
+    for _, leader in pairs(first) do
+        if leader ~= first[faction] then disable_info("drx_sl_start_game_" .. leader) end
+    end
+    if first[faction] then give_info("drx_sl_start_game_" .. first[faction]) end
+    for _, info in ipairs(STORY[faction] or {}) do give_info(info) end
+end
+
 function start()
     RegisterScriptCallback("xrr_on_peer_new_character", function(avatar_id)
         local id = XrrPlayers():PlayerDummyPeerNetid(avatar_id)
-        lead(id, camps(XrrPlayers():GetPeerFaction(XrrPlayers():PeerNickByNetid(id))), 1)
+        local faction = XrrPlayers():GetPeerFaction(XrrPlayers():PeerNickByNetid(id))
+        s3_player_host.within(id, begin_story, faction)
+        lead(id, camps(faction), 1)
     end)
 end
