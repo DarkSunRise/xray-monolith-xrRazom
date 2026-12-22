@@ -10,20 +10,22 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Frame loop](../../src/xrEngine/xrr_server_frame.cpp) | Ticks without rendering, pacing, counters | Players |
 | [World controller](modxml_squad_server.script) | Boot, save, idle and stop of one map | Travel rules |
 | [Travel, host half](s3_travel_host.script) and [client half](modxml_s3_travel.script) | One player's request at an exit and the reconnect | Databases, the other players |
-| Journals, [scripts](s3_journal_host.script) and [engine half](../../src/xrGame/xrRazom/server/xrr_squad_journal.cpp) | A journal per squad, and for whom a script works right now | How a task is generated or checked |
+| [Player scope](s3_player_host.script) | For whom the server works right now, and which player is nearest to a place | What the work is |
+| Journals, [scripts](s3_journal_host.script) and [engine half](../../src/xrGame/xrRazom/server/xrr_squad_journal.cpp) | A journal per squad, put in place as the player scope changes | How a task is generated or checked |
 | [Progress](../../src/xrGame/xrRazom/server/xrr_squad_progress.cpp) | Who knows which info portion and which stash spot | What an info portion means |
 | [Items](s3_items_host.script) | What the server's own actor was given, and whose it is | Tasks |
 | [The world's own life](s3_world_host.script) | That spawns, corpses, loot and emissions look at the players, not at the server's own actor | Squads, tasks |
 | [Local work](s3_tasks_host.script) | That a map only offers tasks within itself | How a task picks its target |
 | Quests, [host half](s3_quest_host.script) and [client half](modxml_s3_quest.script) | News to the players about their tasks | Everything else |
 | Squads, [host half](s3_squad_host.script), [client half](modxml_s3_squad.script) and [engine filter](../../src/xrGame/xrRazom/server/xrr_squads.cpp) | Invitations between two players of a map, and who is shown to whom | Databases, other maps |
-| [Roads](s3_roads.script) | Which roads a character knows, in a variable of its profile. A new one reaches the squadmates on the same map | Exits, other maps |
-| [Unlocks](s3_unlocks_host.script) | Which achievements and PDA articles a character has, in its profile. A new one reaches the squadmates on the same map | What an achievement gives |
+| [Roads](s3_roads.script) | Which roads a character knows, in a variable of its profile. A new one reaches the squad | Exits, other maps |
+| [Unlocks](s3_unlocks_host.script) | Which achievements and PDA articles a character has, in its profile. A new one reaches the squad | What an achievement gives |
+| [Squad news](s3_news_host.script) | That members on other maps, or offline, hear of a road, an achievement, an article and a new standing with a faction, once each | How each of them is earned |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
 | [Coordinator](travel/coordinator.py) | Which character may enter which map, and when. Passes squad changes to every map | Record format, SQL |
 | [Roster](travel/roster.py) | The v20 record format | Processes |
-| [Store](travel/store.py), [schema](travel/schema.sql) | One owner per character, slots, decisions, squad membership | Files, processes |
+| [Store](travel/store.py), [schema](travel/schema.sql) and its [migrations](travel/migrations) | One owner per character, slots, decisions, squad membership, waiting news | Files, processes |
 
 | [Online world](travel/online.py) | Which maps run, login, reconciliation, autosave and backups | The rules of one crossing |
 | [Map process](travel/mapserver.py) | Start, stop, checkpoint and restore of one map | Players |
@@ -37,7 +39,7 @@ The split between a map process, the coordinator and the store is sound: adding 
 
 The engine and GAMMA cannot run without an actor. A-Life starts with it, and scripts keep the world's state in `db.actor`. So it stays, as an object that owns that state and plays no part in the game: no body, no hits, unseen by NPCs, not in any list of players, unable to change the level.
 
-Code that asks where "the actor" is has to ask for the players instead. In C++ use `xrr_nearest_actor_distance` or `xrr_nearest_peer_dist_sq`, in Lua `XrrPlayers():NearestPlayerDistSqr`. A script that needs a whole player runs inside `XrrPlayerIdentityCall`, and one that works for a squad inside its journal scope.
+Code that asks where "the actor" is has to ask for the players instead. In C++ use `xrr_nearest_actor_distance` or `xrr_nearest_peer_dist_sq`, in Lua `XrrPlayers():NearestPlayerDistSqr`. A script that needs a whole player runs inside `XrrPlayerIdentityCall`. Our own scripts have one place for this, [s3_player_host](s3_player_host.script): `within(player, fn)` works for a player and brings the journal of their squad, `near(position, fn)` makes `db.actor` the nearest player for the length of a call. Do not swap `db.actor` anywhere else.
 
 The server has no picture either. It creates a software device, loads no textures and submits no frames once the world runs. Skeletons stay, because hits and NPC motion need them.
 
@@ -54,7 +56,6 @@ Places where the server does not do what the game means, and what would replace 
 | Traders stock by the goodwill of the server's actor | The same goods for everybody | Stock by the player who trades |
 | Tasks choose targets on their own map, and deliveries to other maps are not offered | Fewer tasks, and story tasks that lead elsewhere cannot be finished | One journal for all maps, in the database |
 | Only the client checks that the road through an exit is known, and it writes the list itself | A changed client can use every exit of its map | The server carries out the sale of a road, then checks it at the exit |
-| Squadmates on other maps do not hear of a new road, achievement or article, nor share a change of faction goodwill | They have to earn it themselves | Shared knowledge of a squad in the database |
 | An anomaly that throws a player hours ahead only stuns them | The clock stays where it was | None: the clock belongs to everybody |
 | An underground or the generators may draw the next emission only an hour after it was due | None known | A schedule drawn by the coordinator |
 | The server creates a software Direct3D device that draws nothing | About two seconds of a start | Engine code that loads a level without a renderer |
@@ -113,6 +114,10 @@ A task belongs to the player who took it. When that player leaves the squad, the
 **The server's own actor** is nobody's character, yet scripts put things into its inventory. What a script creates for the player goes to that player. Copies of rewards that the squad already gets are released, and so is the starting kit. Items on their way to a turn-in may stay for three seconds. Nothing in that inventory can satisfy a delivery later.
 
 Journals and progress are saved with the world.
+
+### News for members who are not here
+
+A road, an achievement, an article and standing with a faction belong to the squad. Members on the same map get them at once. For the others the map writes a line, the coordinator stores it in `s3.news` and passes it to every running map. The map where the member plays keeps it. A map also asks for the waiting news of everybody who arrives. The number of the last news that a character has heard lies in its own record and is saved together with what the news brought. The row is deleted when that record reaches the database. So a crash of a map or of the coordinator neither loses news that was stored nor counts it twice. What a map tells in the second when the database is lost is gone. Info portions, stash marks and tasks still belong to their map.
 
 ### When a map stops
 

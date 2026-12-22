@@ -6,7 +6,7 @@ This is a prototype. Read [Limits](#limits) before inviting strangers.
 
 ## Run it
 
-The owner needs Windows with a logged-in session, Docker Desktop with the local image `postgres:17-alpine`, Python 3.10+, an installed Squad3 MT and [our build](README.md). A running map takes about 3.5 GiB of memory and up to two cores. It does not use the graphics card.
+The owner needs Windows with a logged-in session, Docker Desktop with the local image `postgres:17-alpine`, Python 3.10+, an installed Squad3 MT and [our build](README.md). A running map takes about 2.5 GiB of memory and up to two cores. It does not use the graphics card.
 
 ```powershell
 # From the repository. The world has to be on the disk of the donor game, in a path without spaces.
@@ -55,7 +55,7 @@ A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in 
 
 - A new character chooses a faction and begins in a camp of it. The server prefers a camp on the first map, then the list of GAMMA in its order. If that camp is on another map, the player is led there.
 - Exits and guides lead to other maps. If the other map has to start first, the player waits at the exit for up to three minutes.
-- Roads to other maps are learnt as in GAMMA: a faction knows some from the start, guides sell others and tasks show them. They belong to the character on every map. Squadmates on the same map learn them together.
+- Roads to other maps are learnt as in GAMMA: a faction knows some from the start, guides sell others and tasks show them. They belong to the character on every map. The squad learns them together, also from other maps.
 - Death returns the player to a camp without the backpack, as in the co-op.
 - Everybody sleeps, waits and travels alone. The clock goes on for all maps together, and so do emissions and psi storms.
 - Squads, tasks, story and marks work as in [the architecture](ARCHITECTURE.md#two-independent-squads). Voice and chat reach players on the same map.
@@ -81,7 +81,6 @@ A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in 
 - **Undergrounds and laboratories are open but hardly tried.** Two clients went down to the Agroprom underground and up again. Nobody has played through a laboratory.
 - **NPCs of the northern factions** disappear from the south, as in GAMMA, also when a player belongs to such a faction. The stock of traders does not depend on who buys.
 - A map knows at most 256 characters, including those that are offline there.
-- The schema of the database has one version and no migration yet.
 - The synthetic players of the load test send poses, shots and marks. They do not fight, trade or walk through the world. A crowd of real clients has not been tried. The internet was only simulated: 80 ms of ping, 1% loss and reordering.
 
 ## Checks
@@ -97,4 +96,18 @@ python -B tools\squad_server\test\run_crowd.py ROOT --players 60 --walk  # squad
 python -B tools\squad_server\test\run_crowd.py ROOT --players 60  # synthetic players and one full client
 ```
 
-They need a world whose database name ends in `-qa`, prepared with `--clients 2` and `"server_flags": ["-s3_loopback"]`. They erase its characters.
+While developing, keep a world open with two clients in it and send it short checks. Restart nothing by hand.
+
+```powershell
+python -B tools\squad_server\test\live.py start ROOT      # stays in this window until "stop"
+python -B tools\squad_server\test\live.py run ROOT tools\squad_server\test\checks\magazine.py   # seconds
+python -B tools\squad_server\test\live.py run ROOT -c "print(first.lua('db.actor:money()'), lab.lua('XrrPlayers():GetPeerCount()'))"
+python -B tools\squad_server\test\live.py reload ROOT     # changed scripts, Python and server build, about 47 s
+python -B tools\squad_server\test\live.py reload ROOT --new       # and new characters
+python -B tools\squad_server\test\live.py reload ROOT --clients   # and the current build for the clients
+python -B tools\squad_server\test\live.py stop ROOT
+```
+
+`first.lua` and `lab.lua` run Lua in a client and in the process of a map. These clients are complete GAMMA games that draw nothing (`-s3_headless`). Each takes about 2 GiB and a third of a core. Task Manager lists them under "GPU": that is Microsoft Basic Render Driver, a device made of software. `--gpu` starts clients that draw.
+
+They all need a world whose database name ends in `-qa`, prepared with `--clients 2` and `"server_flags": ["-s3_loopback"]`. They erase its characters.
