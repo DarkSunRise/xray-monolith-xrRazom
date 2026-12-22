@@ -80,7 +80,7 @@ Places where the server does not do what the game means, and what would replace 
 | What the world itself tells, such as the death of a quest NPC, and tasks that it gives | Fine. World facts are the same for everybody. |
 | The contents of a stash. Whoever comes first takes them, also when two squads know the place | Fine for a common world |
 | Chat | A squad channel besides the common one |
-| Party-wide level change of ordinary co-op | Already replaced by individual travel under `-s3_ingame` |
+| Party-wide level change of ordinary co-op | Already replaced by individual travel under `-s3_ingame`. A map refuses to change its level from the moment it is open (`xrr_keep_level`) |
 | Time and surges | One world clock that every map of an online world follows. In the travel lab they are still separate. |
 | Traders and stashes, separate on each map | Fine as it is. Each map is one process and one owner. |
 
@@ -163,6 +163,6 @@ Upstream changes the networking files almost daily. The rules below keep the ove
 3. Merge upstream into the branch. Do not rebase a published branch. Small, frequent merges are cheaper than one large one.
 4. Rehearse first. `python tools/squad_server/upstream.py` fetches the branch and merges in memory. It lists conflicts, files changed on both sides, lost hooks or project imports, and changes to the protocol or save version.
 5. Run `git config rerere.enabled true` once in this clone, so a conflict resolved once is resolved the same way next time.
-6. After the merge: build, `Harness.ps1 -Mode Check`, then one `-Mode Travel -InGame` run. A changed `XRR_PEERS_VERSION` also needs a new parser in `roster.py` before any character travels. The parser rejects versions that it does not know.
+6. After the merge: build, `Harness.ps1 -Mode Check`, all of `test/checks.py`, then one `run_online.py`. A changed `XRR_PEERS_VERSION` also needs a new parser in `roster.py` before any character travels. The parser rejects versions that it does not know.
 
 Remaining edits inside upstream files are mostly guards in `xrr_peer_db`, `xrr_world_rows`, `xrr_possession` and `xrr_id_space`. They change upstream's own logic at that spot, so moving them out would only hide the dependency. The ID limits and validated roster loading are the best candidates for upstream pull requests.

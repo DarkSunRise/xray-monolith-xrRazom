@@ -198,12 +198,10 @@ void XrrNetManager::clear_level_sync_state(pcstr level_reason)
     xrr_map_focus_end_level();
 }
 
-bool xrr_level_is_kept()
-{
-    // A new world jumps to its map before anybody can join.
-    const XrrHost* host = xrr_server_travel() ? xrr_host() : nullptr;
-    return host && !host->net.dummies().ids().empty();
-}
+static bool s_level_kept = false;
+
+void xrr_keep_level()    { s_level_kept = true; }
+bool xrr_level_is_kept() { return s_level_kept && xrr_host(); }
 
 // Refused, not queued: a scripted change_level_now refused here is lost.
 bool xrr_level_change_refused()

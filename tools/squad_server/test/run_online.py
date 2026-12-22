@@ -105,6 +105,9 @@ class OnlineLab(Lab):
 
     def all_alive(self):
         require(self.service.poll() is None, "the service ended, see " + f"world-{self.outputs}.out")
+        for line in (self.sync / f"world-{self.outputs}.out").read_text("utf-8", "replace").splitlines():
+            if " travel level " in line:  # said whenever a process has opened a map
+                require(line.split()[2] == line.split()[-1], "a map left its place: " + line)
         super().all_alive()
 
     def client(self, role, faction="stalker"):

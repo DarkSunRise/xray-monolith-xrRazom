@@ -61,6 +61,9 @@ bool xrr_squad_mate(u64 netid);                // client: show this player's nam
 // Squadmates on other maps hear of it from their own server.
 void xrr_squad_tell_goodwill(pcstr community, s32 value, bool is_delta);
 void xrr_squad_tell_info(pcstr info, bool known);
+
+// A new world jumps to its map first, then nothing moves it to another one.
+void xrr_keep_level();
 // To the owner's squadmates, except one connection.
 bool xrr_squad_send(XrrHost& host, u64 owner, HSteamNetConnection except, XrrMsgType type, const xr_vector<u8>& payload);
 void xrr_squad_relay(XrrUp& up);

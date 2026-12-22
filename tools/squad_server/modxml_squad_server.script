@@ -161,7 +161,10 @@ local function tick()
         idle_at = now + 5000
         if ingame then s3_quest_host.ready() end
         event("ready")
-        if travel then event("travel level " .. level.name()) end
+        if travel then
+            XrrTravel():KeepLevel()
+            event("travel level " .. level.name())
+        end
         event("connected 0")
     end
     if db.actor:alive() and db.actor.health < 1 then db.actor:set_health_ex(1) end

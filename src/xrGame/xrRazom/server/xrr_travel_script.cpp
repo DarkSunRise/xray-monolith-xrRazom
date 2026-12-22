@@ -43,6 +43,11 @@ static bool travel_command(XrrTravelFacade*, pcstr command, pcstr nickname, pcst
                                       mgr->max_players());
 }
 
+static void travel_keep_level(XrrTravelFacade*)
+{
+    if (xrr_server_travel()) xrr_keep_level();
+}
+
 static bool travel_login(XrrTravelFacade*, pcstr connection, pcstr verdict)
 {
     return xrr_server_online() && xrr_host() && xrr_server_answer_login(xrr_str_to_u64(connection), verdict);
@@ -158,6 +163,7 @@ void xrr_travel_script_register(lua_State* L)
     [
         class_<XrrTravelFacade>("XrrTravelType")
             .def("Command",    &travel_command)
+            .def("KeepLevel",  &travel_keep_level)
             .def("Login",      &travel_login)
             .def("Connection", &travel_connection)
             .def("Ready",      &travel_ready)

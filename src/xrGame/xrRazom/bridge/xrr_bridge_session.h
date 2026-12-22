@@ -40,7 +40,8 @@ void xrr_on_world_pass_end();
 
 void xrr_script_register(lua_State* L);
 
-// A dedicated server of one map, which players leave one by one. With players on it, the level stays.
+// A dedicated server of one map, which players leave one by one. Its level stays from the moment it is
+// open. The last client's own request for the next level arrives when nobody is here any more.
 bool xrr_level_is_kept();
 
 // Host in a session: true = abort the transition, a peer is still loading. Ahead of the
