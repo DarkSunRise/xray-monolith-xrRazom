@@ -177,7 +177,7 @@ void CRenderDevice::End(void)
 	if (g_SASH.IsBenchmarkRunning())
 		g_SASH.DisplayFrame(Device.fTimeGlobal);
 	m_pRender->End();
-	if (xrr_server_mode())
+	if (xrr_headless())
 		xrr_server_frame_submitted();
 
 # ifdef INGAME_EDITOR
@@ -358,8 +358,8 @@ void CRenderDevice::SetStreamlineMarker(sl::PCLMarker marker)
 
 void CRenderDevice::on_idle()
 {
-	const bool server = xrr_server_mode();
-	const auto tick_start = server ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+	const bool headless = xrr_headless();
+	const auto tick_start = headless ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
 	const u32 submitted_before = xrr_server_submissions();
 #if defined(STATIC_RENDERER_R4)
     if (slGetNewFrameToken(PCL_currentFrame) != sl::Result::eOk)
@@ -459,7 +459,7 @@ void CRenderDevice::on_idle()
 	// The perf hub raises the gate in seqFrame, so it holds from FrameMove to the next
 	if (frame_record_on)
 		frame_record.start = CPU::QPC();
-	const bool bench = server && xrr_server_benchmark();
+	const bool bench = xrr_server_benchmark();
 	if (bench) xrr::bench::begin_frame();
 	{
 		xrr::bench::Scope timer(xrr::bench::Main);
@@ -468,7 +468,7 @@ void CRenderDevice::on_idle()
 	const bool record = frame_record_on;
 	// End() advances the precache countdown. Leave the normal loop intact until
 	// that countdown finishes and the loading screen has dismissed itself.
-	const bool simulate_only = server && g_pGameLevel && g_pGameLevel->bReady &&
+	const bool simulate_only = headless && g_pGameLevel && g_pGameLevel->bReady &&
 		!dwPrecacheFrame && g_loading_events.empty() && !load_screen_renderer.IsActive() && !IsMainMenuActive();
 
     if (g_pGamePersistent != nullptr)

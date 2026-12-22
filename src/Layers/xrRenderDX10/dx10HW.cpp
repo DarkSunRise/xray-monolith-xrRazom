@@ -565,10 +565,10 @@ void CHW::CreateDevice(HWND hwnd, bool move_window)
     // create device
     ID3D11Device* device;
     ID3D11DeviceContext* context;
-    // xrRazom: the dedicated server draws nothing, so it leaves the graphics card alone and runs without one.
+    // xrRazom: a process that draws nothing leaves the graphics card alone and runs without one.
     R_CHK(D3D11CreateDevice(
         nullptr,
-        xrr_server_mode() ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE,
+        xrr_headless() ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE,
         nullptr,
         create_device_flags,
         pFeatureLevels,

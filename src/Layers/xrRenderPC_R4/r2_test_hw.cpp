@@ -89,7 +89,7 @@ bool TestDX11Present()
 	ID3D11DeviceContext* pContext = NULL;
 	IDXGISwapChain* pSwapChain = NULL;
 
-	hr = pD3D11CreateDeviceAndSwapChain(NULL, xrr_server_mode() ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE, NULL, 0, pFeatureLevels, 1,
+	hr = pD3D11CreateDeviceAndSwapChain(NULL, xrr_headless() ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE, NULL, 0, pFeatureLevels, 1,
 	                                    D3D11_SDK_VERSION, &sd, &pSwapChain, &pd3dDevice, &FeatureLevel, &pContext);
 
 	if (FAILED(hr))

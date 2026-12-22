@@ -2,7 +2,6 @@
 #include "xrr_server_frame.h"
 #include "render.h"
 #include "xrRazom/core/xrr_server_mode.h"
-#include <thread>
 
 extern int ps_framelimiter;
 
@@ -39,6 +38,25 @@ static void s3_light_tick(u32 now)
 }
 #endif
 
+// Windows ignores timeBeginPeriod of a process without a visible window, and a
+// plain sleep then ends on a 15.6 ms step: 32 ticks a second in place of 40.
+static void s3_wait_for_tick(std::chrono::steady_clock::time_point tick_start, std::chrono::microseconds period)
+{
+	using namespace std::chrono;
+	static const HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+	R_ASSERT(timer);
+	// The next tick is due a period after the last one was, so a late wake-up is made up for.
+	static steady_clock::time_point due;
+	due = _max(due + period, tick_start);
+	if (due > tick_start + period) due = tick_start + period;
+	const auto left = duration_cast<nanoseconds>(due - steady_clock::now()).count();
+	if (left <= 0) return;
+	LARGE_INTEGER relative;
+	relative.QuadPart = -(left / 100);
+	SetWaitableTimer(timer, &relative, 0, nullptr, nullptr, FALSE);
+	WaitForSingleObject(timer, INFINITE);
+}
+
 void xrr_server_frame_submitted() { ++s3_render_submissions; }
 u32  xrr_server_submissions() { return s3_render_submissions; }
 
@@ -74,5 +92,5 @@ void xrr_server_frame_end(std::chrono::steady_clock::time_point tick_start, u32 
 	}
 	// Avoid ECO_RENDER's busy wait while preserving the network frame pump.
 	const int hz = paused ? 10 : (ps_framelimiter > 0 ? ps_framelimiter : 40);
-	std::this_thread::sleep_until(tick_start + std::chrono::microseconds(1000000 / hz));
+	s3_wait_for_tick(tick_start, std::chrono::microseconds(1000000 / hz));
 }

@@ -2,6 +2,7 @@
 #include "xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
 #include "xrRazom/bridge/xrr_bridge_player.h"  // xrRazom
 #include "xrRazom/bridge/xrr_bridge_session.h"  // xrRazom
+#include "xrRazom/core/xrr_server_mode.h"  // xrRazom
 #include "xrRazom/core/xrr_bench_phases.h"
 #include "xrEngine/FDemoRecord.h"
 #include "xrEngine/FDemoPlay.h"
@@ -1389,6 +1390,10 @@ extern int ps_r4_hdr10_pda; // NOTE: this is a hack to avoid double HDR tonemapp
 
 void CLevel::OnRender()
 {
+	// xrRazom: a process without a graphics card only counts the first frames down. On its empty
+	// textures a shader of the software device can loop forever.
+	if (xrr_headless()) return;
+
 	// PDA
 	if (game && CurrentGameUI() && &CurrentGameUI()->GetPdaMenu() != nullptr)
 	{

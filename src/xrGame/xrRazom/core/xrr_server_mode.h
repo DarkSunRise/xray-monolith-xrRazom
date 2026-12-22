@@ -23,6 +23,14 @@ inline bool xrr_server_mode()
     return enabled;
 }
 
+// Draws nothing and leaves the graphics card alone: every server, and a full
+// client in automatic checks.
+inline bool xrr_headless()
+{
+    static const bool enabled = xrr_server_mode() || xrr_server_has_flag("-s3_headless");
+    return enabled;
+}
+
 inline bool xrr_server_benchmark()
 {
     static const bool enabled = xrr_server_mode() && xrr_server_has_flag("-s3_bench");

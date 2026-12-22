@@ -551,8 +551,8 @@ void CTexture::Load()
 
 	Preload();
 
-	// xrRazom: the dedicated server never looks at a picture. Its material and bump names are enough.
-	if (xrr_server_mode())
+	// xrRazom: a process that draws nothing never looks at a picture. Its material and bump names are enough.
+	if (xrr_headless())
 	{
 		PostLoad();
 		flags.bLoading = false;

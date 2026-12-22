@@ -1,12 +1,14 @@
 #include "stdafx.h"
 #include "dx10BufferUtils.h"
+#include "../../xrGame/xrRazom/core/xrr_server_mode.h"
 
 namespace dx10BufferUtils
 {
 	HRESULT IC CreateBuffer(ID3DBuffer** ppBuffer, const void* pData, UINT DataSize, bool bImmutable, bool bIndexBuffer)
 	{
 		D3D_BUFFER_DESC desc;
-		desc.ByteWidth = DataSize;
+		// Geometry is never read back, so without drawing its content is not needed.
+		desc.ByteWidth = xrr_headless() ? _min(DataSize, 16u) : DataSize;
 		//desc.Usage = bImmutable ? D3D_USAGE_IMMUTABLE : D3D_USAGE_DEFAULT;
 		desc.Usage = D3D_USAGE_DEFAULT;
 		desc.BindFlags = bIndexBuffer ? D3D_BIND_INDEX_BUFFER : D3D_BIND_VERTEX_BUFFER;
