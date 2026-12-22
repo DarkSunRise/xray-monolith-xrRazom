@@ -94,11 +94,18 @@ python -B tools\squad_server\test\run_crowd.py ROOT --players 60 --walk  # squad
 python -B tools\squad_server\test\run_crowd.py ROOT --players 60  # synthetic players and one full client
 ```
 
+Short checks, all of them or by name. The command opens the worlds with the current scripts and builds and with new characters, runs two at the same time and closes them.
+
+```powershell
+python -B -u tools\squad_server\test\checks.py                 # all
+python -B -u tools\squad_server\test\checks.py zones story     # only these
+python -B tools\squad_server\lua_check.py                      # a second: syntax and unknown names in our Lua
+```
+
 While developing, keep a world open with two clients in it and send it short checks. Restart nothing by hand.
 
 ```powershell
 python -B tools\squad_server\test\live.py start ROOT      # stays in this window until "stop"
-python -B tools\squad_server\test\live.py run ROOT (Get-ChildItem tools\squad_server\test\checks\*.py)   # all of them
 python -B tools\squad_server\test\live.py run ROOT tools\squad_server\test\checks\magazine.py   # seconds
 python -B tools\squad_server\test\live.py run ROOT -c "print(first.lua('db.actor:money()'), lab.lua('XrrPlayers():GetPeerCount()'))"
 python -B tools\squad_server\test\live.py reload ROOT     # changed scripts, Python and server build, about 36 s
@@ -118,6 +125,8 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `zones` | Two strangers get the next task from the same zone of the story, each their own |
 | `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
 | `underground` | A learnt road, a door down and one up |
+
+[stories](test/stories) are longer: a story of GAMMA walked from map to map with [walk.py](test/walk.py). They need the world of all 33 maps.
 
 A check brings both players back to Cordon by itself, so the order does not matter. The ones about learning work once per character, then need `reload ROOT --new`.
 

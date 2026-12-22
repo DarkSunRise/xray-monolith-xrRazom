@@ -43,6 +43,7 @@ def versions(tree):
 def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--ref", default="upstream/develop-mt")
+    args.add_argument("--log", action="store_true", help="list the new commits, without merges")
     args.add_argument("--no-fetch", action="store_true", help="use the last fetched state")
     args = args.parse_args()
     remote, _, branch = args.ref.partition("/")
@@ -54,6 +55,9 @@ def main():
         raise SystemExit("No common commit in this shallow clone. Run: git fetch --deepen=500 upstream")
     commits = int(git("rev-list", "--count", f"{base}..{args.ref}"))
     print(f"{args.ref}: {commits} new commits since {base[:12]}")
+
+    if args.log:
+        print(git("log", "--no-merges", "--date=short", "--format=  %h %ad %s", f"HEAD..{args.ref}"))
 
     changed = lambda ref: set(git("diff", "--name-only", "--no-renames", base, ref).splitlines())
     both = sorted(changed(ours) & changed(args.ref))
@@ -70,7 +74,9 @@ def main():
         # The definitions live in our own files. Any other mention is the call.
         calls = git("grep", "-lwF", name, tree, "--", "src", f":!{SERVER}", ":!src/xrEngine/xrr_server_frame.*",
                     ok=(0, 1))
-        if not calls:
+        ours_too = calls or git("grep", "-lwF", name, ours, "--", "src", f":!{SERVER}",
+                                ":!src/xrEngine/xrr_server_frame.*", ok=(0, 1))
+        if ours_too and not calls:
             problems += 1
             print("LOST HOOK", name)
     for path, line in PROPS.items():
