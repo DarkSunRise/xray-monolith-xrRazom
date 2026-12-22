@@ -11,6 +11,7 @@
 #include "xrr_encyclopedia_sync.h"
 #include "xrr_zone_state_sync.h"
 #include "../net/xrr_send.h"
+#include "../server/xrr_server_hooks.h"
 #include "../net/xrr_rpc_world.h"
 #include "../net/xrr_info_filter.h"
 #include "../net/xrr_time_authority.h"
@@ -197,7 +198,7 @@ void tasks(HSteamNetConnection conn, u64 netid, lua_State* L)
             // The engine task registry, not the Lua entry's .t, which stays nil after a
             // host save-load until the binder's first tick. It also skips repeat-timeout
             // entries, whose Lua record outlives the engine task.
-            if (task_id && !xrr_task_is_local(task_id)
+            if (task_id && !xrr_task_is_local(task_id) && xrr_squad_shares(netid, xrr_squad_task_owner(task_id))
                 && Level().GameTaskManager().HasGameTask(task_id, true))
             {
                 lua_getfield(L, -1, "task_giver_id");

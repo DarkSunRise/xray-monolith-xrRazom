@@ -150,6 +150,7 @@ local function tick()
     if not ready then
         ready = true
         idle_at = now + 5000
+        if ingame then s3_quest_host.ready() end
         event("ready")
         if travel then event("travel level " .. level.name()) end
         event("connected 0")
@@ -220,7 +221,10 @@ function on_game_start()
             accepting = function() return ready and not quitting end,
         })
     end
-    if ingame then s3_squad_host.start({ event = event, path = path }) end
+    if ingame then
+        s3_squad_host.start({ event = event, path = path })
+        s3_quest_host.start()
+    end
     RegisterScriptCallback("actor_on_first_update", first_update)
     RegisterScriptCallback("actor_on_update", tick)
     RegisterScriptCallback("actor_on_before_hit", function(hit)

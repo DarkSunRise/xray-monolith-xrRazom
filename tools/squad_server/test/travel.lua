@@ -94,6 +94,34 @@ local function shown(t)
     return table.concat(spots, ","), xrr_peer_hud.XrrPlayers():GetPeerCount(), mark_texts(t)
 end
 
+-- Two real deliveries on Cordon, by the name the driver uses.
+local QUESTS = {
+    trader = { id = "esc_m_trader_task_3", giver = "m_trader" },
+    fanat = { id = "esc_2_12_stalker_fanat_task_2", giver = "esc_2_12_stalker_fanat" },
+}
+
+local PART = "prt_i_capacitors"  -- what they ask for. No starting kit has one.
+
+local function journal()
+    local list, tasks = {}, task_manager.get_task_manager().task_info
+    for name, quest in pairs(QUESTS) do
+        if tasks[quest.id] and db.actor:get_task(quest.id, true) then
+            list[#list + 1] = name .. ":" .. tostring(tasks[quest.id].stage)
+        end
+    end
+    table.sort(list)
+    return table.concat(list, ",")
+end
+
+-- Of the only other player.
+local function on_map(method)
+    local p = XrrPlayers()
+    for i = 1, p:GetPeerCount() do
+        if not p:IsPeerHostAt(i) then return XrrSquad()[method](XrrSquad(), p:GetPeerNetidAt(i)) end
+    end
+    return false
+end
+
 local commands = {}
 
 -- Everything that has to survive a crossing, as the client sees it.
@@ -118,6 +146,13 @@ function commands.observe(t)
     }
     result.mates = modxml_s3_squad.names() or "unknown"
     result.spots, result.panel, result.marks = shown(t)
+    result.quests, result.parts = journal(), 0
+    for _, section in ipairs(items) do
+        if section == PART then result.parts = result.parts + 1 end
+    end
+    result.ping, result.target = on_map("ShowsPing"), on_map("ShowsTarget")
+    t.log(string.format("S3_QUEST quests=%s parts=%d ping=%s target=%s", result.quests, result.parts,
+          tostring(result.ping), tostring(result.target)))
     t.log(string.format("S3_SQUAD mates=%s spots=%s panel=%d marks=%s", result.mates, result.spots, result.panel,
           result.marks))
     t.log(string.format("S3_TRAVEL map=%s pos=%.1f,%.1f,%.1f partners=%s cash=%d hp=%.5f items=%d pm=%s ammo=%s",
@@ -230,6 +265,71 @@ end
 
 function commands.mark(t, text)
     t.main(function() map_marks.add(level.name(), db.actor:position(), 0, text, map_marks.palette()[1]) end)
+    t.wait(1)
+    return commands.observe(t)
+end
+
+local function giver(t, quest)
+    local found
+    t.wait_until(function()
+        for id = 1, 65534 do
+            local obj = level.object_by_id(id)
+            if obj and obj:section() == quest.giver and obj:alive() then
+                found = obj
+                return true
+            end
+        end
+    end, 30, quest.giver)
+    return found
+end
+
+-- As the task board does, with a known item to deliver.
+function commands.take(t, name)
+    local quest = QUESTS[name]
+    local npc = giver(t, quest)
+    t.main(function()
+        save_var(db.actor, quest.id .. "_fetch", PART)
+        save_var(db.actor, quest.id .. "_fetch_count", 1)
+        task_manager.get_task_manager():give_task(quest.id, npc:id())
+    end)
+    t.wait(1)
+    return commands.observe(t)
+end
+
+-- What the giver's dialog runs.
+function commands.hand_in(t, name)
+    local npc = giver(t, QUESTS[name])
+    t.main(function()
+        assert(dialogs.actor_has_finished_ordered_task(npc, db.actor), "nothing to hand in")
+        dialogs.npc_set_finished_task_complete(npc, db.actor)
+    end)
+    t.wait(1)
+    return commands.observe(t)
+end
+
+function commands.part(t)
+    t.main(function() alife_create_item(PART, db.actor) end)
+    t.wait_until(function() return db.actor:object(PART) end, 20, "item to deliver")
+    t.wait(1)
+    return commands.observe(t)
+end
+
+-- With the ping key, at the ground ahead.
+function commands.ping(t)
+    t.main(function() exec_console_cmd("bind xrr_tag kNUMPAD9") end)
+    db.actor:set_actor_direction(0, 0.9)
+    t.wait(1)
+    t.main(function()
+        level.press_action(DIK_keys.DIK_NUMPAD9)
+        level.release_action(DIK_keys.DIK_NUMPAD9)
+    end)
+    t.wait(1)
+    return commands.observe(t)
+end
+
+-- Follow the only mark on the map.
+function commands.follow(t)
+    t.main(function() map_marks.select(assert(map_marks.list()[1], "no mark").id) end)
     t.wait(1)
     return commands.observe(t)
 end

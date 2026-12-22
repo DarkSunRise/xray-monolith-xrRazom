@@ -1,0 +1,10 @@
+{
+  "quick": true,
+  "full_clients": 2,
+  "squad_formed_in_chat": true,
+  "strangers_hidden": true,
+  "pings_and_targets_by_squad": true,
+  "task_and_reward_by_squad": true,
+  "items_only_from_squad": true,
+  "task_left_with_owner": true
+}

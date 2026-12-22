@@ -7,6 +7,7 @@
 #include "xrr_net_manager.h"
 #include "xrr_rpc_world.h"
 #include "xrr_send.h"
+#include "../server/xrr_server_hooks.h"
 #include "xrr_time_authority.h"
 #include "xrr_world_entry.h"
 #include "../core/xrr_buf.h"
@@ -52,6 +53,7 @@ struct PendingNewsBroadcast {
     xr_string texture;
     u32 delay, show_time;
     u8  type;
+    u64 squad;
 };
 
 struct HostNewsSessionState
@@ -79,7 +81,7 @@ static void send_game_news(XrrHost& host,
                            const xr_vector<XrrNewsPart>& text_parts,
                            pcstr texture,
                            u32 delay, u32 show_time, u8 type,
-                           pcstr sound)
+                           pcstr sound, u64 squad)
 {
     XrrWriter writer;
     XrrNewsI18n::write_parts(writer, caption_parts);
@@ -89,7 +91,7 @@ static void send_game_news(XrrHost& host,
     writer.w_u32(show_time);
     writer.w_u8(type);
     writer.w_str(sound ? sound : "");
-    xrr_send(host, XrrMsgType::GAME_NEWS, writer.buf);
+    xrr_squad_send(host, squad, k_HSteamNetConnection_Invalid, XrrMsgType::GAME_NEWS, writer.buf);
 }
 
 void xrr_tick_pending_news(XrrHost& host)
@@ -100,7 +102,7 @@ void xrr_tick_pending_news(XrrHost& host)
     for (auto& news : session.pending)
     {
         send_game_news(host, news.caption_parts, news.text_parts, news.texture.c_str(),
-                       news.delay, news.show_time, news.type, session.pending_sound.c_str());
+                       news.delay, news.show_time, news.type, session.pending_sound.c_str(), news.squad);
         session.pending_sound.clear();
     }
     session.pending.clear();
@@ -211,6 +213,7 @@ void xrr_queue_game_news(LPCSTR caption, LPCSTR text, LPCSTR texture_name,
     nb.delay     = static_cast<u32>(delay);
     nb.show_time = static_cast<u32>(show_time);
     nb.type      = static_cast<u8>(type);
+    nb.squad     = xrr_squad_scope();
     s_host_session->pending.push_back(std::move(nb));
 }
 

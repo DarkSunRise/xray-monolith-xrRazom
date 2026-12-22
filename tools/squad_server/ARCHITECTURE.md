@@ -10,6 +10,7 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Frame loop](../../src/xrEngine/xrr_server_frame.cpp) | Ticks without rendering, pacing, counters | Players |
 | [World controller](modxml_squad_server.script) | Boot, save, idle and stop of one map | Travel rules |
 | [Travel, host half](s3_travel_host.script) and [client half](modxml_s3_travel.script) | One player's request at an exit and the reconnect | Databases, the other players |
+| Quests, [host half](s3_quest_host.script), [client half](modxml_s3_quest.script) and the same engine filter | Whose task it is, and whom a script works for right now | How a task is generated or checked |
 | Squads, [host half](s3_squad_host.script), [client half](modxml_s3_squad.script) and [engine filter](../../src/xrGame/xrRazom/server/xrr_squads.cpp) | Invitations between two players of a map, and who is shown to whom | Databases, other maps |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
@@ -34,8 +35,9 @@ Two things have no abstraction yet:
 
 | Shared now | Should be |
 |---|---|
-| Story progress and active tasks of the host actor | Per squad. World facts, such as a dead quest NPC, stay per world. |
-| Quest items. A turn-in collects them from everybody on the map | Per squad, together with tasks |
+| Story progress, info portions and tasks that the world itself gives | Per squad. World facts, such as a dead quest NPC, stay per world. |
+| One journal behind all squads. A task that one squad has is not offered to another until it is done and its timeout is over | A journal per squad |
+| Stash spots that a task reveals | Per squad |
 | Chat | A squad channel besides the common one |
 | Party-wide level change of ordinary co-op | Already replaced by individual travel under `-s3_ingame` |
 | Time and surges, separate on each map | One world clock that every map follows |
@@ -59,7 +61,24 @@ Membership survives a crossing, a disconnect and a map restart. It names account
 
 Marks stay on the map where they were placed, also while their author is elsewhere. They belong to the author, so they leave the squad together. Without `-s3_ingame` nothing is filtered and ordinary co-op behaves as upstream has it.
 
-Next: tasks. They belong to the host actor, and a turn-in does not say whose it is. Until that changes, two squads on one map share story progress and quest items.
+### Whose task it is
+
+A task belongs to the player who took it, and that player's squad shares it, like a mark. When the player leaves the squad, the task goes along. When the player is on another map, the squad still has it.
+
+The journal stays with the host actor, because GAMMA's scripts expect it there. We add one fact to it, the owner, saved with the world. While a script accepts, checks or completes a task, the engine knows whose task that is. This *scope* bounds everything the script does:
+
+| Bounded by the scope | Where |
+|---|---|
+| Items that count for a turn-in, and that it takes | Server |
+| Money, items and reputation of the reward, and news | Server |
+| The journal entry, its marker and its end | Server. Joining players only get the tasks of their squad. |
+| Completing or cancelling | Server. It ignores a request for the task of another squad. |
+
+A task without an owner, such as one the story starts, is for everybody, as before. A follow-up that a task gives belongs to the same player.
+
+The host actor's own pack still counts for every turn-in, as upstream has it. It collects the host's copy of each reward, so over time it can satisfy a delivery that nobody made.
+
+Next: a journal per squad, so that two squads can do the same task at the same time.
 
 ## Taking upstream changes
 

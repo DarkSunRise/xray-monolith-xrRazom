@@ -160,7 +160,8 @@ class Client:
         """Observe until each named value is as expected."""
         def matches():
             seen = self.do("observe")
-            return all(seen[name] == value for name, value in expected.items()) and seen
+            return all(value(seen[name]) if callable(value) else seen[name] == value
+                       for name, value in expected.items()) and seen
         return wait_for(matches, f"{self.role} {label}", 60)
 
     def meet(self, nickname):
@@ -273,7 +274,7 @@ def arrived(client, before, crossings, level):
     return seen
 
 
-STRANGER = dict(mates="", spots="", panel="0")
+STRANGER = dict(mates="", spots="", panel="0", ping="false", target="false")
 
 
 def squad_change(lab, coordinator, done):
@@ -284,13 +285,14 @@ def squad_change(lab, coordinator, done):
     wait_for(step, "squad change", 30)
 
 
-def form_squad(lab, coordinator, first, second):
+def form_squad(lab, coordinator, first, second, strangers=lambda: None):
     """Strangers on one map see nothing of each other's plans until one invites the other."""
     first.meet(PARTNER)
     first.do("mark", "alpha")
     a = first.until("alone", partners=PARTNER, marks="alpha", **STRANGER)
     b = second.until("alone", partners=TRAVELLER, marks="", **STRANGER)
     require(second.do("squad", "join")["mates"] == "", "joined without an invitation")
+    strangers()
     first.do("squad", "invite", PARTNER)
     second.do("squad", "join")
     squad_change(lab, coordinator, lambda squads: len(squads) == 2 and len(set(squads.values())) == 1)
@@ -309,7 +311,10 @@ def squads(lab, database):
     (lab.sync / "join").unlink()
 
     print("== Two strangers form a squad.")
-    a, b = form_squad(lab, coordinator, first, second)
+    form_squad(lab, coordinator, first, second)
+    first.do("take", "trader")
+    a = first.until("with a task", quests="trader:0")
+    b = second.until("with a squadmate's task", quests="trader:0")
 
     print("== Refused after leaving. The client comes back by itself.")
     reserve = coordinator.store.prepare
@@ -360,8 +365,8 @@ def squads(lab, database):
     b = second.do("roam")
     require(b["map"] == GARBAGE and not b["partners"], "the other player was disturbed")
     # Still a squad while apart.
-    a = first.until("apart", mates=PARTNER, spots="", panel="0", marks="alpha")
-    b = second.until("apart", mates=TRAVELLER, spots="", panel="0", marks="")
+    a = first.until("apart", mates=PARTNER, spots="", panel="0", marks="alpha", quests="trader:0")
+    b = second.until("apart", mates=TRAVELLER, spots="", panel="0", marks="", quests="")
     # Garbage tries to write with the lease it held before.
     stale = database.sql(f"SELECT s3.save_record({first_lease.character},{garbage.boot},{first_lease.epoch},"
                          f"{first_lease.revision},'late') IS NULL;")
@@ -376,11 +381,11 @@ def squads(lab, database):
     lab.all_alive()
 
     print("== One leaves the squad from the other map.")
-    second.until("with the mark of an absent squadmate", mates=TRAVELLER, marks="alpha")
+    second.until("with the mark and task of an absent squadmate", mates=TRAVELLER, marks="alpha", quests="trader:0")
     second.do("squad", "leave")
     squad_change(lab, coordinator, lambda squads: not squads)
-    first.until("alone", marks="", **STRANGER)
-    second.until("alone", marks="", **STRANGER)
+    first.until("alone", marks="", quests="", **STRANGER)
+    second.until("alone", marks="", quests="", **STRANGER)
 
     for crossing in crossings:
         for one in crossing.travellers:
@@ -409,22 +414,68 @@ def squads(lab, database):
                 items_followed=ledger.checked, items_at_end=[len(traveller.items), len(partner.items)],
                 picked_up_once=True, rounds=[fired.rounds, spent.rounds], money=[traveller.cash, partner.cash],
                 replay_accepted=True, stale_write_rejected=True, squad_formed_in_chat=True,
-                strangers_hidden=True, squad_kept_across_maps=True, squad_left_from_other_map=True)
+                strangers_hidden=True, squad_kept_across_maps=True, squad_left_from_other_map=True,
+                task_kept_for_absent_owner=True)
+
+
+def steady(client, label, **expected):
+    """The same after the server had time to act on the wrong thing."""
+    time.sleep(5)
+    seen = client.do("observe")
+    for name, value in expected.items():
+        require(seen[name] == value, f"{client.role} {label}: {name}={seen[name]}, expected {value}")
+    return seen
 
 
 def quick_squad(lab, database):
     """The short check while developing. One map, no crossing and no inventory evidence."""
     coordinator, cordon = start(lab, database, ["cordon"])
     (first, _), (second, _) = seat_clients(lab, cordon)
-    form_squad(lab, coordinator, first, second)
+
+    def strangers():
+        print("== A stranger's task, item, ping and target.")
+        first.do("take", "trader")
+        first.until("with a task", quests="trader:0")
+        steady(second, "saw a stranger's task", quests="")
+        second.do("take", "trader")
+        second.until("without a taken task", quests="")
+        second.do("part")
+        steady(first, "counted a stranger's item", quests="trader:0", parts="0")
+        first.do("follow")
+        first.do("ping")
+        steady(second, "saw a stranger", parts="1", marks="", **STRANGER)
+    form_squad(lab, coordinator, first, second, strangers)
+
+    print("== The squad shares the task. One brings the item, the other hands it in.")
+    a = first.until("with the squad's item", quests="trader:1")
+    b = second.until("with the squad's task", quests="trader:1", target="true")
+    second.do("ping")
+    first.until("with a squadmate's ping", ping="true")
+    first.do("hand_in", "trader")
+    a = first.until("rewarded", quests="", cash=lambda cash: cash > a["cash"])
+    b = second.until("rewarded", quests="", parts="0", cash=lambda cash: cash > b["cash"])
+
+    print("== A task leaves the squad with its owner.")
+    second.do("take", "fanat")
+    first.until("with a squadmate's task", quests="fanat:0", ping="true")
     second.do("squad", "leave")
     squad_change(lab, coordinator, lambda squads: not squads)
-    first.until("alone", marks="alpha", **STRANGER)
-    second.until("alone", marks="", **STRANGER)
+    first.until("alone", marks="alpha", quests="", **STRANGER)
+    second.until("alone", marks="", quests="fanat:0", **STRANGER)
+    first.do("part")
+    b = steady(second, "counted a former squadmate's item", quests="fanat:0", parts="0")
+    second.do("part")
+    second.until("with the item", quests="fanat:1")
+    a = first.do("observe")
+    second.do("hand_in", "fanat")
+    second.until("rewarded", quests="", parts="0", cash=lambda cash: cash > b["cash"])
+    steady(first, "took part in a stranger's delivery", quests="", parts="1", cash=a["cash"])
     first.release(sessions=1)
     second.release(sessions=1)
     cordon.stop()
-    return dict(quick=True, full_clients=2, squad_formed_in_chat=True, strangers_hidden=True)
+    return dict(quick=True, full_clients=2, squad_formed_in_chat=True, strangers_hidden=True,
+                pings_and_targets_by_squad=True, task_and_reward_by_squad=True, items_only_from_squad=True,
+                task_left_with_owner=True)
 
 
 def cold(lab, database, crash):

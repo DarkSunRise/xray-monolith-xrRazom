@@ -3,6 +3,7 @@
 #include "xrr_relation_sync.h"
 #include "../net/xrr_net_manager.h"
 #include "../net/xrr_send.h"
+#include "../server/xrr_server_hooks.h"
 #include "../net/xrr_dispatch_ctx.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_engine_bridge.h"
@@ -258,6 +259,7 @@ static void share_with_peers(XrrHost& host, int community, s32 value, bool is_de
     u32 avatars = 0, saved = 0;
     for (const auto& peer : host.net.get_player_manager()->peers())
     {
+        if (!xrr_squad_in_scope(peer.netid)) continue;
         switch (apply_to_peer(host, peer.netid, peer.nickname.c_str(), community, value, is_delta))
         {
         case PeerApplied::AVATAR:    ++avatars; break;

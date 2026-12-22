@@ -42,6 +42,13 @@ bool xrr_squad_mate(u64 netid);                // client: show this player's nam
 // To the owner's squadmates, except one connection.
 bool xrr_squad_send(XrrHost& host, u64 owner, HSteamNetConnection except, XrrMsgType type, const xr_vector<u8>& payload);
 void xrr_squad_relay(XrrUp& up);
+
+// Tasks. One belongs to the player who took it, like a mark. 0 is the world's, for everybody.
+u64  xrr_squad_task_owner(pcstr task);
+bool xrr_squad_may_close_task(const XrrUp& up);  // server: a peer completes, fails or cancels it
+// Whose task the server's scripts work on now. Bounds turn-ins, rewards and news.
+u64  xrr_squad_scope();
+bool xrr_squad_in_scope(u64 netid);
 // Lua: XrrSquad().
 void xrr_squad_script_register(lua_State* L);
 

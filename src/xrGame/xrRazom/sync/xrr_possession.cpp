@@ -18,6 +18,7 @@
 #include "../mirror/xrr_mirror_registry.h"
 #include "../net/xrr_net_manager.h"
 #include "../net/xrr_net_rpc.h"
+#include "../server/xrr_server_hooks.h"
 #include "../player/xrr_peer_data.h"
 #include "../player/xrr_peer_db.h"
 #include "../player/xrr_player_manager.h"
@@ -1565,7 +1566,7 @@ static void collect_party_candidates(XrrHost& host, pcstr section, bool multiuse
     for (auto& kv : host.net.peer_db())
     {
         PeerPlayerData& pd = kv.second;
-        if (!pd.connected) continue;
+        if (!pd.connected || !xrr_squad_in_scope(pd.netid)) continue;
 
         const u16 avatar_id = host.net.dummies().avatar_id(pd.netid);
         if (avatar_id == u16(-1)) continue;

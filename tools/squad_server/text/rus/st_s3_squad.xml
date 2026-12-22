@@ -42,4 +42,7 @@
 	<string id="st_s3_squad_help">
 		<text>/squad, /squad invite »ћя, /squad join, /squad leave</text>
 	</string>
+	<string id="st_s3_quest_taken">
+		<text>Ёто задание уже вз€л другой отр€д.</text>
+	</string>
 </string_table>

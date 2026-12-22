@@ -108,7 +108,17 @@ They stayed a squad through all five moves, while together and while on differen
 
 The first complete run moved the two in separate crossings. One had asked while the other was being granted, and that request was read only after the other had moved. The coordinator now reads all requests before it moves anybody.
 
-Pings, followed targets and the look of the messages on screen were not checked in the game. Squads of three to five exist only in tests of the coordinator and the database.
+The look of the messages on screen was not checked in the game. Squads of three to five exist only in tests of the coordinator and the database.
+
+## Tasks, pings and targets on 22 December 2026
+
+The short scenario, two full clients on Cordon, with real deliveries for Sidorovich and Fanatic. The item to deliver was set by the test. The client took the task as the task board does and handed it in with the function of the giver's dialog. The dialog window itself was not opened. [Result](results/quests.json).
+
+- As strangers, one took a task. The other did not see it, could not take the same one, and an item in the other's pack did not count. Neither saw the other's ping or followed target.
+- As a squad, the task, ping and target appeared. One had the item, the other handed it in, and both were paid.
+- After leaving, the second task stayed with the player who took it. The former squadmate had the same item, kept it, and got no reward.
+
+The full travel run repeats this across maps: a task taken on Cordon is not in the journal on Garbage, is there again for its owner after the return, and for a squadmate who arrives while the owner is away. Afterwards the saved Cordon was started again and read the owner back.
 
 ## In-game crossing on 22 December 2026
 

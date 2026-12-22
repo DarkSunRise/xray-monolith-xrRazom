@@ -960,7 +960,7 @@ static u32 lua_alife_party_item_count(XrrAlifeFacade*, pcstr section)
     for (const auto& kv : mgr->peer_db())
     {
         const PeerPlayerData& pd = kv.second;
-        if (!pd.connected) continue;
+        if (!pd.connected || !xrr_squad_in_scope(pd.netid)) continue;
         for (const auto& item_kv : pd.inventory)
         {
             if (xr_strcmp(item_kv.second.section.c_str(), section) != 0) continue;

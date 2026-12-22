@@ -13,7 +13,8 @@ output = repo/'_build/_game/bin_dbg/AnomalyDX11AVX.exe'
 # Installed per role below, never inherited from the donor.
 own_scripts = {'modxml_squad_server.script', 'modxml_xrr_test.script', 'modxml_s3_combat.script',
                'modxml_s3_travel.script', 's3_travel_host.script', 's3_routes.script',
-               'modxml_s3_squad.script', 's3_squad_host.script'}
+               'modxml_s3_squad.script', 's3_squad_host.script',
+               'modxml_s3_quest.script', 's3_quest_host.script'}
 immutable = {'.dds', '.ogf', '.omf', '.ogg', '.wav', '.thm', '.geom', '.geomx', '.cform', '.avi', '.ogm'}
 
 
@@ -51,8 +52,8 @@ def deploy(game, server, qa, interactive=False):
 
 
 def deploy_travel(game, server):
-    half = (('s3_travel_host.script', 's3_squad_host.script') if server else
-            ('modxml_s3_travel.script', 'modxml_s3_squad.script'))
+    half = (('s3_travel_host.script', 's3_squad_host.script', 's3_quest_host.script') if server else
+            ('modxml_s3_travel.script', 'modxml_s3_squad.script', 'modxml_s3_quest.script'))
     for name in ('s3_routes.script', *half):
         shutil.copyfile(tools/name, game/'gamedata/scripts'/name)
     for text in (tools/'text').glob('*/*.xml'):

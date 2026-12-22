@@ -1,0 +1,27 @@
+-- Client half of quests: the server says when a task is no longer this player's.
+local args = " " .. command_line() .. " "
+local enabled = args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
+
+-- Without the failure that a cancelled task would bring.
+local function forget(id)
+    local tasks = task_manager.get_task_manager().task_info
+    if not tasks[id] then return false end
+    tasks[id] = nil
+    _G.xrr_synced_task_targets[id] = nil
+    save_var(db.actor, id .. "_fetch", nil)
+    save_var(db.actor, id .. "_fetch_count", nil)
+    if db.actor:get_task(id, true) then db.actor:set_task_state(task.fail, id) end
+    return true
+end
+
+local function answer(text, sender)
+    if sender ~= "host" or not db.actor then return end
+    local kind, id = text:match("^(%a+) ([%w_]+)$")
+    if (kind == "drop" or kind == "taken") and forget(id) and kind == "taken" then
+        news_manager.send_tip(db.actor, game.translate_string("st_s3_quest_taken"), nil, nil, 6000)
+    end
+end
+
+function on_game_start()
+    if enabled then xrr_script_event.register("s3_quest", answer) end
+end

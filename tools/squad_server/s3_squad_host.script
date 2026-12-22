@@ -38,6 +38,14 @@ local function full(id)
     return members[id] ~= nil and size(members[id].squad) >= LIMIT
 end
 
+local function share(list, one, other)
+    return one == other or (list[one] ~= nil and list[other] ~= nil and list[one].squad == list[other].squad)
+end
+
+function shares(one, other)
+    return share(members, one, other)
+end
+
 -- The squadmates of one player, without the player.
 local function roster(id)
     local list, own = {}, members[id]
@@ -137,6 +145,7 @@ local function load_members()
         end
     end
     waiting = {}
+    s3_quest_host.squads_changed(function(one, other) return share(old, one, other) end, shares)
     return true
 end
 
