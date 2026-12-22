@@ -17,6 +17,7 @@
 
 #include "../../xrCore/profiler.h"
 #include "../../xrCore/ShaderSourceCRC.h"
+#include "../../xrGame/xrRazom/core/xrr_server_mode.h"
 
 #include "D3DX10Core.h"
 
@@ -2125,8 +2126,10 @@ HRESULT CRender::shader_compile(
 		xr_strcat(file_name, temp_file_name);
 	}
 
+	// Without a picture a stale shader does no harm, and the check reads every include again.
+	bool const trusted = xrr_headless() && FS.exist(file_name);
 	u32 source_crc = 0;
-	if (useGeneratedShaderCache)
+	if (useGeneratedShaderCache && !trusted)
 		source_crc = getShaderSourceCrc32(pSrcData, SrcDataLen, ::Render->getShaderPath());
 
 	if (FS.exist(file_name))
@@ -2137,7 +2140,7 @@ HRESULT CRender::shader_compile(
 			if (file->length() > 8)
 			{
 				u32 const saved_source_crc = file->r_u32();
-				if (saved_source_crc == source_crc)
+				if (trusted || saved_source_crc == source_crc)
 				{
 					u32 const crc = file->r_u32();
 					u32 const real_crc = crc32(file->pointer(), file->elapsed());

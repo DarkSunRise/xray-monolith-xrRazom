@@ -2,6 +2,7 @@
 #pragma hdrstop
 #include "detailmodel.h"
 #include "DetailManager.h"
+#include "../../xrGame/xrRazom/core/xrr_server_mode.h"
 
 #if defined(USE_DX11)
 #include "../xrRenderDX10/dx10BufferUtils.h"
@@ -175,6 +176,7 @@ void CDetail::Load(IReader* S)
 
 void CDetail::Optimize()
 {
+	if (xrr_headless()) return; // it only draws faster
 	xr_vector<u16> vec_indices, vec_permute;
 	const int cache = HW.Caps.geometry.dwVertexCache;
 
