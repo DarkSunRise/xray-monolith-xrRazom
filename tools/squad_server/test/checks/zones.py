@@ -15,14 +15,6 @@ def has(client, task):
                       f"db.actor:get_task('{task}', true) ~= nil") == "true"
 
 
-def shield(client):
-    """The mutants down there are not what this is about."""
-    client.lua("""do
-        RegisterScriptCallback('actor_on_before_hit', function(hit, bone, flags) flags.ret_value = false end)
-        RegisterScriptCallback('actor_on_update', function() db.actor.health = 1 end)
-    end""")
-
-
 def pick_up_notes(client):
     """A copy that lies on the ground, by hand."""
     place = lab.lua(f"""(function()
@@ -50,10 +42,10 @@ for client, nick in ((first, TRAVELLER), (second, PARTNER)):
             f"function() task_manager.get_task_manager():give_task('{TASK}') end)")
     wait_for(lambda: has(client, TASK), "the first task", 20)
 for client in (first, second):
+    protect(client)  # the mutants down there are not what this is about
     client.send("guide", BELOW, 26.4, -8.3, 76.2)
 for client in (first, second):
     require(client.result()["map"] == BELOW, "wrong map")
-    shield(client)
 for client, other in ((first, second), (second, None)):
     pick_up_notes(client)
     wait_for(lambda: has(client, NEXT), "the next task from the zone", 20)
@@ -66,3 +58,5 @@ for client in (first, second):  # nobody stays with the mutants
 for client in (first, second):
     require(client.result()["map"] == CORDON, "wrong map")
 wait_for(lambda: has(first, NEXT), "the task that the zone gave, on another map", 20)
+for client in (first, second):
+    protect(client, False)

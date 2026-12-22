@@ -1,0 +1,56 @@
+"""Two strangers press the same switches of the story, those of the Brain Scorcher and of X16. What a
+switch does is the step of whoever pressed it, and the other can still press it.
+
+Needs new characters."""
+# On the floor below each switch.
+BUNKER, SCORCHER = ("l10u_bunker", -2.5, -34.2, 21.6), "bun_primary_switcher_0000"
+X16 = "l08u_brainlab", -53.3, -4.0, -8.1
+SWITCHES = ("lab_primary_switcher_0000", "lab_primary_switcher_0001", "lab_primary_switcher_0002")
+MAIN = "lab_primary_switcher_0003"
+PLACES = {SWITCHES[1]: (-47.1, 3.4, -3.9), SWITCHES[2]: (-52.3, -4.0, -18.6), MAIN: (-45.1, 19.2, 3.4)}
+
+
+def knows(client, info):
+    return client.lua(f"db.actor:has_info('{info}')") == "true"
+
+
+def both_to(place):
+    for client in (first, second):
+        client.send("guide", *place)
+    for client in (first, second):
+        require(client.result()["map"] == place[0], "wrong map")
+
+
+def first_alone(name, info):
+    press(first, name)
+    wait_for(lambda: knows(first, info), info, 20)
+    time.sleep(2)
+    require(not knows(second, info), f"{name} did it for a stranger too")
+
+
+lab.gather()
+for client in (first, second):
+    protect(client)
+both_to(BUNKER)
+first_alone(SCORCHER, "bar_deactivate_radar_done")
+press(second, SCORCHER)
+wait_for(lambda: knows(second, "bar_deactivate_radar_done"), "the second player's turn", 20)
+print("Each has switched the Brain Scorcher off", flush=True)
+
+both_to(X16)
+first_alone(SWITCHES[0], "yan_labx16_switcher_1_off")
+zombie = "get_story_object_id('labx16_zombie_9') ~= nil"
+wait_for(lambda: lab.lua(zombie, X16[0]) == "true", "who comes at the first switch", 20)
+for name, number in zip(SWITCHES[1:], (2, 3)):
+    first.lua("db.actor:set_actor_position(vector():set(%s, %s, %s))" % PLACES[name])
+    first_alone(name, f"yan_labx16_switcher_{number}_off")
+for client in (first, second):
+    client.lua("db.actor:set_actor_position(vector():set(%s, %s, %s))" % PLACES[MAIN])
+press(second, MAIN)  # not before the other three
+first_alone(MAIN, "yan_labx16_switcher_primary_off")
+print("The machine of X16 is off for the one who has done it", flush=True)
+lab.gather()
+for client in (first, second):  # as new characters again
+    for info in ("bar_deactivate_radar_done", "yan_labx16_switcher_primary_off"):
+        client.lua(f"db.actor:disable_info_portion('{info}')")
+    protect(client, False)

@@ -6,6 +6,7 @@ steps follow each other across maps, and not that every phrase is offered.
 import time
 
 from travel.common import require, wait_for
+from travel.host import publish
 
 # level x y z of a person or a smart, as the process of this map knows it
 PLACE = """(function()
@@ -23,6 +24,15 @@ ITEM = """(function()
     end
     return 'none'
 end)()"""
+PRESS = """(function()
+    for _, st in pairs(db.storage) do
+        if st.object and st.object.name and st.object:name() == '{0}' then
+            st.object:use(db.actor)
+            return true
+        end
+    end
+    return false
+end)()"""
 JOURNAL = """(function()
     local all = {}
     for id, task in pairs(task_manager.get_task_manager().task_info) do
@@ -31,6 +41,16 @@ JOURNAL = """(function()
             alife():level_name(game_graph():vertex(target.m_game_vertex_id):level_id()) or 'no target')
     end
     return table.concat(all, ';')
+end)()"""
+# Everybody of a squad that a task created, as if somebody had beaten them. -> how many it had
+FELL = """(function()
+    local squad, all = get_story_squad('{0}'), {{}}
+    for one in (squad and squad.squad_members or function() end)(squad) do all[#all + 1] = one.id end
+    for _, id in ipairs(all) do
+        local one = level.object_by_id(id)
+        if one and one:alive() then one:kill(one) end
+    end
+    return #all
 end)()"""
 # To the free place around a person that is nearest to an arm's length.
 STEP_UP = """do
@@ -50,17 +70,46 @@ NEAR = """(function()
     if found then {2} end
     return found ~= nil
 end)()"""
-# The road is what a walk is about, and not the fights on it.
-SHIELD = """do if not rawget(_G, 's3_shield') then
-    rawset(_G, 's3_shield', true)
-    RegisterScriptCallback('actor_on_before_hit', function(hit, bone, flags) flags.ret_value = false end)
-    RegisterScriptCallback('actor_on_update', function() db.actor.health, db.actor.radiation = 1, -1 end)
-end end"""
+SHIELD = """do
+    if not rawget(_G, 's3_shield') then
+        -- The engine asks this first. The callbacks behind it take health themselves.
+        local ask = _G.CActor__BeforeHitCallback
+        _G.CActor__BeforeHitCallback = function(...)
+            if s3_shield ~= 'on' then return ask(...) end
+            local blow = select(2, ...)  -- a field of the map strikes in the player's own name
+            if blow.type == hit.telepatic and blow.draftsman and blow.draftsman:id() == AC_ID then
+                rawset(_G, 's3_psy_blows', (rawget(_G, 's3_psy_blows') or 0) + 1)
+            end
+            return false
+        end
+        RegisterScriptCallback('actor_on_update', function()  -- anomalies and radiation around
+            if s3_shield == 'on' then db.actor.health, db.actor.radiation = 1, -1 end
+        end)
+    end
+    rawset(_G, 's3_shield', '{0}')
+end"""
+
+
+def protect(client, on=True):
+    """Nothing hurts this player, here and from the first moment on every next map: there somebody
+    may shoot before a script can come. Who is down can neither answer a script nor travel on."""
+    each_map = client.lab.root / client.role / "appdata/s3-each-map.lua"
+    if on:
+        publish(each_map, SHIELD.format("on").encode())
+    else:
+        each_map.unlink(missing_ok=True)
+    client.lua(SHIELD.format("on" if on else "off"))
+
+
+def press(client, name):
+    """A switch near this player."""
+    wait_for(lambda: client.lua(PRESS.format(name)) == "true", f"the switch {name} to appear", 20)
 
 
 class Walk:
     def __init__(self, lab, client):
         self.lab, self.client = lab, client
+        protect(client)  # the road is what a walk is about, and not the fights on it
 
     def level(self):
         return self.client.do("observe")["map"]
@@ -79,7 +128,6 @@ class Walk:
             self.client.send("guide", level, x, y, z)
             require(self.client.result()["map"] == level, "wrong map")
             print(f"{level} in {time.monotonic() - began:.0f} s", flush=True)
-        self.client.lua(SHIELD)
 
     def go(self, name):
         """To a person or a place, on whatever map that is."""
@@ -112,6 +160,11 @@ class Walk:
         take = NEAR.format(section, "true", "db.actor:transfer_item(found, db.actor)")
         wait_for(lambda: self.client.lua(take) == "true", f"{section} to lie there", 20)
         self.has(section)
+
+    def beat(self, squad):
+        """Whoever a task wants dead. The fight itself is not what a walk is about."""
+        self.go(squad)
+        wait_for(lambda: int(self.server(FELL, squad)) == 0, f"the end of {squad}", 60)
 
     def give(self, section):
         """What some other step would have given."""

@@ -43,5 +43,9 @@ end
 function on_game_start()
     if (" " .. command_line() .. " "):find("%s%-s3_server%s") then
         RegisterScriptCallback("actor_on_update", look)
+        return
     end
+    -- What this client does on every map from its first moment there, see protect() of walk.py.
+    local path = getFS():update_path("$app_data_root$", "s3-each-map.lua")
+    if read(path) then run(path) end
 end

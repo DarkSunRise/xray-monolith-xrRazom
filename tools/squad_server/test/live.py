@@ -23,7 +23,7 @@ import traceback
 
 import run_online
 from run_online import CORDON, HERE, PARTNER, TRAVELLER, OnlineLab, publish, require, wait_for
-from walk import Walk
+from walk import Walk, press, protect
 
 sys.path.insert(0, str(HERE.parent))
 import provision
@@ -46,6 +46,8 @@ class Live(OnlineLab):
                 client.do("seed", cash, 0.9, 1)
 
     def open(self):
+        for left in self.root.glob("peer*/appdata/s3-each-map.lua"):
+            left.unlink()  # by a check that failed
         since = len(self.lines())
         self.serve()
         self.said(CORDON + " running", since)
@@ -126,7 +128,8 @@ def obey(lab, action, text, name):
     elif action == "run":
         lab.all_alive()
         space = {**vars(run_online), "lab": lab, "first": lab.first, "second": lab.second,
-                 "Walk": Walk, "learned": learned, "knows_road": knows_road, "__name__": "check"}
+                 "Walk": Walk, "protect": protect, "press": press,
+                 "learned": learned, "knows_road": knows_road, "__name__": "check"}
         exec(compile(text, name, "exec"), space)
 
 

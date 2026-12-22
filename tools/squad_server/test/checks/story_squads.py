@@ -87,21 +87,6 @@ def beat(client, name):
         shoot(client, name, 100)  # the next one leads the squad then
 
 
-def shield(client, on):
-    """Whoever is shot at shoots back, and this is not about that."""
-    client.lua(f"""do
-        if not rawget(_G, 's3_shield') then
-            RegisterScriptCallback('actor_on_before_hit', function(hit, bone, flags)
-                if s3_shield == 'on' then flags.ret_value = false end
-            end)
-            RegisterScriptCallback('actor_on_update', function()  -- anomalies and radiation around
-                if s3_shield == 'on' then db.actor.health, db.actor.radiation = 1, -1 end
-            end)
-        end
-        rawset(_G, 's3_shield', '{'on' if on else 'off'}')
-    end""")
-
-
 def knows(client):
     return client.lua(f"db.actor:has_info('{DEAD}')") == "true"
 
@@ -111,7 +96,7 @@ lab.gather(second=GARBAGE)
 lab.lua("""do RegisterScriptCallback('npc_on_before_hit', function(npc, hit, bone, flags)
     if hit.draftsman and XrrPlayers():IsPlayerDummy(hit.draftsman:id()) then rawset(_G, 's3_test_hit', flags) end
 end) end""", GARBAGE)
-shield(second, True)
+protect(second)  # whoever is shot at shoots back, and this is not about that
 require(not knows(first) and not knows(second), "needs new characters")
 effect(first, "create_squad", ENEMY, CAMP_OF_ENEMY)
 effect(first, "create_squad", GUIDE + "_squad", CAMP_OF_GUIDE)
@@ -122,7 +107,7 @@ require(not knows(second), "the stranger got a step of somebody else's story")
 first.send("cross", GARBAGE)
 require(first.result()["map"] == GARBAGE, "wrong map")
 require(may_hurt(first, GUIDE), "the owner cannot hurt their own guide")
-shield(first, True)
+protect(first)
 
 # The other squad comes to the same step: one guide for both, and a new enemy.
 effect(second, "create_squad", GUIDE + "_squad", CAMP_OF_GUIDE)
@@ -139,4 +124,4 @@ require(member(ENEMY), "no enemy for the second squad")
 beat(first, ENEMY)
 wait_for(lambda: knows(second), "the second squad to get its own step", 20)
 for client in (first, second):
-    shield(client, False)
+    protect(client, False)

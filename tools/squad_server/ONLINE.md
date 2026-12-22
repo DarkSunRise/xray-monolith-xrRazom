@@ -120,6 +120,8 @@ python -B tools\squad_server\test\live.py stop ROOT
 |---|---|
 | `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves |
 | `unlocks`, `news`, `news_crash`, `story` | What the squad learns together, across maps, and across a crash |
+| `switches` | Two strangers press the switches of the Brain Scorcher and of X16, each for their own story |
+| `story_mode` | The Living Legend is offered, the installations run, the north is closed, and what a faction knows from the start is its own |
 | `story_task`, `errand` | A story task that leads to another map, and what a task creates there |
 | `story_squads` | Whose step a killed squad is, and that two squads with one story cannot ruin it for each other |
 | `zones` | Two strangers get the next task from the same zone of the story, each their own |

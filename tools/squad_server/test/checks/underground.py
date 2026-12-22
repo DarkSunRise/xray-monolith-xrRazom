@@ -5,6 +5,7 @@ require(not knows_road(first, "agr", "agr_u"), "needs new characters, new ones d
 first.do("road", "agr", "agr_u")  # on Cordon, for another map
 lab.lua("xr_effects.spawn_strelok_notes()")  # a story puts its item there, while that map sleeps
 for client in (first, second):
+    protect(client)  # Agroprom is no quiet place
     client.send("guide", SURFACE, -146.0, 0.0, -140.0)
 for client in (first, second):
     require(client.result()["map"] == SURFACE, "the guide led elsewhere")
@@ -28,3 +29,5 @@ first.send("step", 83.4, -20.4, -186.7)  # agru_level_changer_to_agroprom_2
 up = first.result()
 require(up["map"] == SURFACE and distance(up, (70.4, -2.4, -261.3)) < 5, "not at the way out")
 same_character(seen, up)
+for client in (first, second):
+    protect(client, False)

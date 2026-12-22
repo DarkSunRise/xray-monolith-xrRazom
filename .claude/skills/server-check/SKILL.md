@@ -34,7 +34,9 @@ The worlds take about 12 GiB and 4 cores each. If the owner is playing something
   file. The engine drops spaces: `{+info} fail` becomes `{+info}fail`.
 - **GAMMA protects story people from damage** by itself. That a shot did nothing does not show that our
   rule works: call the rule directly.
-- **Players die** among mutants and anomalies. `Walk.visit` protects them, `guide` alone does not.
+- **Players die** among mutants, anomalies and enemies, often before the first command on a new map
+  is answered. Then `expected a live peer` ends the client, or its trip is denied. `protect(client)`
+  works from the first moment on every map, and `Walk` turns it on. `protect(client, False)` ends it.
 - `rawset(_G, ...)` as an expression returns all of `_G`. Wrap it in `do ... end`.
 - Checks about learning work once per character. `checks.py` makes new ones, `live.py run` does not.
 
