@@ -1,17 +1,18 @@
--- News for squadmates who are not on this map. A road, an achievement, an article
--- or a new standing with a faction belongs to the whole squad. Whoever is here
+-- News for squadmates who are not on this map. A road, an achievement, an article,
+-- a step of a story or a new standing with a faction belongs to the whole squad. Whoever is here
 -- hears of it at once. For the others the coordinator keeps it, and hands it to
 -- the map where they play next.
 --
 -- The number of the last news lies in the character's own record, saved together
 -- with what the news brought. So it counts once, whichever map fails in between.
 local LAST = "s3_news"
-local FLUSH = 5000    -- standing changes often, so it is summed up for a moment
+local FLUSH = 5000    -- standing and stories change often, so they are summed up for a moment
 local SETTLE = 10000  -- a player who has just entered still loads
 
 local event, path
 local nonce, next_poll, flush_at = 0, 0, nil
 local standing = {}   -- identity -> faction -> { value, delta }
+local stories = {}    -- identity -> info portion -> known, or done with
 local arrived = {}    -- identity -> when this map first saw the player
 local waiting = {}    -- identity -> list of { number, words }
 
@@ -21,6 +22,11 @@ local function submit(lines)
     file:write(table.concat(lines, "\n"), "\n")
     file:close()
     event("news told " .. nonce)
+end
+
+-- To a map, see s3_errand_host.
+function send(map, text)
+    submit({ "@" .. map .. " " .. text })
 end
 
 -- From work for a player, see s3_player_host.
@@ -40,14 +46,27 @@ function goodwill(community, value, is_delta)
     end
 end
 
+function info(name, known)
+    for _, id in ipairs(s3_squad_host.elsewhere(s3_player_host.id())) do
+        stories[id] = stories[id] or {}
+        stories[id][name] = known
+        flush_at = flush_at or time_continual() + FLUSH
+    end
+end
+
 local function flush()
     local lines = {}
+    for id, all in pairs(stories) do
+        for name, known in pairs(all) do
+            lines[#lines + 1] = string.format("%s info %s %s", id, name, known and "on" or "off")
+        end
+    end
     for id, all in pairs(standing) do
         for community, change in pairs(all) do
             lines[#lines + 1] = string.format("%s goodwill %s %d %s", id, community, change[1], change[2] and "more" or "now")
         end
     end
-    standing, flush_at = {}, nil
+    standing, stories, flush_at = {}, {}, nil
     submit(lines)
 end
 
@@ -67,6 +86,10 @@ end
 
 function hear.goodwill(id, community, value, how)
     XrrSquad():ChangeGoodwill(id, community, tonumber(value), how == "more")
+end
+
+function hear.info(id, name, state)
+    XrrSquad():HearInfo(id, name, state == "on")
 end
 
 local function deliver(id, nick)
@@ -97,12 +120,14 @@ function poll(now)
     if #asking > 0 then submit(asking) end
 end
 
--- Returns true for its own command line. The file names players of all maps.
+-- Returns true for its own command line. The file names players and maps of the whole world, in order.
 function command(line)
     if not line:match("^news%s*$") then return false end
     for text in io.lines(path("s3-news.txt")) do
-        local number, id, words = text:match("^(%d+) (%d+) (.+)$")
-        if arrived[id] then
+        local number, id, words = text:match("^(%d+) (%S+) (.+)$")
+        if id:sub(1, 1) == "@" then
+            s3_errand_host.hear(id:sub(2), tonumber(number), str_explode(words, " "))
+        elseif arrived[id] then
             waiting[id] = waiting[id] or {}
             table.insert(waiting[id], { tonumber(number), str_explode(words, " ") })
         end

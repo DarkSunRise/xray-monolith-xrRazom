@@ -207,15 +207,17 @@ class Coordinator:
                 host.share_squads(members)
 
     def _pass_news(self):
-        """Nobody has to know who is where: a map asks for whoever arrives, and
-        gets what is new. The rows stay until a saved character has heard them."""
+        """Nobody has to know who is where: a map asks for whoever arrives and for
+        itself, and gets what is new. The rows stay until what they tell is saved."""
         running = [host for host in self.hosts.values() if host.alive()]
         fresh = []
         for host in running:
-            for netid, words in host.news():
-                if words != "want":
-                    fresh.append(self.store.add_news(netid, words))
-                elif waiting := self.store.news(netid):
+            for to, words in host.news():
+                verb, *rest = words.split()
+                errand = isinstance(to, str)
+                if verb != "want":
+                    fresh.append((self.store.add_errand if errand else self.store.add_news)(to, words))
+                elif waiting := self.store.errands(to, rest[0]) if errand else self.store.news(to):
                     host.share_news(waiting)
         for host in running if fresh else ():
             host.share_news(fresh)

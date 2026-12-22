@@ -34,7 +34,7 @@ class Lease(NamedTuple):
 
 class News(NamedTuple):
     number: int
-    netid: int
+    to: int | str  # a player, or "@map"
     words: str
 
 
@@ -179,3 +179,15 @@ class CharacterStore:
     def news(self, netid) -> list[News]:
         rows = self._sql(f"SELECT news_id,words FROM s3.news WHERE account_id={account(netid)} ORDER BY news_id;")
         return [News(int(number), netid, words) for number, words in (row.split("|") for row in rows.splitlines())]
+
+    def add_errand(self, level, words) -> News:
+        require(re.fullmatch(r"@[a-z0-9_]+", level) and re.fullmatch(r"[A-Za-z0-9_. -]+", words), "invalid errand")
+        number = self._sql(f"INSERT INTO s3.errand (level,words) VALUES ('{level}','{words}') RETURNING errand_id;")
+        return News(int(number), level, words)
+
+    def errands(self, level, done) -> list[News]:
+        """The save that this map has started from contains everything up to done."""
+        require(re.fullmatch(r"@[a-z0-9_]+", level), "invalid map")
+        self._sql(f"DELETE FROM s3.errand WHERE level='{level}' AND errand_id<={int(done)};")
+        rows = self._sql(f"SELECT errand_id,words FROM s3.errand WHERE level='{level}' ORDER BY errand_id;")
+        return [News(int(number), level, words) for number, words in (row.split("|") for row in rows.splitlines())]

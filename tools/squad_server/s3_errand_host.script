@@ -1,0 +1,66 @@
+-- What a task creates belongs to the place, not to the map where the task was taken.
+-- Every map has a simulation of its own, so a squad or an item that somebody should
+-- find on Garbage has to appear in Garbage's process. When an effect of the game
+-- names a place on another map, this module passes it on through the coordinator,
+-- with the news of squads.
+--
+-- The number of the last errand lies in this world's save, together with what the
+-- errand created. So it is done once, whichever map fails in between.
+local KEY = "s3_errands"
+local done = 0
+local here
+local original = {}  -- effect -> the game's own
+
+local function level_of(vertex)
+    return alife():level_name(game_graph():vertex(vertex):level_id())
+end
+
+local function at_smart(i)
+    return function(params)
+        local smart = SIMBOARD.smarts_by_names[params[i]]
+        return smart and level_of(smart.m_game_vertex_id)
+    end
+end
+
+local function at_path(i)
+    return function(params)
+        return params[i] and level.patrol_path_exists(params[i]) and level_of(patrol(params[i]):game_vertex_id(0))
+    end
+end
+
+-- Effect -> the map that its parameters name.
+local PLACES = {
+    create_squad = at_smart(2), clear_smart_terrain = at_smart(1),
+    spawn_object = at_path(2), spawn_corpse = at_path(2),
+}
+
+function install()
+    here = level.name()
+    for name, place in pairs(PLACES) do
+        original[name] = xr_effects[name]
+        xr_effects[name] = function(actor, npc, params)
+            local map = place(params)
+            if not map or map == here then return original[name](actor, npc, params) end
+            s3_news_host.send(map, name .. " " .. table.concat(params, " "))
+        end
+    end
+end
+
+-- Asks for what has not been done in this save, and says what has.
+function ready()
+    done = alife_storage_manager.get_state()[KEY] or 0
+    s3_news_host.send(here, "want " .. done)
+end
+
+-- From s3_news_host: a line for some map.
+function hear(map, number, words)
+    if map ~= here or number <= done then return end
+    local name = table.remove(words, 1)
+    done = number
+    log("[s3server] errand " .. number .. ": " .. name .. " " .. table.concat(words, " "))
+    original[name](db.actor, db.actor, words)
+end
+
+function start()
+    RegisterScriptCallback("save_state", function(m_data) m_data[KEY] = done end)
+end

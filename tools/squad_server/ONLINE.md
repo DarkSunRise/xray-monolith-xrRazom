@@ -112,7 +112,8 @@ python -B tools\squad_server\test\live.py stop ROOT
 | Check | What it asks |
 |---|---|
 | `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves |
-| `unlocks`, `news`, `news_crash` | What the squad learns together, across maps, and across a crash |
+| `unlocks`, `news`, `news_crash`, `story` | What the squad learns together, across maps, and across a crash |
+| `story_task`, `errand` | A story task that leads to another map, and what a task creates there |
 | `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
 | `underground` | A learnt road, a door down and one up |
 

@@ -137,9 +137,11 @@ class HostTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch("builtins.print"):
             app = Path(folder)
             host = Host(app, None, "l01_escape", 1)
-            (app / "s3-news-1.txt").write_text("7 want\n8 goodwill dolg -50 more\n8 road a'b c\n0 want\n8 road agr agr_u\n")
+            (app / "s3-news-1.txt").write_text("7 want\n8 goodwill dolg -50 more\n8 road a'b c\n0 want\n8 road agr agr_u\n"
+                                              "@l02_garbage create_squad a b\n@l01_escape want 5\n@A x y\n")
             (app / "s3-status.txt").write_text("news told 1\nnews told 2\n")
-            self.assertEqual(host.news(), [(7, "want"), (8, "goodwill dolg -50 more"), (8, "road agr agr_u")])
+            self.assertEqual(host.news(), [(7, "want"), (8, "goodwill dolg -50 more"), (8, "road agr agr_u"),
+                                           ("@l02_garbage", "create_squad a b"), ("@l01_escape", "want 5")])
             self.assertEqual(host.news(), [])
 
     def test_bad_request_of_one_player_does_not_stop_the_others(self):
@@ -309,13 +311,19 @@ class FakeStore(CharacterStore):
         if self.owners.setdefault(profile.netid, [boot, None])[0] != boot:
             raise StaleOwner()
         self.owners[profile.netid][1] = profile
-        self.rows = [one for one in self.rows if one.netid != profile.netid or one.number > profile.heard]
+        self.rows = [one for one in self.rows if one.to != profile.netid or one.number > profile.heard]
 
     def add_news(self, netid, words):
         self.rows.append(News(len(self.rows) + 1, netid, words))
         return self.rows[-1]
 
-    def news(self, netid): return [one for one in self.rows if one.netid == netid]
+    def news(self, netid): return [one for one in self.rows if one.to == netid]
+
+    add_errand = add_news
+
+    def errands(self, level, done):
+        self.rows = [one for one in self.rows if one.to != level or one.number > int(done)]
+        return self.news(level)
 
     def prepare(self, ticket, netid, source, target):
         if self.full:
@@ -412,6 +420,17 @@ class CoordinatorTests(unittest.TestCase):
         self.garbage.told.append((9, "want"))
         self.coordinator.poll()
         self.assertEqual(self.garbage.heard, [])
+
+    def test_errand_waits_until_a_save_contains_it(self):
+        self.cordon.told.append(("@l02_garbage", "create_squad boars gar_1"))
+        self.coordinator.poll()
+        errand = [News(1, "@l02_garbage", "create_squad boars gar_1")]
+        self.assertEqual(self.garbage.heard, errand)
+        for done, expected in (("0", errand), ("1", []), ("0", [])):
+            self.garbage.heard.clear()
+            self.garbage.told.append(("@l02_garbage", "want " + done))
+            self.coordinator.poll()
+            self.assertEqual(self.garbage.heard, expected)
 
     def test_strangers_do_not_wait_for_each_other(self):
         self.cordon.slow = {"Alice"}

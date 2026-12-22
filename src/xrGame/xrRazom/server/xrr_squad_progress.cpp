@@ -16,6 +16,7 @@
 #include "alife_simulator.h"
 #include "InventoryOwner.h"
 #include "Level.h"
+#include "script_engine.h"
 #include "map_manager.h"
 #include <sstream>
 #include <unordered_map>
@@ -26,21 +27,16 @@
 // What a squad has done itself outweighs the world: a squad may know what others
 // do not, or be done with what others still have ahead.
 namespace {
-struct Entry
-{
-    bool known = false;
-    bool away = false;  // the squad did it while this player was on another map
-};
 struct Fact
 {
     bool world = false;
-    std::map<u64, Entry> players;
+    std::map<u64, bool> players;  // who knows it, or is done with it
 
     bool anybody() const
     {
         if (world) return true;
         for (const auto& it : players)
-            if (it.second.known) return true;
+            if (it.second) return true;
         return false;
     }
 };
@@ -63,7 +59,7 @@ bool sees(const Fact& fact, u64 netid)
     {
         const auto it = fact.players.find(member);
         if (it == fact.players.end()) continue;
-        if (it->second.known) return true;
+        if (it->second) return true;
         done = true;
     }
     return !done && fact.world;
@@ -77,9 +73,7 @@ bool sees(const Facts& facts, const std::string& name, u64 netid)
 
 void learn(Fact& fact, u64 netid, bool known)
 {
-    const XrrHost* host = xrr_host();
-    for (u64 member : xrr_squad_members(netid))
-        fact.players[member] = Entry{ known, !host || !host->net.get_player_manager()->conn_by_netid(member) };
+    for (u64 member : xrr_squad_members(netid)) fact.players[member] = known;
 }
 
 // Progress is saved as words of a text. A client can send any bytes as a name.
@@ -94,10 +88,36 @@ std::string spot_name(u32 id, pcstr spot)
 }
 
 // The game's own list.
+KNOWN_INFO_VECTOR* game_list()
+{
+    return ai().get_alife() ? ai().alife().registry().get<CInfoPortionRegistry>().object(0, true) : nullptr;
+}
+
 bool listed(const shared_str& info)
 {
-    const KNOWN_INFO_VECTOR* list = ai().get_alife() ? ai().alife().registry().get<CInfoPortionRegistry>().object(0, true) : nullptr;
+    const KNOWN_INFO_VECTOR* list = game_list();
     return list && std::find(list->begin(), list->end(), info) != list->end();
+}
+
+// Without the callbacks of the game: it happened on another map.
+void enlist(const std::string& name, const Fact& fact)
+{
+    KNOWN_INFO_VECTOR* list = game_list();
+    const shared_str info = name.c_str();
+    const bool had = listed(info), has = fact.anybody();
+    if (!list || had == has) return;
+    if (has)
+        list->push_back(info);
+    else
+        list->erase(std::find(list->begin(), list->end(), info));
+}
+
+// A name without a record is the world's.
+Fact& record_of(const std::string& name)
+{
+    const auto added = s_progress->infos.try_emplace(name);
+    if (added.second) added.first->second.world = listed(name.c_str());
+    return added.first->second;
 }
 
 void send_info(HSteamNetConnection conn, const std::string& name, bool add)
@@ -123,7 +143,7 @@ void write(std::ostream& out, char kind, const Facts& facts)
         if (!is_word(it.first)) continue;
         out << kind << ' ' << it.first << ' ' << it.second.world << ' ' << it.second.players.size();
         for (const auto& player : it.second.players)
-            out << ' ' << player.first << ' ' << player.second.known << ' ' << player.second.away;
+            out << ' ' << player.first << ' ' << player.second;
         out << '\n';
     }
 }
@@ -152,12 +172,9 @@ bool xrr_squad_transfer_info(const CInventoryOwner& owner, const shared_str& inf
     if (scope)
     {
         if ((before && sees(facts, name, scope)) == add) return true;
-        if (it == facts.end())
-        {
-            it = facts.emplace(name, Fact()).first;
-            it->second.world = before;
-        }
-        learn(it->second, scope, add);
+        learn(record_of(name), scope, add);
+        it = facts.find(name);
+        xrr_squad_tell_info(name.c_str(), add);
     }
     else
     {
@@ -179,6 +196,16 @@ bool xrr_squad_transfer_info(const CInventoryOwner& owner, const shared_str& inf
         owner.OnDisableInfo(info);
     xrr_on_info_changed(0, true, info.c_str(), add);
     return true;
+}
+
+void xrr_squad_hear_info(XrrHost& host, u64 netid, pcstr info, bool known)
+{
+    if (!is_word(info)) return;
+    const XrrSquadSeen before = xrr_squad_seen(host);
+    Fact& fact = record_of(info);
+    learn(fact, netid, known);
+    enlist(info, fact);
+    xrr_squad_send_changes(host, before);
 }
 
 bool xrr_squad_sees_spot(u64 netid, u32 id, pcstr spot)
@@ -254,7 +281,7 @@ void xrr_squad_leave(XrrHost& host, u64 netid)
     {
         const auto own = it.second.players.find(netid);
         if (own == it.second.players.end()) continue;
-        const std::string item = (own->second.known ? " +" : " -") + it.first;
+        const std::string item = (own->second ? " +" : " -") + it.first;
         if (values[last].size() + item.size() > XRR_PEER_VAR_VALUE_MAX && ++last == VAR_COUNT)
         {
             Msg("![s3server] progress of %llu does not fit in the record", static_cast<unsigned long long>(netid));
@@ -272,54 +299,47 @@ void xrr_squad_leave(XrrHost& host, u64 netid)
     }
 }
 
-void xrr_squad_arrive(XrrHost& host, u64 netid)
+namespace {
+void bring_progress(XrrHost& host, u64 netid, PeerPlayerData& record)
 {
-    if (!xrr_server_ingame()) return;
-    PeerPlayerData* record = xrr_peer_data_for(host, netid);
-    if (!record || !record->vars.count((VAR_PREFIX + std::string("0")).c_str())) return;
+    if (!record.vars.count((VAR_PREFIX + std::string("0")).c_str())) return;
 
     std::map<std::string, bool> carried;
     for (u32 i = 0; i < VAR_COUNT; ++i)
     {
-        const auto it = record->vars.find((VAR_PREFIX + std::to_string(i)).c_str());
-        if (it == record->vars.end()) continue;
+        const auto it = record.vars.find((VAR_PREFIX + std::to_string(i)).c_str());
+        if (it == record.vars.end()) continue;
         std::istringstream in(it->second.c_str());
         std::string item;
         while (in >> item)
             if (item.size() > 1) carried[item.substr(1)] = item[0] == '+';
-        record->vars.erase(it);
+        record.vars.erase(it);
     }
 
     const XrrSquadSeen before = xrr_squad_seen(host);  // by those who are here already
-    // The list replaces what this map remembers of the player, except for news from the squad.
-    Facts& facts = s_progress->infos;
-    for (auto& it : facts)
-    {
-        const auto own = it.second.players.find(netid);
-        if (own != it.second.players.end() && !own->second.away) it.second.players.erase(own);
-    }
-    for (const auto& item : carried)
-    {
-        const auto found = facts.find(item.first);
-        Fact& fact = found == facts.end() ? facts[item.first] : found->second;
-        if (found == facts.end()) fact.world = listed(item.first.c_str());
-        fact.players.emplace(netid, Entry{ item.second, false });
-    }
-    KNOWN_INFO_VECTOR* list = ai().alife().registry().get<CInfoPortionRegistry>().object(0, true);
-    for (auto& it : facts)
-    {
-        const auto own = it.second.players.find(netid);
-        if (own != it.second.players.end()) own->second.away = false;
-        const shared_str info = it.first.c_str();
-        const bool had = listed(info), has = it.second.anybody();
-        if (!list || had == has) continue;
-        if (has)
-            list->push_back(info);
-        else
-            list->erase(std::find(list->begin(), list->end(), info));
-    }
+    // The list replaces what this map remembers of the player. What the squad did meanwhile
+    // comes as news, see s3_news_host.script.
+    for (auto& it : s_progress->infos) it.second.players.erase(netid);
+    for (const auto& item : carried) record_of(item.first).players[netid] = item.second;
+    for (const auto& it : s_progress->infos) enlist(it.first, it.second);
     xrr_squad_send_changes(host, before);
     Msg("[s3server] progress of %llu arrived: %u", static_cast<unsigned long long>(netid), u32(carried.size()));
+}
+} // namespace
+
+void xrr_squad_arrive(XrrHost& host, u64 netid)
+{
+    if (!xrr_server_ingame()) return;
+    PeerPlayerData* record = xrr_peer_data_for(host, netid);
+    if (!record) return;
+    const xr_string nickname = record->nickname;
+    bring_progress(host, netid, *record);
+    // The tasks follow, for they look at the progress.
+    luabind::functor<void> arrive;
+    R_ASSERT(ai().script_engine().functor("s3_task_travel_host.arrive", arrive));
+    string32 player;
+    xr_sprintf(player, "%llu", static_cast<unsigned long long>(netid));
+    arrive(static_cast<pcstr>(player), nickname.c_str());
 }
 
 std::string xrr_squad_save_progress()
@@ -353,9 +373,9 @@ void xrr_squad_load_progress(pcstr text)
         while (in && count--)
         {
             u64 netid = 0;
-            Entry entry;
-            in >> netid >> entry.known >> entry.away;
-            fact.players[netid] = entry;
+            bool known = false;
+            in >> netid >> known;
+            fact.players[netid] = known;
         }
         if (!in)
         {

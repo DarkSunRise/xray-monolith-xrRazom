@@ -13,6 +13,7 @@ Changes of travel.lua and of a check need no reload.
 """
 import argparse
 from contextlib import redirect_stderr, redirect_stdout
+import importlib
 import json
 from multiprocessing.connection import Client as Connect, Listener
 from pathlib import Path
@@ -24,7 +25,7 @@ import run_online
 from run_online import CORDON, HERE, PARTNER, TRAVELLER, OnlineLab, publish, require, wait_for
 
 sys.path.insert(0, str(HERE.parent))
-from provision import redeploy
+import provision
 
 CAMP = -221.0, -19.9, -168.2  # where a loner begins on Cordon
 
@@ -61,7 +62,7 @@ class Live(OnlineLab):
         if new:
             self.forget_world()
             self.prepare(False)
-        redeploy(self.root, clients)
+        importlib.reload(provision).redeploy(self.root, clients)  # its list of files may have changed
         self.open()
         self.enter(new)
 

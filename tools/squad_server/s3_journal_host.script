@@ -433,6 +433,30 @@ local function move(id, from, to)
     XrrSquad():MoveTask(id, from.index, to.index)
 end
 
+-- Whether one of the game's task modules has a part in it, and so keeps something about it.
+function has_module(id)
+    local ini = task_manager.task_ini
+    for i = 0, ini:line_count(id) - 1 do
+        local _, _, value = ini:r_line_ex(id, i, "", "")
+        for word in (value or ""):gmatch("[%a_][%w_]*") do
+            if functor_module[word] then return true end
+        end
+    end
+    return false
+end
+
+-- id -> task, for everything that this player took and has not finished.
+function taken_by(player_id)
+    local result = {}
+    for _, journal in pairs(journals) do
+        for id, owner in pairs(journal.owners) do
+            local tsk = owner == player_id and rawget(journal.tasks, id)
+            if tsk and tsk.stage ~= 255 then result[id] = tsk end
+        end
+    end
+    return result
+end
+
 -- Without the failure that a cancelled task would bring.
 local function close(id, journal)
     work(journal, journal.owners[id], function()
@@ -444,6 +468,10 @@ local function close(id, journal)
             end
         end
     end)
+end
+
+function give_up(id, player_id)
+    close(id, journals[player.squad_of(player_id)])
 end
 
 -- id -> true for the tasks in progress of one journal.

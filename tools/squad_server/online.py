@@ -30,7 +30,7 @@ WARN_MINUTES = 5
 class Log:
     """The console and a file, with the time of each line."""
     def __init__(self, path):
-        self.file, self.console, self.fresh = path.open("a", encoding="utf-8"), sys.stdout, True
+        self.file, self.console, self.fresh = path.open("a", buffering=1, encoding="utf-8"), sys.stdout, True
         self.console.reconfigure(errors="replace")  # not every console knows every letter
 
     def write(self, text):

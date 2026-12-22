@@ -17,6 +17,9 @@ void xrr_squad_send_changes(XrrHost& host, const XrrSquadSeen& before);
 // A player's own part of the progress moves between maps in the character's record.
 void xrr_squad_leave(XrrHost& host, u64 netid);
 
+// What the squad learned on another map, or finished with, while this player was not there.
+void xrr_squad_hear_info(XrrHost& host, u64 netid, pcstr info, bool known);
+
 // For the world's save.
 std::string xrr_squad_save_progress();
 void xrr_squad_load_progress(pcstr text);

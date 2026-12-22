@@ -207,7 +207,8 @@ class Host:
 
     def news(self):
         """What squadmates elsewhere should hear, as (netid, words), each once.
-        "want" comes from a player who has just arrived here."""
+        "want" comes from a player who has just arrived here. "@map" instead of
+        the player is an errand for a map, which itself wants what it has not done."""
         found = []
         for line in self._fresh("news"):
             match = re.fullmatch(r"news told ([0-9]{1,9})", line)
@@ -217,17 +218,19 @@ class Host:
             text = path.read_text("ascii")
             path.unlink()
             for one in text.splitlines():
-                told = re.fullmatch(r"([0-9]{1,20}) (want|[a-z]+(?: [A-Za-z0-9_.-]{1,64}){1,3})", one)
-                if told and 0 < int(told[1]) < 2**64:
+                told = re.fullmatch(r"(@[a-z0-9_]{1,64}|[0-9]{1,20}) (want|[a-z_]+(?: [A-Za-z0-9_.-]{1,64}){1,5})", one)
+                if told and told[1][0] == "@":
+                    found.append((told[1], told[2]))
+                elif told and 0 < int(told[1]) < 2**64:
                     found.append((int(told[1]), told[2]))
                 else:
                     self._skip("news")
         return found
 
     def share_news(self, news):
-        """The server keeps what is for its own players and ignores the rest."""
+        """The server keeps what is for itself and its own players, and ignores the rest."""
         path = self.app / "s3-news.txt"
-        publish(path, "".join(f"{one.number} {one.netid} {one.words}\n" for one in news).encode("ascii"))
+        publish(path, "".join(f"{one.number} {one.to} {one.words}\n" for one in news).encode("ascii"))
         try:
             self.send("news", "news ok")
         finally:

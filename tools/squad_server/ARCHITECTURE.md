@@ -21,6 +21,8 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Roads](s3_roads.script) | Which roads a character knows, in a variable of its profile. A new one reaches the squad | Exits, other maps |
 | [Unlocks](s3_unlocks_host.script) | Which achievements and PDA articles a character has, in its profile. A new one reaches the squad | What an achievement gives |
 | [Squad news](s3_news_host.script) | That members on other maps, or offline, hear of a road, an achievement, an article and a new standing with a faction, once each | How each of them is earned |
+| [Travelling tasks](s3_task_travel_host.script) | Which tasks mean the same on every map, and that they go there with their player | Stages, rewards |
+| [Errands](s3_errand_host.script) | That a squad or an item of a task appears on the map of its place, once | Why it is needed |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
 | [Coordinator](travel/coordinator.py) | Which character may enter which map, and when. Passes squad changes to every map | Record format, SQL |
@@ -54,7 +56,8 @@ Places where the server does not do what the game means, and what would replace 
 | `grok_dynamic_despawner` is off | A crowded place keeps all of its NPCs | A limit that counts from every player |
 | The goodwill of the server's actor is the sum of what all players earned | Radio packages of the factions come as if for one very popular player, and anybody may find them | Packages by the goodwill of each player |
 | Traders stock by the goodwill of the server's actor | The same goods for everybody | Stock by the player who trades |
-| Tasks choose targets on their own map, and deliveries to other maps are not offered | Fewer tasks, and story tasks that lead elsewhere cannot be finished | One journal for all maps, in the database |
+| Tasks choose targets on their own map, and deliveries to other maps are not offered | Fewer tasks | Tasks whose target the other map chooses |
+| `remove_squad` of a story only looks on its own map | A squad that an errand put on another map stays there after its story | An errand for it as well, once a squad's map is known by name |
 | Only the client checks that the road through an exit is known, and it writes the list itself | A changed client can use every exit of its map | The server carries out the sale of a road, then checks it at the exit |
 | An anomaly that throws a player hours ahead only stuns them | The clock stays where it was | None: the clock belongs to everybody |
 | An underground or the generators may draw the next emission only an hour after it was due | None known | A schedule drawn by the coordinator |
@@ -107,7 +110,7 @@ GAMMA's scripts and the engine know one journal, that of the host actor. The ser
 | Info portions that a task or dialog gives, and the conditions that ask for them | Server |
 | Stash spots that a PDA or a task reveals | Server |
 
-A task belongs to the player who took it. When that player leaves the squad, the task goes along. When two journals become one, a task that both have stays once, at the further stage. When the player is on another map, the squad still has the task.
+A task belongs to the player who took it. When that player leaves the squad, the task goes along. When two journals become one, a task that both have stays once, at the further stage. When the player goes to another map, a task that means the same there goes along, and the squad keeps the others.
 
 **Progress** belongs to each player, and a squad knows what any of its members knows. It is learned by all members who are in the squad at that time, so it stays with everybody after they part. It travels to the next map with the character. What no player's action caused is known to everybody.
 
@@ -117,7 +120,13 @@ Journals and progress are saved with the world.
 
 ### News for members who are not here
 
-A road, an achievement, an article and standing with a faction belong to the squad. Members on the same map get them at once. For the others the map writes a line, the coordinator stores it in `s3.news` and passes it to every running map. The map where the member plays keeps it. A map also asks for the waiting news of everybody who arrives. The number of the last news that a character has heard lies in its own record and is saved together with what the news brought. The row is deleted when that record reaches the database. So a crash of a map or of the coordinator neither loses news that was stored nor counts it twice. What a map tells in the second when the database is lost is gone. Info portions, stash marks and tasks still belong to their map.
+A road, an achievement, an article, a step of a story and standing with a faction belong to the squad. Members on the same map get them at once. For the others the map writes a line, the coordinator stores it in `s3.news` and passes it to every running map. The map where the member plays keeps it. A map also asks for the waiting news of everybody who arrives. The number of the last news that a character has heard lies in its own record and is saved together with what the news brought. The row is deleted when that record reaches the database. So a crash of a map or of the coordinator neither loses news that was stored nor counts it twice. What a map tells in the second when the database is lost is gone. Stash marks belong to their map.
+
+### A task that leads to another map
+
+It goes there with the player who took it, in the character's record, and leaves the journal of the old map in the same moment. So it is in one place at a time and pays once. The squad on the new map gets it, the squad on the old map loses it until the player is back. This works for tasks whose stages only ask for progress and items, and whose places and giver have a name. Tasks that one of GAMMA's modules runs with somebody of this map stay where they are.
+
+What a task creates belongs to the place. When it puts a squad, an item or a body on another map, or clears a camp there, the map sends an *errand* the same way as news. It waits in `s3.errand`, also until that map runs. The number of the last errand lies in the save of the map that did it, so it is done once.
 
 ### When a map stops
 

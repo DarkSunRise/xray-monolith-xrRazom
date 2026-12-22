@@ -1,0 +1,68 @@
+-- Tasks that go to another map with the player who took them. A story often leads
+-- there, and every map is a world of its own. The task lies in the character's
+-- record on the way, like everything else that the character carries. So it is in
+-- one place at a time and pays once.
+--
+-- Only tasks that mean the same everywhere can go: those whose stages depend on
+-- the player's progress and items, and whose places and people have a name. Tasks
+-- that a module of GAMMA runs with somebody of this map stay here.
+local journal = s3_journal_host
+local KEY = "s3_tasks"
+local LIMIT = 4096  -- of a variable in the record
+
+local plain = {}  -- task -> whether its description needs nothing of this map
+local function is_plain(id)
+    if plain[id] == nil then
+        local ini = task_manager.task_ini
+        plain[id] = not ini:r_string_ex(id, "status_functor") and
+                    (ini:r_string_ex(id, "target_functor") or "target_condlist") == "target_condlist" and
+                    not ini:line_exist(id, "repeat_timeout") and not journal.has_module(id)
+    end
+    return plain[id]
+end
+
+-- The giver's name, or "-" for none. Nil for somebody whom only this map knows.
+local function giver_name(tsk)
+    if not tsk.task_giver_id then return "-" end
+    return get_object_story_id(tsk.task_giver_id)
+end
+
+-- The player leaves for another map. The record is saved right after this.
+function depart(player, nick)
+    local change, words, size = s3_quest_host.before_squads(), {}, 0
+    for id, tsk in pairs(journal.taken_by(player)) do
+        local giver = is_plain(id) and not tsk.forced_status and not tsk.last_check_task and giver_name(tsk)
+        local word = giver and table.concat({ id, tsk.stage, giver }, ":")
+        if word and size + #word < LIMIT then
+            words[#words + 1], size = word, size + #word + 1
+            journal.give_up(id, player)
+        end
+    end
+    XrrPlayers():SetPeerVarOf(nick, KEY, table.concat(words, " "))
+    change()
+    if #words > 0 then log("[s3server] tasks left with their player: " .. table.concat(words, " ")) end
+end
+
+local function take(id, stage, giver)
+    local manager = task_manager.get_task_manager()
+    if manager.task_info[id] or not task_manager.task_ini:section_exist(id) then return end
+    journal.set_owner(id)
+    local tsk = task_objects.CGeneralTask(id)
+    tsk.on_init = nil  -- it began on another map
+    manager.task_info[id] = tsk
+    tsk:give_task()
+    tsk.stage = stage
+    tsk.task_giver_id = giver ~= "-" and get_story_object_id(giver) or nil
+end
+
+-- Called by the engine while a player enters, before the player gets the journal.
+function arrive(player, nick)
+    local text = XrrPlayers():GetPeerVarOf(nick, KEY) or ""
+    if text == "" then return end
+    XrrPlayers():SetPeerVarOf(nick, KEY, "")
+    s3_player_host.within(player, function()
+        for id, stage, giver in text:gmatch("([^:%s]+):(%d+):(%S+)") do take(id, tonumber(stage), giver) end
+    end)
+    journal.announce(s3_player_host.squad_of(player))
+    log("[s3server] tasks came with their player: " .. text)
+end
