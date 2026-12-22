@@ -1,0 +1,604 @@
+-- One journal of tasks for every squad, and for every player without one.
+--
+-- GAMMA and upstream keep the journal in many places, all made for one player:
+-- the task manager, the engine's list, variables of the host actor, and tables
+-- inside the task modules. This module keeps one set of them per journal and puts
+-- the right one in place while somebody's task is being worked on. The scripts
+-- above and below stay as they are. Outside of such work the world's own journal
+-- is in place, with the tasks that nobody took.
+--
+-- Everything that works for a player goes through enter/leave or within(). The
+-- engine does the same for a player's requests, see xrr_squad_journal.cpp.
+local WORLD = "0"
+local KEY = "s3_journals"  -- in the world's save
+local PERIOD = 200         -- ms between two looks at the tasks
+
+local journals = {}        -- key -> journal
+local count = 0            -- the last engine list given out
+local world, current
+local scope = WORLD        -- the player whose work this is
+local stack = {}
+local marks = {}           -- file-locals of other scripts that are kept per journal
+local states = {}          -- save function of a task module -> its state before any task
+local functor_module = {}  -- name of a condition, effect or functor -> its task module
+local next_update = 0
+local union                -- all tasks of all journals, for the simulation
+
+local LISTS = { "available_tasks", "ongoing_tasks", "finished_tasks" }
+
+-- Tables
+
+local function copy(value)
+    if type(value) ~= "table" then return value end
+    local result = {}
+    for k, v in pairs(value) do result[k] = copy(v) end
+    return result
+end
+
+local function replace(target, source)
+    for k in pairs(target) do target[k] = nil end
+    for k, v in pairs(source) do target[k] = v end
+end
+
+-- Script modules
+
+local modules = {}
+local function module_of(fn)
+    if type(fn) ~= "function" then return false end
+    local env = getfenv(fn)
+    if modules[env] == nil then
+        modules[env] = false
+        for name, value in pairs(_G) do
+            if value == env and type(name) == "string" then modules[env] = name end
+        end
+    end
+    return modules[env]
+end
+
+local function task_module(fn)
+    local name = module_of(fn)
+    return name and (name:match("^tasks_") or name == "axr_task_manager") and name or false
+end
+
+-- The task modules that a task's description names.
+local task_modules = {}
+local function modules_of(id)
+    local result = task_modules[id]
+    if result then return result end
+    result = { axr_task_manager = true }
+    local ini = task_manager.task_ini
+    for i = 0, ini:line_count(id) - 1 do
+        local _, _, value = ini:r_line_ex(id, i, "", "")
+        for word in (value or ""):gmatch("[%a_][%w_]*") do
+            if functor_module[word] then result[functor_module[word]] = true end
+        end
+    end
+    task_modules[id] = result
+    return result
+end
+
+local function uses(journal, name)
+    for id in pairs(journal.tasks) do
+        if modules_of(id)[name] then return true end
+    end
+    return false
+end
+
+-- Variables of the host actor that belong to a task: its id, or its id and a suffix.
+
+local task_names = {}
+local function is_task_name(name)
+    if type(name) ~= "string" then return false end
+    if task_names[name] == nil then
+        local id = name
+        while id and not task_manager.task_ini:section_exist(id) do id = id:match("^(.+)_[^_]*$") end
+        task_names[name] = id ~= nil
+    end
+    return task_names[name]
+end
+
+local function actor_vars()
+    local st = db.storage[AC_ID]
+    st.pstor, st.pstor_ctime = st.pstor or {}, st.pstor_ctime or {}
+    return { vars = st.pstor, times = st.pstor_ctime }
+end
+
+-- Journals
+
+local function new(key, index)
+    local journal = {
+        key = key, index = index,
+        tasks = {},   -- id -> CGeneralTask
+        owners = {},  -- id -> LAN identity of the player who took it
+        vars = {}, times = {},
+        states = {},  -- save function -> field -> table
+        marks = {}, lists = {},
+    }
+    -- A world's task is found from everywhere, but only the world works on it.
+    if world then setmetatable(journal.tasks, { __index = world.tasks }) end
+    journals[key] = journal
+    return journal
+end
+
+function key_of(player)
+    return player == WORLD and WORLD or s3_squad_host.journal_key(player)
+end
+
+local function journal_of(player)
+    local key = key_of(player)
+    if journals[key] then return journals[key] end
+    count = count + 1
+    return new(key, count)
+end
+
+-- The live state tables of one module.
+local function state_of(save)
+    local result = {}
+    save(result)
+    for name, value in pairs(result) do
+        if type(value) ~= "table" then result[name] = nil end
+    end
+    return result
+end
+
+local function switch(to)
+    local from = current
+    if from == to then return end
+    current = to
+
+    task_manager.get_task_manager().task_info = to.tasks
+    for kind, live in pairs(actor_vars()) do
+        for name, value in pairs(live) do
+            if is_task_name(name) then from[kind][name], live[name] = value, nil end
+        end
+        for name, value in pairs(to[kind]) do live[name] = value end
+        to[kind] = {}
+    end
+    for save, fresh in pairs(states) do
+        from.states[save] = {}
+        for name, live in pairs(state_of(save)) do
+            local kept = {}
+            replace(kept, live)
+            from.states[save][name] = kept
+            replace(live, to.states[save] and to.states[save][name] or copy(fresh[name] or {}))
+        end
+        to.states[save] = nil
+    end
+    for name, mark in pairs(marks) do
+        from.marks[name] = mark.get()
+        local value = to.marks[name]
+        if value == nil and mark.is_table then value = {} end
+        mark.set(value)
+        to.marks[name] = nil
+    end
+    for _, name in ipairs(LISTS) do
+        from.lists[name] = axr_task_manager[name]
+        axr_task_manager[name] = to.lists[name] or {}
+    end
+end
+
+local function open(journal, player)
+    stack[#stack + 1] = { scope = scope, journal = current }
+    scope = player
+    if current then
+        switch(journal)
+        XrrSquad():SetScope(player, current.index)
+    end
+end
+
+function enter(player)
+    open(current and journal_of(player), player)
+end
+
+function leave()
+    local before = table.remove(stack)
+    scope = before.scope
+    if current then
+        switch(before.journal or world)
+        XrrSquad():SetScope(scope, current.index)
+    end
+end
+
+local function finish(ok, result)
+    leave()
+    if not ok then error(result, 0) end
+    return result
+end
+
+function within(player, fn, ...)
+    if player == scope then return fn(...) end
+    enter(player)
+    return finish(pcall(fn, ...))
+end
+
+local function work(journal, player, fn, ...)
+    open(journal, player)
+    return finish(pcall(fn, ...))
+end
+
+function player()
+    return scope
+end
+
+-- Somebody that the journal's news and rewards can be addressed to.
+local function reader(journal)
+    if journal == world then return WORLD end
+    return s3_squad_host.somebody(journal.key) or (select(2, next(journal.owners)))
+end
+
+-- fn for every journal that passes the test. Returns the last answer.
+local function each(test, fn, ...)
+    local chosen, result = {}, nil
+    for _, journal in pairs(journals) do
+        if test(journal) then chosen[#chosen + 1] = journal end
+    end
+    for _, journal in ipairs(chosen) do
+        local who = reader(journal)
+        if who then
+            local answer = work(journal, who, fn, ...)
+            if result == nil or answer then result = answer end
+        end
+    end
+    return #chosen > 0, result
+end
+
+-- Whose turn-in this item moves to the server for.
+function gathering(section)
+    for _, journal in pairs(journals) do
+        local gathers = journal.marks.gathers
+        if journal == current then gathers = marks.gathers.get() end
+        for id, gather in pairs(gathers or {}) do
+            if gather.need[section] then return journal.owners[id] or reader(journal) end
+        end
+    end
+end
+
+function set_owner(id)
+    current.owners[id] = scope ~= WORLD and scope or nil
+end
+
+-- What the world does to tasks
+
+-- A shot, a death or an effect reaches a task module once, but concerns every
+-- journal with a task of that module.
+local function spread(name, fn)
+    return function(...)
+        if current ~= world then return fn(...) end
+        local found, result = each(function(journal) return uses(journal, name) end, fn, ...)
+        if found then return result end
+        return fn(...)
+    end
+end
+
+-- The world's logic names a task by its id.
+local function by_id(fn)
+    return function(actor, npc, params)
+        local id = params and params[1]
+        if current ~= world or not id or world.tasks[id] then return fn(actor, npc, params) end
+        local found, result = each(function(journal) return rawget(journal.tasks, id) ~= nil end, fn, actor, npc, params)
+        if found then return result end
+        return fn(actor, npc, params)
+    end
+end
+
+-- The simulation only asks who gave a task.
+local function with_all(fn)
+    return function(...)
+        if current ~= world then return fn(...) end
+        if not union then
+            union = {}
+            for key, journal in pairs(journals) do
+                for id, tsk in pairs(journal.tasks) do union[key .. " " .. id] = tsk end
+            end
+        end
+        local manager = task_manager.get_task_manager()
+        manager.task_info = union
+        local ok, result = pcall(fn, ...)
+        manager.task_info = world.tasks
+        if not ok then error(result, 0) end
+        return result
+    end
+end
+
+local function wrap_names(space, names, wrap)
+    for _, name in ipairs(names) do
+        if space[name] then space[name] = wrap(space[name]) end
+    end
+end
+
+-- An effect that waits a few seconds is still that player's.
+local function keep_scope_in_timers()
+    local create, remove, reset = _G.CreateTimeEvent, _G.RemoveTimeEvent, _G.ResetTimeEvent
+    local function own(action)
+        return current == world and action or tostring(action) .. "@" .. current.key
+    end
+    _G.CreateTimeEvent = function(event, action, delay, fn, ...)
+        if current == world then return create(event, action, delay, fn, ...) end
+        local who = scope
+        return create(event, own(action), delay, function(...) return within(who, fn, ...) end, ...)
+    end
+    _G.RemoveTimeEvent = function(event, action)
+        remove(event, own(action))
+        if current ~= world then remove(event, action) end
+    end
+    _G.ResetTimeEvent = function(event, action, delay)
+        reset(event, own(action), delay)
+        if current ~= world then reset(event, action, delay) end
+    end
+end
+
+-- Installation
+
+local function find_modules()
+    for _, space in ipairs({ xr_effects, xr_conditions, task_functor, task_status_functor }) do
+        for name, fn in pairs(space) do
+            functor_module[name] = functor_module[name] or task_module(fn) or nil
+        end
+    end
+end
+
+local function mark(name, fn, variable)
+    local value, i = xrr_patch_common.upvalue(fn, variable)
+    assert(i, "no " .. variable)
+    marks[name] = {
+        is_table = type(value) == "table",
+        get = function() return (select(2, debug.getupvalue(fn, i))) end,
+        set = function(new_value) debug.setupvalue(fn, i, new_value) end,
+    }
+end
+
+local function spread_callbacks()
+    local callbacks = assert(xrr_patch_common.upvalue(axr_main.make_callback, "intercepts"), "no callbacks")
+    for save in pairs(callbacks.save_state) do
+        local name = task_module(save)
+        local fresh = name and state_of(save)
+        if fresh and next(fresh) then states[save] = copy(fresh) end
+    end
+    local skipped = { save_state = true, load_state = true, actor_on_first_update = true, on_game_load = true }
+    local found = {}
+    for event, functions in pairs(callbacks) do
+        for fn in pairs(skipped[event] and {} or functions) do
+            local name = task_module(fn)
+            if name then found[#found + 1] = { event, fn, name } end
+        end
+    end
+    local wrapped = {}
+    for _, item in ipairs(found) do
+        local event, fn, name = unpack(item)
+        wrapped[fn] = wrapped[fn] or spread(name, fn)
+        axr_main.callback_unset(event, fn)
+        axr_main.callback_set(event, wrapped[fn])
+    end
+    -- Modules also come and go while the world runs.
+    local set, unset = axr_main.callback_set, axr_main.callback_unset
+    axr_main.callback_set = function(event, fn, ...)
+        local name = not skipped[event] and task_module(fn)
+        if name then wrapped[fn] = wrapped[fn] or spread(name, fn) end
+        return set(event, name and wrapped[fn] or fn, ...)
+    end
+    axr_main.callback_unset = function(event, fn)
+        return unset(event, not skipped[event] and wrapped[fn] or fn)
+    end
+    return #found
+end
+
+-- On the world's first update, after all other patches.
+function install()
+    local manager = task_manager.CRandomTask
+    find_modules()
+    mark("watched", manager.give_task, "task_watch")
+    mark("gathers", manager.task_complete, "_gathers")
+    mark("givers", task_objects.CGeneralTask.check_task, "_giver_sent")
+    mark("places", task_objects.CGeneralTask.check_task, "_target_pos_sent")
+    mark("skipped", axr_task_manager.drx_sl_generate_random_sl_task, "skipped_tasks")
+    local callbacks = spread_callbacks()
+    for name, fn in pairs(xr_effects) do
+        local owner = task_module(fn)
+        if owner then xr_effects[name] = spread(owner, fn) end
+    end
+    wrap_names(xr_effects, { "set_task_stage", "inc_task_stage", "dec_task_stage", "set_task_completed",
+        "set_task_failed", "set_active_task", "send_tip_task" }, by_id)
+    wrap_names(xr_conditions, { "check_task_stage", "has_task", "has_task_on_stage", "has_task_not_completed",
+        "task_giver_alive" }, by_id)
+    wrap_names(xr_conditions, { "is_a_task_giver" }, with_all)
+    local coordinator = xrr_patch_common.upvalue(sim_offline_combat.on_game_start, "coordinator")
+    RemoveTimeEvent("cycle", "ocs")
+    CreateTimeEvent("cycle", "ocs", 2, with_all(coordinator))
+    keep_scope_in_timers()
+
+    local update = manager.update
+    function manager:update()
+        local now = time_global()
+        if now < next_update or #stack > 0 then return end
+        next_update, union = now + PERIOD, nil
+        each(function(journal) return journal == world or next(journal.tasks) ~= nil end, function()
+            update(self)
+            if current ~= world then XrrSquad():UpdateTasks() end
+            for id in pairs(current.owners) do
+                if not rawget(current.tasks, id) then current.owners[id] = nil end
+            end
+        end)
+    end
+
+    world = new(WORLD, 0)
+    world.tasks = task_manager.get_task_manager().task_info
+    current = world
+    local modules_with_state = 0
+    for _ in pairs(states) do modules_with_state = modules_with_state + 1 end
+    log(string.format("[s3server] journals: %d callbacks, %d modules with a state", callbacks, modules_with_state))
+end
+
+-- Squads that change
+
+-- A module keeps its state by task, or has one state for its only task.
+local function move_state(id, from, to)
+    local used = modules_of(id)
+    for save, fresh in pairs(states) do
+        local name = task_module(save)
+        local source = from.states[save]
+        if source and used[name] and (name == "axr_task_manager" or not uses(to, name)) then
+            local target = to.states[save] or copy(fresh)
+            to.states[save] = target
+            for field, value in pairs(source) do
+                target[field] = target[field] or {}
+                if value[id] ~= nil then
+                    target[field][id], value[id] = value[id], nil
+                elseif name ~= "axr_task_manager" then
+                    target[field] = copy(value)
+                end
+            end
+        end
+    end
+end
+
+local function belongs(name, id)
+    return name == id or name:sub(1, #id + 1) == id .. "_"
+end
+
+local function move(id, from, to)
+    for _, kind in ipairs({ "vars", "times" }) do
+        for name, value in pairs(from[kind]) do
+            if belongs(name, id) then to[kind][name], from[kind][name] = value, nil end
+        end
+    end
+    move_state(id, from, to)
+    to.tasks[id], from.tasks[id] = from.tasks[id], nil
+    to.owners[id], from.owners[id] = from.owners[id], nil
+    for _, journal in ipairs({ from, to }) do
+        journal.marks.watched = nil
+        for _, name in ipairs({ "gathers", "givers", "places" }) do
+            if journal.marks[name] then journal.marks[name][id] = nil end
+        end
+    end
+    XrrSquad():MoveTask(id, from.index, to.index)
+end
+
+-- Without the failure that a cancelled task would bring.
+local function close(id, journal)
+    work(journal, journal.owners[id], function()
+        journal.tasks[id], journal.owners[id] = nil, nil
+        if db.actor:get_task(id, true) then db.actor:set_task_state(task.fail, id) end
+        for _, live in pairs(actor_vars()) do
+            for name in pairs(live) do
+                if type(name) == "string" and belongs(name, id) then live[name] = nil end
+            end
+        end
+    end)
+end
+
+-- id -> true for the tasks in progress of one journal.
+function tasks_of(key)
+    local result, journal = {}, journals[key]
+    if journal and journal ~= world then
+        for id, tsk in pairs(journal.tasks) do
+            if tsk.stage ~= 255 then result[id] = true end
+        end
+    end
+    return result
+end
+
+-- Sends the tasks of one journal to its players.
+function announce(key)
+    local journal = journals[key]
+    local who = journal and journal ~= world and reader(journal)
+    if not who then return end
+    work(journal, who, function()
+        for id in pairs(tasks_of(key)) do
+            local tsk = journal.tasks[id]
+            XrrAlife():SendGetTask(id, tsk.task_giver_id or 65535, tsk.stage or 0, tsk.current_target or 0,
+                                   tsk.current_title, tsk.current_descr)
+        end
+        XrrWorld():TouchWorldMData("multifetch_data")
+    end)
+end
+
+-- Every task follows the player who took it. Returns the keys of the journals that
+-- changed, and the tasks that a player gave up because the squad has the same one.
+function regroup()
+    assert(current == world, "not in the world's journal")
+    local moves, changed, merged = {}, {}, {}
+    for _, journal in pairs(journals) do
+        for id, owner in pairs(journal.owners) do
+            if rawget(journal.tasks, id) and key_of(owner) ~= journal.key then
+                moves[#moves + 1] = { id = id, from = journal, owner = owner }
+            end
+        end
+    end
+    for _, item in ipairs(moves) do
+        local to = journal_of(item.owner)
+        local own, theirs = item.from.tasks[item.id], rawget(to.tasks, item.id)
+        if theirs and own.stage ~= 255 and theirs.stage == 255 then
+            -- They only wait for the giver to offer it again.
+            close(item.id, to)
+            theirs = nil
+        end
+        if theirs then
+            close(item.id, item.from)
+            if own.stage ~= 255 then merged[#merged + 1] = { id = item.id, owner = item.owner } end
+        else
+            move(item.id, item.from, to)
+        end
+        changed[item.from.key], changed[to.key] = true, true
+    end
+    return changed, merged
+end
+
+-- The world's save
+
+local function save(m_data)
+    if not world then return end
+    within(WORLD, function()
+        local names = {}
+        for fn in pairs(states) do names[fn] = task_module(fn) end
+        local list = {}
+        for key, journal in pairs(journals) do
+            if journal ~= world and next(journal.tasks) then
+                local saved = { task_objects = {}, states = {} }
+                for _, field in ipairs({ "index", "owners", "vars", "times" }) do saved[field] = journal[field] end
+                for _, tsk in pairs(journal.tasks) do tsk:save_state(saved) end
+                for fn, state in pairs(journal.states) do saved.states[names[fn]] = state end
+                list[key] = saved
+            end
+        end
+        m_data[KEY] = { count = count, list = list, progress = XrrSquad():SaveProgress() }
+    end)
+end
+
+-- Before the first player can enter.
+function ready()
+    local saved = alife_storage_manager.get_state()[KEY] or { count = 0, list = {}, progress = "" }
+    local by_name, total = {}, 0
+    for fn in pairs(states) do by_name[task_module(fn)] = fn end
+    count = saved.count
+    XrrSquad():LoadProgress(saved.progress)
+    for key, item in pairs(saved.list) do
+        local journal = new(key, item.index)
+        journal.owners, journal.vars, journal.times = item.owners, item.vars, item.times
+        for name, state in pairs(item.states) do
+            if by_name[name] then journal.states[by_name[name]] = state end
+        end
+        -- The squads arrive after the world. Until then the key says it all.
+        work(journal, assert(select(2, next(item.owners)), "a journal without an owner"), function()
+            -- As the game itself loads a task: its functors wait for the actor.
+            local actor = db.actor
+            db.actor = nil
+            local ok, problem = pcall(function()
+                for id in pairs(item.task_objects) do
+                    local tsk = task_objects.CGeneralTask(id)
+                    if tsk:load_state(item) then
+                        journal.tasks[id] = tsk
+                        total = total + 1
+                    end
+                end
+            end)
+            db.actor = actor
+            if not ok then error(problem, 0) end
+        end)
+    end
+    log("[s3server] tasks with an owner: " .. total)
+end
+
+function start()
+    find_modules()
+    RegisterScriptCallback("save_state", save)
+end

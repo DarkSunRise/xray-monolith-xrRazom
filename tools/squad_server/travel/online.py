@@ -1,0 +1,409 @@
+"""An online world: logins, maps on demand, and recovery from any failure.
+
+Every map keeps running without this process. When it returns, or when a move or
+the database failed halfway, the same reconcile step brings a map and the
+database back together. Only a map that cannot do that is restarted.
+"""
+from dataclasses import dataclass, field
+import json
+from pathlib import Path
+import re
+import time
+
+from .common import require
+from .coordinator import Coordinator
+from .database import DatabaseLost
+from .host import HostFailed, Login, publish
+from .mapserver import MapServer
+from .store import CharacterStore
+from .worldclock import WorldClock
+
+CHARACTERS = 256     # XrrPeerDb::profile_limit, also counts who is offline
+LOGIN_SECONDS = 170  # the engine closes the connection after 180 s
+TRIP_SECONDS = 170   # the source withdraws an unanswered request after 180 s
+START_SECONDS = 300
+FAULTS = RuntimeError, OSError, ValueError  # of one map: no answer, a file, or a damaged save
+BACKUP_SECONDS = 24 * 3600
+ARRIVE_SECONDS = 60  # a player who was sent to a map may need that long to appear there
+
+
+@dataclass
+class Map:
+    level: str
+    start: str       # section of new_game_start_locations.ltx for its first start
+    folder: Path
+    port: int
+    server: MapServer = None
+    state: str = "stopped"  # stopped, starting, running, stopping
+    since: float = 0        # of that state
+    empty_since: float = 0
+    expects_until: float = 0  # somebody has been sent here
+    save_at: float = 0
+    failures: list = field(default_factory=list)
+
+
+@dataclass
+class Waiting:
+    """A player at the door of a map, held by its engine."""
+    where: Map
+    login: Login
+    until: float
+    checked: bool = False
+
+
+class World(Coordinator):
+    def __init__(self, root: Path, database, clock=time.monotonic):
+        config = json.loads((root / "world.json").read_text("utf-8"))
+        self.root, self.database = root, database
+        self.autosave = config.get("autosave_seconds", 300)
+        self.idle = config.get("idle_seconds", 900)
+        self.maps_at_once = config.get("maps_at_once", 10)
+        self.flags = config.get("server_flags", [])
+        self.maps = {}
+        for index, one in enumerate(config["maps"]):
+            require(re.fullmatch(r"[a-z0-9_]+", one["level"]) and re.fullmatch(r"[a-z0-9_]+", one["start"]),
+                    "invalid map in world.json")
+            self.maps[one["level"]] = Map(one["level"], one["start"], root / "maps" / one["level"],
+                                          config["port"] + index)
+        self.entry = next(iter(self.maps.values()))  # new characters begin here, and it never sleeps
+        self.waiting, self.trips = [], []
+        self.unborn = [one for one in self.maps.values() if not MapServer(one.folder, one.level, one.port).known()]
+        self.backup_at = 0
+        self.lost = self.closing = False  # the database, and the whole world
+        self.time = WorldClock(clock)
+        super().__init__(CharacterStore(database.sql), CHARACTERS, clock)
+
+    # Maps.
+    def _set(self, one: Map, state):
+        one.state, one.since = state, self.clock()
+        print(one.level, state, flush=True)
+
+    def _room(self):
+        """Stop an empty map when another one needs its memory."""
+        active = [one for one in self.maps.values() if one.state != "stopped"]
+        if len(active) < self.maps_at_once:
+            return True
+        if not any(one.state == "stopping" for one in active):
+            empty = [one for one in active if self._unused(one)]
+            if empty:
+                self._stop(min(empty, key=lambda one: one.empty_since))
+        return False
+
+    def _unused(self, one: Map):
+        return (one.state == "running" and one is not self.entry and one.server.count_players() == 0 and
+                self.clock() >= one.expects_until and
+                not any(waiting.where is one for waiting in self.waiting) and
+                not any(leaving.target is one.server for leaving in self.leaving) and
+                not any(trip.level == one.level for _, trip, _ in self.trips))
+
+    def _start(self, one: Map):
+        """Start a map that somebody needs. Repeated calls do nothing."""
+        now = self.clock()
+        one.failures = [at for at in one.failures if now - at < 600]
+        if one.state != "stopped" or len(one.failures) >= 3 or not self._room():
+            return
+        one.server = MapServer(one.folder, one.level, one.port)
+        try:
+            known = one.server.launch(one.start, self.flags)
+        except FAULTS as error:
+            print(one.level, "could not start:", error, flush=True)
+            one.failures.append(now)
+            one.server.kill()
+            return
+        self._set(one, "starting")
+        print(one.level, "continues" if known else "is a new world", "port", one.port, flush=True)
+
+    def _ready(self, one: Map):
+        self.hosts.pop(one.level, None)
+        self.attach(one.server)
+        one.server.save()  # a new world has none yet
+        self._running(one)
+
+    def _create(self):
+        """A first start takes minutes, longer than a player waits at an exit. Do it ahead."""
+        self.unborn = [one for one in self.unborn if one.state != "running" and len(one.failures) < 3]
+        if self.unborn and all(one.state in ("stopped", "running") for one in self.maps.values()):
+            self._start(self.unborn[0])
+
+    def _running(self, one: Map):
+        one.server.saved()
+        one.empty_since = self.clock()
+        one.save_at = self.clock() + self.autosave
+        self._set(one, "running")
+
+    def open_gates(self, host):
+        """Each login opens its own gate."""
+
+    def _stop(self, one: Map):
+        one.server.ask_to_stop()
+        self._set(one, "stopping")
+
+    def _store(self, one: Map):
+        """Copy what the map has just saved to the database."""
+        for profile in one.server.characters().values():
+            self.store.checkpoint(one.server.boot, profile)
+        one.save_at = self.clock() + self.autosave
+
+    def _stopped(self, one: Map):
+        clean = one.server.finish()
+        self.hosts.pop(one.level, None)
+        self._set(one, "stopped")
+        if not clean:  # the server only ends after a confirmed save, so nothing is lost
+            print(one.level, "did not stop cleanly", flush=True)
+        self._store(one)
+
+    def _failed(self, one: Map, why):
+        """Give up on this process. Its characters continue from the last confirmed save."""
+        print(one.level, "failed:", why, flush=True)
+        one.failures.append(self.clock())
+        if one.state != "running" and one.state != "stopping":
+            one.server.kill()  # it takes no commands yet, and nobody has played there
+        elif one.server.alive():
+            try:
+                one.server.ask_to_stop()
+                one.server.finish()
+            except FAULTS:
+                one.server.kill()
+        self.hosts.pop(one.level, None)
+        self.leaving = [each for each in self.leaving if one.server not in (each.source, each.target)]
+        self.waiting = [each for each in self.waiting if each.where is not one]
+        self._set(one, "stopped")
+        if one.server.players and not self.closing:
+            self._start(one)  # they are already trying to come back
+
+    def _tend(self, one: Map):
+        """What is due for one map, whatever happens to the others."""
+        now = self.clock()
+        if one.state == "stopped":
+            if one is self.entry:
+                self._start(one)
+        elif one.state == "stopping":
+            if not one.server.alive() or now - one.since > 60:
+                self._stopped(one)
+        elif not one.server.alive():
+            raise HostFailed(one.server, "the process ended")
+        elif one.state == "starting":
+            if one.server.started():
+                self._ready(one)
+            elif now - one.since > START_SECONDS:
+                raise HostFailed(one.server, "did not start in time")
+        else:
+            report = one.server.clock_report()
+            if report and self.time.hear(report):
+                one.server.set_clock(self.time.told())
+            if one.server.saved():  # after its last player left
+                one.server.commit()
+                self._store(one)
+            if one.server.count_players():
+                one.empty_since = now
+                if now >= one.save_at:
+                    one.server.save()
+                    self._store(one)
+            elif now - one.empty_since > self.idle and self._unused(one):
+                self._stop(one)
+
+    def emission(self, seconds):
+        """The owner does not want to wait for the next one."""
+        if self.time.at is None:
+            print("no map has told the time yet", flush=True)
+            return
+        self.time.hasten("emission", seconds)
+        self._tell(lambda server: server.set_clock(self.time.told()))
+        print("the next emission begins at", self.time.due("emission"), flush=True)
+
+    def say(self, text):
+        print("to everybody:", text, flush=True)
+        self._tell(lambda server: server.count_players() and server.say(text))
+
+    def _tell(self, action):
+        for one in self._running_maps():
+            try:
+                action(one.server)
+            except FAULTS as error:
+                self._failed(one, error)
+
+    # Logins.
+    def _verdict(self, one: Waiting):
+        """What to tell a player at the door, or nothing while that has to wait."""
+        login = one.login
+        if any(each.trip.netid == login.netid for each in self.leaving):
+            return None  # between two maps
+        if not one.checked:
+            result = self.store.login(login.netid, login.nickname, login.key)
+            if result != "ok":
+                return "st_s3_login_" + result
+            one.checked = True
+        level = self.store.location(login.netid) or self.entry.level
+        home = self.maps.get(level)
+        if home is one.where:
+            return "open"
+        if home and home.state == "running":
+            return f"s3_goto:{home.port}"
+        if home:
+            self._start(home)
+            return None
+        return "st_s3_login_nomap"  # its map is no longer part of this world
+
+    def _logins(self):
+        for one in self._running_maps():
+            self.waiting += [Waiting(one, login, self.clock() + LOGIN_SECONDS) for login in one.server.logins()]
+        for one in list(self.waiting):
+            verdict = self._verdict(one)
+            if verdict is None and self.clock() < one.until:
+                continue
+            self.waiting.remove(one)
+            if one.where.state != "running":
+                continue  # the connection ended with its map
+            verdict = verdict or "st_s3_login_timeout"
+            if verdict == "open" and not one.where.server.players and self.time.told():
+                one.where.server.set_clock(self.time.told())  # it stood still
+            for each in self.maps.values():
+                if verdict == f"s3_goto:{each.port}" or verdict == "open" and each is one.where:
+                    each.expects_until = self.clock() + ARRIVE_SECONDS
+            done = one.where.server.answer_login(one.login.connection, verdict)
+            print(one.where.level, "login", one.login.nickname, verdict if done else "gone", flush=True)
+            if not done and verdict == "open":
+                # Still there, but this map knows the account by another name.
+                one.where.server.answer_login(one.login.connection, "st_s3_login_renamed")
+
+    def _running_maps(self):
+        return [one for one in self.maps.values() if one.state == "running"]
+
+    # Trips to a map that is not running yet.
+    def _request(self, source, trip):
+        target = self.maps.get(trip.level)
+        if target and target.state != "running":
+            self._start(target)
+            self.trips.append((source, trip, self.clock() + TRIP_SECONDS))
+        else:
+            super()._request(source, trip)
+
+    def _trips(self):
+        for one in list(self.trips):
+            self.trips.remove(one)  # first, so that a failing map takes only its own along
+            source, trip, until = one
+            if not source.alive():
+                continue
+            if self.maps[trip.level].state == "running" or self.clock() >= until:
+                Coordinator._request(self, source, trip)
+            else:
+                self._start(self.maps[trip.level])
+                self.trips.append((source, trip, until))
+
+    # The whole world.
+    def _repair(self, *levels):
+        """Settle the ownership of maps that keep running after a move or the database failed."""
+        self.store.cancel_moves()
+        for one in self._running_maps():
+            if levels and one.level not in levels:
+                continue
+            try:
+                one.server.save()
+                self.reconcile(one.server)
+            except FAULTS as error:
+                self._failed(one, error)
+
+    def _cross(self, party):
+        source, target = party[0].source, party[0].target
+        try:
+            crossing = super()._cross(party)
+            self.maps[target.level].expects_until = self.clock() + ARRIVE_SECONDS
+            return crossing
+        except FAULTS as error:
+            print("a move failed halfway:", error, flush=True)
+            self._repair(source.level, target.level)
+
+    def resume(self):
+        """Continue with the maps that an earlier coordinator left running."""
+        for one in self.maps.values():
+            one.server = MapServer.adopt(one.folder, one.level, one.port)
+            if not one.server:
+                continue
+            print(one.level, "still runs", flush=True)
+            try:
+                require(one.server.started(), "was not ready when the coordinator stopped")
+                self.hosts[one.level] = one.server
+                self._running(one)
+            except FAULTS as error:
+                self._failed(one, error)
+        self._repair()
+        squads = self.store.squads()
+        self._tell(lambda server: server.share_squads(squads))
+
+    def _reconnect(self):
+        """One attempt. The owner can stop the world between two."""
+        try:
+            self.database.open()
+            self._repair()
+            self.lost = False
+        except (DatabaseLost, *FAULTS) as error:
+            print(error, flush=True)
+            time.sleep(5)
+
+    def step(self):
+        """One round. Never ends the world because of one map."""
+        if self.lost:
+            return self._reconnect()
+        try:
+            self._round()
+        except DatabaseLost:
+            print("the database is gone, waiting for it", flush=True)
+            self.lost = True
+
+    def _round(self):
+        try:
+            if self.clock() >= self.backup_at:
+                self.backup_at = self.clock() + BACKUP_SECONDS
+                self.database.backup(self.root / "backups")
+            for one in self.maps.values():
+                try:
+                    self._tend(one)
+                except FAULTS as error:
+                    self._failed(one, error)
+            self._create()
+            self._logins()
+            self._trips()
+            self.poll()
+        except HostFailed as error:
+            self._failed(next(one for one in self.maps.values() if one.server is error.host), error)
+        except FAULTS as error:
+            # Not the fault of one map. Everybody keeps playing while it is settled.
+            print("unexpected:", error, flush=True)
+            self._repair()
+
+    def close(self):
+        """Save and stop every map. What the database misses now it gets at the next start."""
+        self.closing = True
+        for one in self.waiting:
+            if one.where.state == "running":
+                try:
+                    one.where.server.answer_login(one.login.connection, "st_s3_login_closing")
+                except FAULTS as error:
+                    self._failed(one.where, error)
+        for one in self.maps.values():
+            if one.state == "starting":
+                one.server.kill()  # nobody has played there since its confirmed save
+                self._set(one, "stopped")
+            elif one.state == "running":
+                try:
+                    self._stop(one)
+                except FAULTS as error:
+                    self._failed(one, error)
+        for one in self.maps.values():
+            if one.state == "stopping":
+                try:
+                    self._stopped(one)
+                except DatabaseLost as error:
+                    print(one.level, "is saved, but not in the database yet:", error, flush=True)
+                except FAULTS as error:
+                    self._failed(one, error)
+
+    def status(self):
+        known = self.time.at is not None
+        return {"time": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "zone_time": str(self.time.now()) if known else None,
+                "next": {event: str(self.time.due(event)) for event in self.time.schedules},
+                "waiting": len(self.waiting),
+                "maps": [{"level": one.level, "port": one.port, "state": one.state,
+                          "players": one.server.players if one.state == "running" else 0}
+                         for one in self.maps.values()]}

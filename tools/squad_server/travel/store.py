@@ -2,8 +2,9 @@
 
 The store holds the write lease (epoch and revision) for every character it has
 seen. It never re-reads a lease before a write, so a write based on an older
-state is rejected by SQL. A coordinator without a lease cannot take one over.
+state is rejected by SQL. Only take_over replaces leases, with a higher epoch.
 """
+import hashlib
 from pathlib import Path
 import re
 from typing import NamedTuple
@@ -49,6 +50,7 @@ class CharacterStore:
         """execute(sql) runs one script and returns unaligned, tuples-only text."""
         self._execute = execute
         self._leases = {}
+        self._stored = {}  # netid -> the lease and record of the last checkpoint
 
     def _sql(self, statement):
         try:
@@ -61,6 +63,35 @@ class CharacterStore:
         require(re.fullmatch(r"[a-z0-9_]+", level), "invalid level name")
         self._sql(f"INSERT INTO s3.instance VALUES ({int(boot)},'{level}',{int(capacity)});")
 
+    def take_over(self, boot: int) -> dict[int, bool]:
+        """Give this process whoever belongs to its map. False marks a character that no
+        save of the map has yet, so its only copy is the record here."""
+        rows = [row.split("|") for row in self._sql(f"SELECT * FROM s3.take_over({int(boot)});").splitlines()]
+        for netid, *lease, _ in rows:
+            self._leases[int(netid) % 2**64] = Lease(*map(int, lease))
+        return {int(row[0]) % 2**64: row[4] == "t" for row in rows}
+
+    def settle(self, boot: int):
+        """The owner has saved every character that it has accepted."""
+        self._sql(f"UPDATE s3.character SET settled=true WHERE owner_boot={int(boot)} AND NOT settled;")
+
+    def cancel_moves(self):
+        """Nobody finishes the moves of a coordinator that is gone. The source still has them."""
+        self._sql("SELECT s3.finish_move(ticket,target_boot,false) FROM s3.handoff WHERE state='prepared';")
+
+    def login(self, netid: int, nickname: str, key: str) -> str:
+        digest = hashlib.sha256(bytes.fromhex(key)).digest()
+        return self._sql(f"SELECT s3.login({_identity(netid, nickname)},{_bytea(digest)});")
+
+    def location(self, netid: int) -> str:
+        """The map of a character, or nothing for a new one."""
+        return self._sql("SELECT i.location FROM s3.character c JOIN s3.instance i ON i.boot_id=c.owner_boot "
+                         f"WHERE c.account_id={account(netid)};")
+
+    def record(self, netid: int) -> Profile:
+        return Profile(bytes.fromhex(self._sql("SELECT encode(record,'hex') FROM s3.character "
+                                               f"WHERE account_id={account(netid)};")))
+
     def lease(self, netid: int) -> Lease:
         return self._leases[netid]
 
@@ -68,6 +99,8 @@ class CharacterStore:
         """Store what the owning world saved. The first checkpoint enrolls a character."""
         identity = _identity(profile.netid, profile.nickname)
         lease = self._leases.get(profile.netid)
+        if lease and self._stored.get(profile.netid) == (lease, profile.record):
+            return
         if lease is None:
             row = self._sql(f"SELECT * FROM s3.enroll({identity},{int(boot)},{_bytea(profile.record)});")
             if not row:
@@ -80,6 +113,7 @@ class CharacterStore:
                 raise StaleOwner("character belongs to another world")
             lease = lease._replace(revision=int(revision))
         self._leases[profile.netid] = lease
+        self._stored[profile.netid] = lease, profile.record
 
     def prepare(self, ticket: UUID, netid: int, source: int, target: int) -> Profile:
         lease = self._leases[netid]

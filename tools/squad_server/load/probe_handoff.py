@@ -8,6 +8,7 @@ import subprocess
 from uuid import UUID
 
 from postgres_lab import PostgresLab, require, wait_for
+from travel.store import CharacterStore
 
 
 def race(lab, first, second, expected):
@@ -62,6 +63,27 @@ def save(actor, boot, epoch, revision, record):
 
 def join(account, leader, limit=3):
     return f"SELECT s3.join_squad({account},'P{account}',{leader},'P{leader}',{limit});"
+
+
+def logins(lab):
+    store, key, other = CharacterStore(lab.sql), "0a" * 32, "0b" * 32
+    require(store.login(2**64 - 7, "Newcomer", key) == "ok", "first login")
+    require(store.login(2**64 - 7, "Newcomer", other) == "key", "a stolen account number is enough")
+    require(store.login(70, "nEWCOMER", key) == "taken", "a name was given twice")
+    require(store.login(2**64 - 7, "Renamed", key) == "ok", "a free name was refused")
+    require(store.login(70, "Newcomer", other) == "ok", "a released name stayed taken")
+    require(store.login(70, "Renamed", other) == "taken", "renamed to a taken name")
+    lab.sql("INSERT INTO s3.instance VALUES (40,'bar',8);")
+    lab.expect("SELECT count(*) FROM s3.enroll(70,'Newcomer',40,'x');", "1")
+    require(store.login(70, "Another", other) == "renamed", "a character changed its name")
+    # The map may save the character only after the player has tried another name.
+    require(store.login(71, "First", key) == "ok" and store.login(71, "Second", key) == "ok", "a free name was refused")
+    lab.expect("SELECT count(*) FROM s3.enroll(71,'First',40,'x');", "1")
+    require(store.login(71, "Second", key) == "renamed", "a character changed its name")
+    require(store.login(71, "First", key) == "ok", "a character lost its player")
+    lab.expect("SELECT count(*) FROM s3.account WHERE encode(key_hash,'hex') IN "
+               f"('{key}','{other}');", "0")
+    print("PASS logins need the key of the account, and names stay unique")
 
 
 def squads(lab):
@@ -121,6 +143,29 @@ def exercise(lab):
     lab.expect("SELECT character_id,owner_boot,epoch,revision,encode(record,'escape'),pending IS NULL "
                "FROM s3.character ORDER BY 1;",
                "1|10|5|1|played|t\n2|10|3|0|start2|t\n3|10|1|0|start3|t")
+    # Cordon stops and starts again, while one of its players is on the way.
+    lab.sql("INSERT INTO s3.instance VALUES (11,'cordon',8);")
+    lab.expect(prepare(6, 3, 20), "prepared")
+    lab.expect("SELECT character_id,epoch,revision,settled FROM s3.take_over(11) ORDER BY 1;", "1|6|1|f\n2|4|0|t")
+    lab.expect(save(1, 10, 5, 1, "late"), "-1")
+    lab.expect(save(1, 11, 6, 1, "restarted"), "2")
+    # Its last save still has the player who is on the way, or has arrived elsewhere.
+    store = CharacterStore(lab.sql)
+    lab.expect(finish(6, 20), "accepted")
+    accounts = [int(row) % 2**64 for row in lab.sql("SELECT account_id FROM s3.character ORDER BY character_id;").split()]
+    require([store.location(one) for one in accounts] == ["cordon", "cordon", lab.sql("SELECT location FROM s3.instance WHERE boot_id=20;")]
+            and store.location(2**63 + 5) == "", "wrong map for a character")
+    # The accepted characters have no save yet. Their record is the only copy.
+    require(store.take_over(20) == {accounts[2]: False}, "an unsaved arrival looks saved")
+    store.settle(20)
+    require(store.take_over(20) == {accounts[2]: True} and store.take_over(11) ==
+            {accounts[0]: False, accounts[1]: True}, "settled the wrong map")
+    lab.expect(prepare(7, 2, 20, 4, 0, 11), "stale")
+    lab.expect(prepare(7, 2, 20, 5, 0, 11), "prepared")
+    store.cancel_moves()
+    lab.expect("SELECT count(*) FROM s3.handoff WHERE state='prepared';", "0")
+    require(set(store.take_over(11)) == set(accounts[:2]), "a cancelled move lost its character")
+    print("PASS a restarted map takes over its own characters only")
     print("PASS return trip, duplicates, stale saves, retries, cancellation, rollback and capacity")
 
 
@@ -130,3 +175,4 @@ if __name__ == "__main__":
     with PostgresLab(parser.parse_args().context).running() as database:
         exercise(database)
         squads(database)
+        logins(database)

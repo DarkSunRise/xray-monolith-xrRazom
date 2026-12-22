@@ -1,0 +1,57 @@
+-- Roads between maps, which GAMMA opens one by one: guides sell them, tasks show
+-- them. The co-op keeps them in the world of the host, but here the next map is
+-- another world. So they belong to the character and travel with it. Whoever is
+-- on the same map and in the same squad hears of a new one.
+local KEY = "s3_roads"  -- "map map,map map"
+local known = {}
+
+local function remember(from, to)
+    local road = from < to and from .. " " .. to or to .. " " .. from
+    if known[road] then return end
+    known[road] = true
+    local all = {}
+    for one in pairs(known) do all[#all + 1] = one end
+    XrrPlayers():SetPeerVar(KEY, table.concat(all, ","))
+end
+
+-- The roads that everybody of this faction knows from the start.
+local function common(apply)
+    mlr_utils.save_var("routes_faction", (db.actor:character_community():gsub("^actor_", "")))
+    for _, road in ipairs(txr_routes.list_map(false, true, true)) do
+        for _, exit in ipairs(txr_routes.get_route(road[1], road[2])) do
+            if txr_routes.scan_route(exit) then apply(road[1], road[2], true) end
+        end
+    end
+end
+
+local function begin()
+    if not XrrPeering or not XrrNet():IsConnected() or XrrNet():JoinSettling() then return end
+    UnregisterScriptCallback("actor_on_update", begin)
+    local apply, announce = OnRouteOpened, txr_routes.open_route
+    common(apply)
+    for from, to in XrrPlayers():GetPeerVar(KEY):gmatch("([%w_]+) ([%w_]+)") do
+        known[from .. " " .. to] = true
+        apply(from, to, true)
+    end
+    txr_routes.open_route = function(from, to, silent)
+        announce(from, to, silent)
+        remember(from, to)
+    end
+    _G.OnRouteOpened = function(from, to, silent)
+        apply(from, to, silent)
+        remember(from, to)
+    end
+end
+
+-- The world itself knows no roads. What a task opens here goes to its squad.
+function start_host()
+    txr_routes.open_route = function(from, to, silent) XrrPda():SendRouteOpened(from, to, silent == true) end
+    _G.xrr_collect_open_routes = function() return { opened_routes = false, routes = {} } end
+end
+
+function on_game_start()
+    local args = " " .. command_line() .. " "
+    if args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s") then
+        RegisterScriptCallback("actor_on_update", begin)
+    end
+end

@@ -1,0 +1,53 @@
+-- Work that can be done. Every map has a simulation of its own, so somebody or
+-- something that a task points to on another map does not exist for the players
+-- who go there. A map only gives out work within itself.
+--
+-- GAMMA's task modules already ask blacklist_helper which maps to leave out. Here
+-- they get an answer of our own. A name in a module's space hides the global one.
+local PICKERS = { "tasks_assault", "tasks_bounty", "tasks_measure", "tasks_agent_rescue", "tasks_intercept_artifact",
+                  "tasks_fate", "tasks_stash" }
+local ANYWHERE = 5  -- a scan mode: near and far, within what the list of maps allows
+
+-- Tasks about another map by nature.
+local AWAY = { on_init_delivery_task = true, dispatch_nta_stash_task_details = true }
+
+local here
+
+local function with(space, own)
+    return setmetatable(own, { __index = space })
+end
+
+local offered = {}
+local function can_be_done(id)
+    if offered[id] == nil then
+        local ini = task_manager.task_ini
+        local map = ini:r_string_ex(id, "status_functor_level")
+        local effect, params = (ini:r_string_ex(id, "on_job_descr") or ""):match("=([%w_]+)%(([^)]*)")
+        offered[id] = not (map and map ~= here or AWAY[effect] or
+                           effect == "on_init_fate_task" and not (params .. ":"):find(":" .. here .. ":", 1, true))
+    end
+    return offered[id]
+end
+
+function offer(id)
+    offered[id] = true
+end
+
+function install()
+    here = level.name()
+    local elsewhere = setmetatable({}, { __index = function(_, map) return map ~= here end })
+    local helper = with(blacklist_helper, {
+        ShouldBlacklistNorth = function() return true end,
+        GetNorthernMaps = function() return elsewhere end,
+        GetMcmDropdownValue = function() return ANYWHERE end,
+    })
+    for _, name in ipairs(PICKERS) do _G[name].blacklist_helper = helper end
+    tasks_intercept_artifact.nta_utils = with(nta_utils, { southern_maps = { here } })
+    -- It insists on another map than the one it is asked on.
+    tasks_stash.level = with(level, { name = function() return "" end })
+
+    local allowed = xr_conditions.has_completed_task_prerequisites
+    xr_conditions.has_completed_task_prerequisites = function(actor, npc, p)
+        return (not p[1] or can_be_done(p[1])) and allowed(actor, npc, p)
+    end
+end

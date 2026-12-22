@@ -1,0 +1,49 @@
+-- The original co-op sleeps, travels and passes time as one party. In a lasting
+-- world everybody does that alone, and the clock belongs to all of them.
+local args = " " .. command_line() .. " "
+local online = args:find("%s%-s3_online%s")
+local server = args:find("%s%-s3_server%s")
+local installed = false
+
+local function client()
+    -- Nobody has to gather first. The server does not move anybody else.
+    xrr_group_action.veto_if_ungathered = function() return false end
+    -- The co-op already has a rest that leaves the clock alone, for a forced sleep.
+    local dialog = ui_sleep_dialog.UISleep
+    local press = dialog.OnButtonSleep
+    dialog.OnButtonSleep = function(self, ...)
+        self.forced = self.forced or self.time_track:GetIValue()
+        return press(self, ...)
+    end
+    -- The owner's own words, or a string of ours with a number.
+    xrr_script_event.register("s3_say", function(text, sender)
+        if sender ~= "host" then return end
+        local id, number = text:match("^(st_s3_[%w_]+) (%d+)$")
+        if id then text = string.format(game.translate_string(id), tonumber(number)) end
+        log("[s3online] the owner says: " .. text)
+        news_manager.send_tip(db.actor, text, nil, nil, 15000)
+    end)
+    -- Where the server wants a new character to begin.
+    xrr_script_event.register("s3_place", function(text, sender)
+        local x, y, z = text:match("^(%S+) (%S+) (%S+)$")
+        if sender == "host" then
+            db.actor:set_actor_position(vector():set(tonumber(x), tonumber(y), tonumber(z)))
+        end
+    end)
+end
+
+function on_game_start()
+    if not online then return end
+    -- After every patch of the co-op, which installs from the same callback.
+    RegisterScriptCallback("actor_on_first_update", function()
+        if installed then return end
+        installed = true
+        if server then
+            _G.OnPeerSleepRequest = function() end
+            -- An anomaly throws one player hours ahead. It would starve everybody else.
+            xrr_patch_drx_da.host_apply_flash_time = function() end
+        else
+            client()
+        end
+    end)
+end

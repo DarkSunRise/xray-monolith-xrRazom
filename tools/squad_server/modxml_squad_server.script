@@ -2,8 +2,9 @@
 -- The engine needs a local actor for A-Life and the GAMMA scripts.
 local args = " " .. command_line() .. " "
 local enabled = args:find("%s%-s3_server%s") ~= nil
-local travel = args:find("%s%-s3_bench%s") and args:find("%s%-s3_travel%s")
-local ingame = enabled and travel and args:find("%s%-s3_ingame%s")
+local online = args:find("%s%-s3_online%s")  -- a map of a lasting world, run by travel/service.py
+local travel = online or args:find("%s%-s3_bench%s") and args:find("%s%-s3_travel%s")
+local ingame = enabled and (online or travel and args:find("%s%-s3_ingame%s"))
 local slot = "s3_world"
 local load_slot = args:match("%s%-s3_load%s+([%w_]+)%s")
 local new_game = args:find("%s%-s3_new%s") ~= nil
@@ -63,11 +64,9 @@ local function on_menu()
         put("faction", "stalker")
         put("loadout", "wpn_pm,medkit,bandage,bread,bolt,wpn_knife")
         put("money", 1000)
-        -- Optional second QA world. This is a separate campaign, never a
-        -- change to the active level or the normal dedicated start point.
+        -- A section of new_game_start_locations.ltx. Each map is a campaign of its own.
         local bar = args:find("%s%-s3_bench%s") and args:find("%s%-s3_bar%s")
-        local garbage = travel and args:find("%s%-s3_garbage%s")
-        put("map", garbage and "train_hangar" or bar and "lodging_house" or "rookie_village")
+        put("map", args:match("%s%-s3_start%s+([%w_]+)%s") or bar and "lodging_house" or "rookie_village")
         config:save()
         event("starting new")
         ui_main_menu.main_menu.StartGame({})
@@ -89,6 +88,14 @@ local function on_menu()
     end
 end
 
+-- From the owner of the world to everybody here.
+local function say()
+    local file = io.open(path("s3-say.txt"), "r")
+    xrr_script_event.send("s3_say", nil, file:read("*a"))
+    file:close()
+    event("say ok")
+end
+
 local function read_command()
     local file = io.open(path("s3-command.txt"), "r")
     if not file then return end
@@ -100,6 +107,8 @@ local function read_command()
     if not clear then return end
     clear:close()
     if cmd == "save" or cmd == "stop" then return cmd end
+    if online and cmd == "say" then return say() end
+    if online and (s3_login_host.command(line) or s3_clock_host.command(line)) then return end
     if ingame and s3_squad_host.command(line) then return end
     if travel then
         local op, ok = s3_travel_host.command(line)
@@ -170,6 +179,7 @@ local function tick()
         save_after = now + 4000
     end
     if ingame then s3_travel_host.poll(now) end
+    if online then s3_clock_host.poll(now) end
     if pending then
         if complete(pending.before) then
             event("saved " .. slot)
@@ -191,7 +201,8 @@ local function tick()
     if request ~= "stop" then request = read_command() or request end
     if not request and idle_at and now >= idle_at and count == 0 then
         -- C++ also checks for sockets still handshaking, and wakes on connect or command.
-        idle_at = nil
+        -- Nothing runs here while it is idle. Try again if it woke for a player who went elsewhere.
+        idle_at = now + 5000
         exec_console_cmd("s3_idle")
     end
     if not request or now < save_after or not db.actor:alive() then return end
@@ -221,9 +232,15 @@ function on_game_start()
             accepting = function() return ready and not quitting end,
         })
     end
+    if online then
+        s3_login_host.start({ event = event, path = path })
+        s3_clock_host.start({ event = event })
+        s3_start_host.start()
+    end
     if ingame then
         s3_squad_host.start({ event = event, path = path })
         s3_quest_host.start()
+        s3_world_host.start()
     end
     RegisterScriptCallback("actor_on_first_update", first_update)
     RegisterScriptCallback("actor_on_update", tick)

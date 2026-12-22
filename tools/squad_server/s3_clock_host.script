@@ -1,0 +1,60 @@
+-- The clock of a lasting world and its next emission and psi storm, which all
+-- maps share. A map without players stands still, so the coordinator moves it
+-- forward. Each map runs an emission by itself when the shared time comes.
+local event
+local report_at = 0
+
+-- GAMMA never holds them here: it draws the next one as soon as one is due.
+local function calm()
+    local name = level.name()
+    return level_weathers.valid_levels[name] ~= true or name == "l13_generators" or name == "l11_hospital"
+end
+
+local function text(time)
+    local Y, M, D, h, m, s = time:get(0, 0, 0, 0, 0, 0, 0)
+    return string.format("%04d-%02d-%02dT%02d:%02d:%02d", Y, M, D, h, m, s)
+end
+
+local function parse(value)
+    local time = game.CTime()
+    local Y, M, D, h, m, s = value:match("^(%d+)-(%d+)-(%d+)T(%d+):(%d+):(%d+)$")
+    time:set(tonumber(Y), tonumber(M), tonumber(D), tonumber(h), tonumber(m), tonumber(s), 0)
+    return time
+end
+
+local function managers()
+    return surge_manager.get_surge_manager(), psi_storm_manager.get_psi_storm_manager()
+end
+
+local function report()
+    local surge, psi = managers()
+    if not (surge.last_surge_time and surge._delta and psi.last_psi_storm_time and psi._delta) then return end
+    event(string.format("clock %s %.1f %s %d %s %d%s", text(game.get_game_time()),
+        level.get_time_factor(), text(surge.last_surge_time), surge._delta,
+        text(psi.last_psi_storm_time), psi._delta, calm() and " calm" or ""))
+end
+
+function command(line)
+    local now, last_surge, surge_delta, last_psi, psi_delta =
+        line:match("^clock (%S+) (%S+) (%d+) (%S+) (%d+)$")
+    if not now then return false end
+    local surge, psi = managers()
+    if not surge.started and not psi.started then
+        surge.last_surge_time, surge._delta = parse(last_surge), tonumber(surge_delta)
+        psi.last_psi_storm_time, psi._delta = parse(last_psi), tonumber(psi_delta)
+        local behind = math.floor(parse(now):diffSec(game.get_game_time()) / 60)
+        if behind > 0 then level.change_game_time(0, 0, behind) end
+    end
+    event("clock ok")
+    return true
+end
+
+function poll(now)
+    if now < report_at then return end
+    report_at = now + 30000
+    report()
+end
+
+function start(options)
+    event = options.event
+end

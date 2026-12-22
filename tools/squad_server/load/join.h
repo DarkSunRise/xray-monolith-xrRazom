@@ -11,3 +11,4 @@ void join_profile(const std::string& path);
 void join_connect(Peer&, uint64_t now_ms);
 void join_receive(Peer&, const uint8_t* data, size_t n, uint64_t now_ms);
 void join_tick(Peer&, uint64_t now_ms);
+void join_leave(const Peer&);  // for another map, its IDs are free again

@@ -1,9 +1,11 @@
 -- Server half of character travel. modxml_squad_server starts it on travel
--- hosts. Validates exits, then follows the coordinator's local commands.
+-- hosts. Validates exits, then follows the coordinator's local commands. The
+-- game itself may also send a player to a point of another map, without an exit.
 local event, file_path, accepting
 local ingame = false
 local trips = {}     -- LAN identity -> its only departure
-local arrivals = 0
+local arrivals, sent = 0, 0
+local denied_at = {}  -- LAN identity -> its last refusal
 
 local function report(state, trip)
     event("travel " .. state .. " " .. trip.nick .. " " .. trip.nonce)
@@ -15,11 +17,27 @@ end
 
 local function deny(trip)
     if trips[trip.id] == trip then trips[trip.id] = nil end
-    if trip.file then os.remove(trip.file) end
-    if connected(trip) then
+    denied_at[trip.id] = time_continual()
+    if connected(trip) and not trip.on_denied then
         xrr_script_event.send("s3_route", trip.id, trip.nonce .. " denied")
     end
     report("denied", trip)
+    if trip.on_denied and connected(trip) then trip.on_denied() end
+end
+
+-- on_denied replaces the message to the player. Nonces of the server start with 0.
+function send(id, conn, destination, x, y, z, on_denied)
+    local current = trips[id]
+    if current and current.conn == conn then return end
+    if current then deny(current) end
+    if not on_denied and time_continual() < (denied_at[id] or -2000) + 2000 then return end
+    sent = sent + 1
+    trips[id] = {
+        id = id, conn = conn, nick = XrrPlayers():PeerNickByNetid(id), nonce = "0" .. sent, on_denied = on_denied,
+        level = destination, place = string.format(" %.3f %.3f %.3f", x, y, z),
+        check_at = time_continual() + (on_denied and 4000 or 0),  -- its first items are on their way
+        ready_by = time_continual() + 20000,
+    }
 end
 
 -- Only the request nonce crosses from the client. The event dispatcher supplies
@@ -66,12 +84,11 @@ local function arrival(trip)
     return string.format(" %.3f %s %.3f", x + 0.6 * math.cos(angle), y, z + 0.6 * math.sin(angle))
 end
 
--- The coordinator reads this private file after the status event.
+-- The coordinator reads and deletes this private file after the status event.
 local function publish(trip)
-    trip.file = file_path("s3-exit-" .. trip.nick .. "-" .. trip.nonce .. ".txt")
-    local file = io.open(trip.file, "w")
+    local file = io.open(file_path("s3-exit-" .. trip.nick .. "-" .. trip.nonce .. ".txt"), "w")
     if not file then return false end
-    local ok = file:write(trip.id .. " " .. trip.level .. arrival(trip) .. "\n")
+    local ok = file:write(trip.id .. " " .. trip.level .. (trip.place or arrival(trip)) .. "\n")
     return file:close() and ok
 end
 
@@ -82,9 +99,19 @@ local function step(trip, now)
         return
     end
     if now < trip.check_at then return end
-    trip.name, trip.zone, trip.level = find_exit(trip)
-    if not trip.zone or not publish(trip) then return deny(trip) end
-    trip.deadline = now + 60000
+    if trip.place then
+        if not XrrTravel():Ready(trip.id, trip.conn) then
+            if now >= trip.ready_by then deny(trip) end
+            return
+        end
+    else
+        trip.name, trip.zone, trip.level = find_exit(trip)
+        if not trip.zone then return deny(trip) end
+    end
+    if not publish(trip) then return deny(trip) end
+    -- The player did not ask through our own exit, and does not know that this takes time.
+    if trip.place and not trip.on_denied then xrr_script_event.send("s3_route", trip.id, trip.nonce .. " wait") end
+    trip.deadline = now + 180000  -- the other map may have to start first
     report("requested", trip)
 end
 
@@ -96,7 +123,12 @@ end
 
 local function pending(nick, id)
     local trip = trips[id]
-    if trip and trip.zone and not trip.granted and trip.nick == nick then return trip end
+    if trip and trip.deadline and not trip.granted and trip.nick == nick then return trip end
+end
+
+local function still_there(trip)
+    if trip.place then return XrrTravel():Ready(trip.id, trip.conn) end
+    return s3_routes.zone_id(trip.name) == trip.zone and XrrTravel():Allowed(trip.id, trip.conn, trip.zone)
 end
 
 local commands = {}
@@ -105,8 +137,7 @@ local commands = {}
 function commands.grant(nick, id, port, home)
     local trip = pending(nick, id)
     if not trip or home == "" then return false end
-    if time_continual() >= trip.deadline or s3_routes.zone_id(trip.name) ~= trip.zone or
-       XrrPlayers():PeerNickByNetid(id) ~= nick or not XrrTravel():Allowed(id, trip.conn, trip.zone) or
+    if time_continual() >= trip.deadline or XrrPlayers():PeerNickByNetid(id) ~= nick or not still_there(trip) or
        not xrr_script_event.send("s3_route", id, trip.nonce .. " " .. port .. " " .. home) then
         deny(trip)
         return false
@@ -151,6 +182,7 @@ function start(options)
     event, file_path, accepting, ingame = options.event, options.path, options.accepting, options.ingame
     if ingame then
         xrr_script_event.register("s3_exit", on_exit)
+        _G.OnS3LevelRequest = send
         _G.OnS3TravelGoodbye = on_goodbye
     end
 end

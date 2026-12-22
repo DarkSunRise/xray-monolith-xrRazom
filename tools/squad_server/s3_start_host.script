@@ -1,0 +1,39 @@
+-- Every faction has its own first camps, on many maps. A new character logs in on
+-- the first map of the world and goes on from there to a camp of its faction.
+local INI = "plugins\\new_game_start_locations.ltx"
+
+-- Camps on this map first, then in the order of the file, which begins with the
+-- main base. An ini_file would sort them by name.
+local function camps(faction)
+    local ini, here, away, found = ini_file(INI), {}, {}, false
+    for line in io.lines(getFS():update_path("$game_config$", INI)) do
+        local section = line:match("^%[([%w_]+)%]")
+        if section then found = section == faction .. "_start_locations" end
+        local name, destination = line:match("^([%w_]+)%s*=%s*([%w_]+)")
+        if found and name and ini:section_exist(name) then
+            local function number(key) return ini:r_float_ex(name, key) end
+            local list = destination == level.name() and here or away
+            list[#list + 1] = { level = destination, x = number("x"), y = number("y"), z = number("z") }
+        end
+    end
+    for _, camp in ipairs(away) do here[#here + 1] = camp end
+    return here
+end
+
+local function lead(id, list, index)
+    local camp, conn = list[index], XrrTravel():Connection(id)
+    if not camp or conn == "" then return end
+    if camp.level == level.name() then
+        xrr_script_event.send("s3_place", id, string.format("%.3f %.3f %.3f", camp.x, camp.y, camp.z))
+        return
+    end
+    -- The world may not have that map.
+    s3_travel_host.send(id, conn, camp.level, camp.x, camp.y, camp.z, function() lead(id, list, index + 1) end)
+end
+
+function start()
+    RegisterScriptCallback("xrr_on_peer_new_character", function(avatar_id)
+        local id = XrrPlayers():PlayerDummyPeerNetid(avatar_id)
+        lead(id, camps(XrrPlayers():GetPeerFaction(XrrPlayers():PeerNickByNetid(id))), 1)
+    end)
+end

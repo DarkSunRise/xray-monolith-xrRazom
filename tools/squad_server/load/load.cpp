@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iomanip>
@@ -50,7 +51,36 @@ struct Options {
     bool tags = false, shots = false, cross = false, abrupt = false, refill = false;
     bool refill_burst = false;
     std::string profile;
+    // A lasting world: where characters of this faction have to end up.
+    std::string faction, level;
+    std::string walk;   // places of the level, written by its server when it starts
+    std::string go;     // the hold waits for this file, for several groups at once
+    float x = 0, y = 0, z = 0;
 };
+
+// Always to the nearest place that is left, and back to the start.
+Walk round_trip(const std::string& path) {
+    std::ifstream file(path);
+    std::vector<Stop> left;
+    for (Stop s{}; file >> s.x >> s.y >> s.z;) left.push_back(s);
+    if (left.size() < 2) throw std::runtime_error("No places to walk to in " + path);
+    Walk walk;
+    const auto distance = [](const Stop& a, const Stop& b) { return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z); };
+    const auto go = [&](Stop next) {
+        next.at = walk.stops.empty() ? 0 : walk.length() + distance(walk.stops.back(), next);
+        if (walk.stops.empty() || next.at > walk.length()) walk.stops.push_back(next);
+    };
+    go(left.front());
+    for (left.erase(left.begin()); !left.empty();) {
+        const auto next = std::min_element(left.begin(), left.end(), [&](const Stop& a, const Stop& b) {
+            return distance(walk.stops.back(), a) < distance(walk.stops.back(), b); });
+        go(*next);
+        left.erase(next);
+    }
+    go(walk.stops.front());
+    std::cout << "WALK places=" << walk.stops.size() - 1 << " metres=" << walk.length() << std::endl;
+    return walk;
+}
 
 Options arguments(int argc, char** argv) {
     Options o;
@@ -84,11 +114,19 @@ Options arguments(int argc, char** argv) {
         else if (key == "--abrupt") o.abrupt = parse(0, 1) != 0;
         else if (key == "--observers") o.observers = parse(0, 2);
         else if (key == "--port") o.port = parse(1024, 65535);
-        else if (key == "--seconds") o.seconds = parse(1, 600);
+        else if (key == "--seconds") o.seconds = parse(1, 7200);
         else if (key == "--stagger") o.stagger = parse(100, 10000);
         else if (key == "--drain") o.drain = parse(100, 10000);
-        else if (key == "--timeout") o.timeout = parse(5, 300);
+        else if (key == "--timeout") o.timeout = parse(5, 600);
         else if (key == "--profile") o.profile = value;
+        else if (key == "--online") o.faction = value;
+        else if (key == "--level") o.level = value;
+        else if (key == "--go") o.go = value;
+        else if (key == "--walk") o.walk = value;
+        else if (key == "--home") {
+            if (std::sscanf(argv[i + 1], "%f,%f,%f", &o.x, &o.y, &o.z) != 3)
+                throw std::runtime_error("Expected --home X,Y,Z");
+        }
         else throw std::runtime_error("Unknown option " + key);
     }
     if (!o.players || !o.port || o.profile.empty())
@@ -100,7 +138,8 @@ Options arguments(int argc, char** argv) {
         throw std::runtime_error("Use --seconds 6 or longer to measure event delivery");
     std::ifstream marker("../s3-instance.txt");
     std::string role, kind;
-    if (!(marker >> role >> kind) || role != "server" || kind != "qa")
+    if (!(marker >> role >> kind) || role != "server" ||
+        kind != (o.faction.empty() ? "qa" : "online"))
         throw std::runtime_error("Run from the bin folder of an isolated QA server");
     std::ifstream settings("../appdata/user.ltx");
     int port = 0;
@@ -110,6 +149,8 @@ Options arguments(int argc, char** argv) {
         const std::string slots = "xrr_max_players ";
         if (line.starts_with(slots)) o.capacity = std::stoi(line.substr(slots.size()));
     }
+    if (!o.faction.empty() && (o.level.empty() || o.scenario != Scenario::idle || o.refill))
+        throw std::runtime_error("--online needs --level and --home, and works with --tags and --shots");
     if (o.port != port) throw std::runtime_error("Port must match the QA world");
     if (o.capacity > max_load_players || o.players + o.observers > o.capacity)
         throw std::runtime_error("Bots plus observers must fit the configured server capacity (max 100)");
@@ -151,7 +192,8 @@ bool Peer::send(const Bytes& data, bool reliable) {
 
 namespace {
 void dial(Peer& p, int port, uint64_t now) {
-    p.dial_ms = now;
+    if (!p.dial_ms) p.dial_ms = now;
+    p.port = port;
     SteamNetworkingIPAddr ip{};
     ip.SetIPv4(0x7f000001u, uint16_t(port));
     SteamNetworkingConfigValue_t opt[5];
@@ -185,9 +227,29 @@ bool goodbye(Peer& p) {
     return true;
 }
 
+// Another map of the same world has the character now.
+void redial(Peer& p, int port, uint64_t now) {
+    p.log("goes to port=" + std::to_string(port));
+    close(p);
+    p.closing = p.world = p.ready = false;
+    p.route = 0;
+    p.lease_unique = 0;
+    ++p.moves;
+    state_reset(p);
+    join_leave(p);
+    dial(p, port, now);
+}
+
 void poll(Peer& p, uint64_t now) {
-    if (p.failed || p.closing || !p.conn) return;
+    if (p.failed || !p.conn || (p.closing && !p.route)) return;
     SteamNetConnectionInfo_t info{};
+    if (p.online && gns->GetConnectionInfo(p.conn, &info) &&
+        info.m_eState == k_ESteamNetworkingConnectionState_ClosedByPeer && p.moves < 6) {
+        if (p.route) return redial(p, p.route, now);  // the map has taken leave
+        int port = 0;
+        if (std::sscanf(info.m_szEndDebug, "s3_goto:%d", &port) == 1) return redial(p, port, now);
+    }
+    if (p.closing) return;
     if (!gns->GetConnectionInfo(p.conn, &info) || info.m_eState <= k_ESteamNetworkingConnectionState_None ||
         info.m_eState == k_ESteamNetworkingConnectionState_ClosedByPeer ||
         info.m_eState == k_ESteamNetworkingConnectionState_ProblemDetectedLocally) {
@@ -232,7 +294,11 @@ void poll(Peer& p, uint64_t now) {
     }
     if (!p.failed) join_tick(p, now);
     if (p.ready && !p.failed) {
-        if (!p.ready_ms) {
+        if (p.route && !p.closing) {
+            goodbye(p);
+            return;
+        }
+        if (!p.ready_ms && (!p.online || p.level == p.home_level)) {
             p.ready_ms = now;
             p.log("ready join_ms=" + std::to_string(now - p.dial_ms));
         }
@@ -256,7 +322,7 @@ struct Metrics {
     explicit Metrics(const std::vector<Peer>& peers) {
         for (const Peer& p : peers) {
             worlds += p.world;
-            ready += p.ready && p.connected && !p.failed;
+            ready += p.ready_ms && p.ready && p.connected && !p.failed;
             connected += p.connected && !p.failed;
             failures += p.failed;
             disconnects += p.failed && p.connected_ms != 0;
@@ -322,6 +388,7 @@ int run(const Options& o) {
     // Keep the default fixtures stable. Extra cohorts exercise the cumulative
     // campaign limit without manufacturing or editing any saved characters.
     const uint64_t first = (grid ? 0x53334d000001ull : 0x53334c000001ull) + 0x20000ull * o.cohort;
+    const bool online = !o.faction.empty();
     const std::string prefix = o.cohort ? "S3C" + std::to_string(o.cohort) : "S3";
     for (int i = 0; i < o.players; ++i) {
         Peer& p = peers[i];
@@ -332,6 +399,12 @@ int run(const Options& o) {
         p.lease = uint16_t(lease);
         p.scenario = o.scenario;
         p.player_count = o.players;
+        p.online = online;
+        if (online) {
+            p.faction = o.faction;
+            p.home_level = o.level;
+            p.home_x = o.x; p.home_y = o.y; p.home_z = o.z;
+        }
         p.tags = o.tags; p.shots = o.shots; p.cross = o.cross;
     }
     std::cout << std::fixed << std::setprecision(2) << "START players=" << o.players
@@ -347,6 +420,8 @@ int run(const Options& o) {
         << " drain_ms=" << o.drain << std::endl;
     uint64_t next_launch = 0, next_sample = 0, hold = 0, hold_end = 0;
     int launched = 0;
+    bool home = false;
+    Walk walk;
     Metrics baseline(peers), result(peers);
     std::vector<uint64_t> initial_ai(o.players);
     for (;;) {
@@ -360,20 +435,26 @@ int run(const Options& o) {
         for (Peer& p : peers) {
             if (!p.dial_ms) continue;
             poll(p, now);
-            if (!p.failed && !p.ready && now - p.dial_ms >= uint64_t(o.timeout) * 1000) {
+            if (!p.failed && !p.ready_ms && now - p.dial_ms >= uint64_t(o.timeout) * 1000) {
                 p.log("join timeout");
                 p.failed = true;
             }
             if (p.failed && !p.closing) close(p);
-            if (p.failed || p.ready) ++settled;
+            if (p.failed || p.ready_ms) ++settled;
         }
         if (now >= next_sample) {
             Metrics(peers).show("SAMPLE", now);
             next_sample = now + 1000;
         }
-        if (!hold && settled == o.players) {
+        if (!hold && settled == o.players && !home) {
+            home = true;
+            std::cout << "HOME ms=" << now << std::endl;
+        }
+        if (!hold && home && (o.go.empty() || std::ifstream(o.go).good())) {
             hold = now;
+            if (!o.walk.empty()) walk = round_trip(o.walk);
             for (auto& p : peers) {
+                if (!o.walk.empty()) p.walk = &walk;
                 p.hold_ms = hold;
                 p.hold_end_ms = hold + uint64_t(o.seconds) * 1000;
                 if (o.refill) {
@@ -458,9 +539,11 @@ int run(const Options& o) {
     // Full clients join and exit independently. Observe.ps1 or Combat.ps1
     // checks their in-game rosters.
     const unsigned required = unsigned(o.players - 1);
+    // Only a squad sees the marks of its members, and nobody here has one.
+    const unsigned marked = o.faction.empty() ? required : 0;
     const bool events = !result.event_errors &&
         (!o.tags || (result.tag_tx && result.tag_tx == result.remove_tx &&
-            result.tag_rx == result.tag_tx * required && result.remove_rx == result.remove_tx * required)) &&
+            result.tag_rx == result.tag_tx * marked && result.remove_rx == result.remove_tx * marked)) &&
         (!o.shots || (result.shot_tx && result.shot_rx == result.shot_tx * required));
     const unsigned requests = o.refill ? unsigned(o.players) : 0;
     const bool leases = result.refill_tx == requests && result.refill_rx == requests &&
@@ -471,7 +554,8 @@ int run(const Options& o) {
         (o.abrupt || acknowledged == unsigned(o.players)) &&
         result.ready == unsigned(o.players) && result.worlds == unsigned(o.players) &&
         !final.failures && !final.send_failures && result.min_seen >= required &&
-        result.min_seen <= required + o.observers && result.min_live >= required;
+        // The first map of a lasting world also sees others pass through.
+        (!o.faction.empty() || result.min_seen <= required + o.observers) && result.min_live >= required;
     std::cout << "DRAIN elapsed_ms=" << clock_ms() - hold_end << " closed=" << intentional
         << " disconnects=" << final.disconnects << " acked=" << acknowledged
         << " leases=" << (leases ? "PASS" : "FAIL")

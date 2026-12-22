@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <map>
+#include <sstream>
 #include <stdexcept>
 
 namespace {
@@ -71,7 +73,8 @@ struct Entry {
 std::array<Entry, max_load_players + 1> entries;
 // All GNS connections are polled on one thread. Keep every observed reservation
 // until the entire run ends, including the initial IDs of the requesting peer.
-std::array<uint8_t, 65536> lease_owner{};
+// Each map of a lasting world has its own IDs.
+std::map<int, std::array<uint8_t, 65536>> lease_owners;
 
 constexpr auto make_crc_table() {
     std::array<uint32_t, 256> out{};
@@ -96,6 +99,7 @@ void send(Peer& peer, const Packet& packet) {
 }
 
 void read_lease(Peer& p, Read& r, uint16_t count) {
+    auto& lease_owner = lease_owners[p.port];
     for (unsigned i = 0; i < count; ++i) {
         const uint16_t id = r.u16();
         // Actor 0, the host and self wire sentinels and the invalid ID are reserved.
@@ -123,7 +127,7 @@ void select_character(Peer& p) {
     };
     Packet msg(Msg::PEER_CHARACTER_SELECT);
     msg.u64(p.netid);
-    msg.str("stalker");
+    msg.str(p.faction);
     msg.u32(5000);
     msg.u16(uint16_t(sizeof(items) / sizeof(items[0])));
     for (const auto* item : items) { msg.str(item); msg.u16(1); }
@@ -181,7 +185,7 @@ void join_profile(const std::string& path) {
     require(compatible && messages == table, "incompatible QA client protocol or message table");
     require(next.config && next.tasks && next.spawn, "missing QA content fingerprints");
     profile = next;
-    lease_owner.fill(0);
+    lease_owners.clear();
 }
 
 void join_connect(Peer& p, uint64_t) {
@@ -193,6 +197,11 @@ void join_connect(Peer& p, uint64_t) {
     msg.u64(p.netid); msg.str(p.nick);
     msg.u32(profile.config); msg.u32(table); msg.u32(profile.tasks); msg.u32(profile.spawn);
     msg.u32(0); // No per-file diagnostics. All four compatibility checks remain active.
+    if (p.online) {
+        char key[65]; // Of a QA account. It only has to be the same next time.
+        std::snprintf(key, sizeof(key), "%064llx", static_cast<unsigned long long>(p.netid));
+        msg.str(key);
+    }
     send(p, msg);
 }
 
@@ -211,7 +220,7 @@ void join_receive(Peer& p, const uint8_t* data, size_t n, uint64_t now) {
         case Msg::LOAD_LEVEL:
             require(e.phase == Phase::Selected || e.phase == Phase::Hello, "level changed during load test");
             p.level = r.str();
-            require(p.level == "l01_escape" || (p.level == "l05_bar" && p.scenario == Scenario::idle),
+            require(p.online || p.level == "l01_escape" || (p.level == "l05_bar" && p.scenario == Scenario::idle),
                     "expected Cordon, or Bar in the idle scenario");
             e.lvid = r.u32(); e.gvid = r.u32();
             p.x = r.f32(); p.y = r.f32(); p.z = r.f32();
@@ -227,7 +236,7 @@ void join_receive(Peer& p, const uint8_t* data, size_t n, uint64_t now) {
             require(lease && lease == p.lease, "unexpected initial ID grant");
             read_lease(p, r, lease);
             r.take(12);
-            require(r.str() == "stalker" && r.f32() > 0.f, "unexpected faction or dead character");
+            require(r.str() == p.faction && r.f32() > 0.f, "unexpected faction or dead character");
             p.world = true;
             e.phase = Phase::Build;
             e.next_ms = now + 150;
@@ -256,12 +265,27 @@ void join_receive(Peer& p, const uint8_t* data, size_t n, uint64_t now) {
             // Host spawns avatars on the next simulation frame.
             e.next_ms = now + 300;
             break;
+        case Msg::SCRIPT_EVENT: {
+            if (!p.online) break;
+            r.take(17); // scope, target, sender
+            const auto name = r.str();
+            std::istringstream args(r.str());
+            std::string nonce;
+            // Only a trip that the server began.
+            if (name == "s3_route" && args >> nonce && nonce[0] == '0') args >> p.route;
+            break;
+        }
         case Msg::SESSION_RESET: throw std::runtime_error("session reset");
         default: break;
         }
     } catch (const std::exception& ex) {
         fail(p, ex.what());
     }
+}
+
+void join_leave(const Peer& p) {
+    for (auto& owner : lease_owners[p.port])
+        if (owner == p.id) owner = 0;
 }
 
 void join_tick(Peer& p, uint64_t now) {

@@ -1,106 +1,56 @@
--- Server half of quests. A task belongs to the player who took it, and the
--- player's squad shares it, by the same rule as a map mark. The journal itself
--- stays with the host actor, so one task has one owner at a time. While a
--- script works on a task, the engine lets only its owner's squad hand in items,
--- and sends rewards, reputation and news only to them. See xrr_squads.cpp.
-local KEY = "xrr_local_s3_task_owners"  -- the xrr_local_ prefix keeps it off the wire
-local WORLD = "0"  -- story and other tasks that no player took are for everybody
-local owners = {}  -- task -> LAN identity
-local scope = WORLD
+-- Server half of quests. A task belongs to the player who took it. The player's
+-- squad shares it, and strangers may have the same one at the same time. This
+-- module tells players which tasks they gain or lose when squads change. Where
+-- the tasks live is up to s3_journal_host.
+local journal = s3_journal_host
 
-local function active(id)
-    return db.actor:get_task(id, true) ~= nil
-end
-
-local function set_owner(id, owner)
-    owners[id] = owner ~= WORLD and owner or nil
-    save_var(db.actor, KEY, owners)
-    XrrSquad():SetTaskOwner(id, owner)
-end
-
--- What a script does for one player's task. Tasks that it gives go to the same player.
-local function within(owner, fn, ...)
-    owner = owner or WORLD
-    if owner == scope then return fn(...) end
-    local before = scope
-    scope = owner
-    XrrSquad():SetScope(owner)
-    local ok, result = pcall(fn, ...)
-    scope = before
-    XrrSquad():SetScope(before)
-    if not ok then error(result, 0) end
-    return result
-end
-
-local function drop(player, id, reason)
-    xrr_script_event.send("s3_quest", player, reason .. " " .. id)
+local function tell(player, id, what)
+    xrr_script_event.send("s3_quest", player, what .. " " .. id)
 end
 
 local function install()
-    local manager, general = task_manager.CRandomTask, task_objects.CGeneralTask
-    local give, complete, check = manager.give_task, manager.task_complete, general.check_task
-    local callback, accept = task_manager.task_callback, _G.OnQuestAccept
-
+    journal.install()
+    s3_items_host.install()
+    s3_tasks_host.install()
+    local manager = task_manager.CRandomTask
+    local give = manager.give_task
     -- Named before the journal announces the task.
     function manager:give_task(id, giver)
-        if not self.task_info[id] then set_owner(id, scope) end
+        if not self.task_info[id] then journal.set_owner(id) end
         return give(self, id, giver)
     end
-    function manager:task_complete(id)
-        return within(owners[id], complete, self, id)
+end
+
+-- Call it before the squads change, and what it returns after that.
+function before_squads()
+    local players, seen = XrrPlayers(), {}
+    for i = 1, players:GetPeerCount() do
+        local player = players:GetPeerNetidAt(i)
+        seen[player] = journal.tasks_of(journal.key_of(player))
     end
-    function general:check_task(tm)
-        return within(owners[self.id], check, self, tm)
-    end
-    task_manager.task_callback = function(tsk, state)
-        return within(owners[tsk:get_id()], callback, tsk, state)
-    end
-    _G.OnQuestAccept = function(conn, id, ...)
-        local player = XrrPlayers():PeerNetidByConn(conn)
-        local owner = owners[id]
-        -- Two strangers were offered the same task. The first one has it.
-        if owner and active(id) and not s3_squad_host.shares(owner, player) then
-            return drop(player, id, "taken")
+    return function()
+        local changed, merged = journal.regroup()
+        for player, before in pairs(seen) do
+            local now = journal.tasks_of(journal.key_of(player))
+            for id in pairs(before) do
+                if not now[id] then tell(player, id, "drop") end
+            end
+            for id in pairs(now) do
+                if not before[id] then changed[journal.key_of(player)] = true end
+            end
         end
-        return within(player, accept, conn, id, ...)
+        for _, item in ipairs(merged) do tell(item.owner, item.id, "same") end
+        -- Repeating a task to those who have it changes nothing for them.
+        for key in pairs(changed) do journal.announce(key) end
     end
 end
 
--- was, shares: may two players share, before and after a change of squads.
-function squads_changed(was, shares)
-    local players, tasks = XrrPlayers(), task_manager.get_task_manager().task_info
-    for id, owner in pairs(owners) do
-        local tsk, news = tasks[id], false
-        if tsk and active(id) then
-            for i = 1, players:GetPeerCount() do
-                local player = players:GetPeerNetidAt(i)
-                local before, now = was(owner, player), shares(owner, player)
-                if before and not now then drop(player, id, "drop") end
-                news = news or (now and not before)
-            end
-            -- Repeating it to those who have the task changes nothing for them.
-            if news then
-                XrrAlife():SendGetTask(id, tsk.task_giver_id or 65535, tsk.stage or 0, tsk.current_target or 0,
-                                       tsk.current_title, tsk.current_descr)
-            end
-        end
-    end
-end
-
--- Before the first player can enter.
 function ready()
-    local saved = load_var(db.actor, KEY) or {}
-    local tasks = task_manager.get_task_manager().task_info
-    local count = 0
-    for id, owner in pairs(saved) do
-        if tasks[id] then
-            set_owner(id, owner)
-            count = count + 1
-        end
-    end
-    log("[s3server] tasks with an owner: " .. count)
+    journal.ready()
 end
 
 function start()
+    journal.start()
+    s3_items_host.start()
     RegisterScriptCallback("actor_on_first_update", install)
 end

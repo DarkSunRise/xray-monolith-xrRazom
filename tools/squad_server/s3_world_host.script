@@ -1,0 +1,92 @@
+-- Server half of the world's own life. GAMMA's scripts know one player, db.actor.
+-- On the server that is only the engine's own actor, which nobody plays. Here
+-- they look at the players on the map instead.
+
+local function distance(position)
+    return math.sqrt(XrrPlayers():NearestPlayerDistSqr(position.x, position.y, position.z))
+end
+
+-- Squads appear away from every player.
+local function respawns()
+    local smart = smart_terrain.se_smart_terrain
+    local try_respawn = smart.try_respawn
+    function smart:try_respawn()
+        local to_actor = self.dist_to_actor
+        if self.online then self.dist_to_actor = distance(self.position) end
+        try_respawn(self)
+        self.dist_to_actor = to_actor
+    end
+
+    local squad = sim_squad_scripted.sim_squad_scripted
+    local check = squad.check_online_status
+    function squad:check_online_status()
+        if self.online then return check(self) end
+        local actor = db.actor
+        db.actor = xrr_patch_common.nearest_player_obj(self.position)
+        local ok, why = pcall(check, self)
+        db.actor = actor
+        if not ok then error(why) end
+    end
+end
+
+-- A body goes when it has lain long enough and nobody is near it.
+local function bodies()
+    local STAY = 180000
+    local manager = release_body_manager.Crelease_body
+    function manager:clear()
+        local most = ui_options.get("gameplay/general/corpse_max_count")
+        local far = ui_options.get("gameplay/general/corpse_min_dist")
+        for id in pairs(self.release_objects_table) do
+            if self.size < most then return end
+            local body, object = alife_object(id), level.object_by_id(id)
+            local lies = body and (IsStalker(nil, body:clsid()) or IsMonster(nil, body:clsid())) and not body:alive()
+            local old = lies and object and time_global() - object:death_time() > STAY and distance(body.position) >= far
+            local kept = old and utils_item.has_quest_item(object)
+            if old and not kept then safe_release_manager.release(body) end
+            if old or not lies then
+                self.release_objects_table[id] = nil
+                self.size = self.size - 1
+            end
+        end
+    end
+end
+
+-- NPCs leave alone what lies next to a player.
+local function loot()
+    local function near(object)
+        local reach = tonumber(ui_options.get("gameplay/general/npc_loot_distance"))
+        return reach and reach > 0 and distance(object:position()) < reach or false
+    end
+    xr_corpse_detection.near_actor = near
+    xr_gather_items.near_actor = near
+
+    -- What armour an NPC drops depends on the rank of the player who is there.
+    local dress = death_manager.spawn_cosmetics
+    function death_manager.spawn_cosmetics(npc, ...)
+        local player, rank = xrr_patch_common.nearest_player_obj(npc:position()), db.actor:character_rank()
+        if player then db.actor:set_character_rank(player:character_rank()) end
+        local ok, outfit = pcall(dress, npc, ...)
+        db.actor:set_character_rank(rank)
+        if not ok then error(outfit) end
+        return outfit
+    end
+end
+
+local function install()
+    respawns()
+    bodies()
+    loot()
+    -- It keeps 40 NPCs in one player's sight and deletes others at random. Here
+    -- everybody's surroundings are on one map.
+    grok_dynamic_despawner.enabled = false
+    s3_roads.start_host()
+    s3_unlocks_host.start()
+end
+
+function start()
+    -- Emissions and storms strike players on their own machines.
+    level_environment.is_actor_immune = function() return true end
+    -- The engine's own actor is not one of the players.
+    xrr_patch_common.alive_players = xrr_patch_common.alive_proxies
+    RegisterScriptCallback("actor_on_first_update", install)
+end

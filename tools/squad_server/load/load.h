@@ -16,6 +16,13 @@ enum class XrrMsgType : uint8_t {
 #undef XRR_MSG
 };
 
+// A round trip over the map, as the server of a QA world has listed its places.
+struct Stop { float x, y, z, at; };  // metres from the start
+struct Walk {
+    std::vector<Stop> stops;         // the last one is the first one again
+    float length() const { return stops.empty() ? 0 : stops.back().at; }
+};
+
 struct Peer {
     int id = 0;
     uint64_t netid = 0;
@@ -26,6 +33,13 @@ struct Peer {
     uint16_t avatar = 0xffff;
     Scenario scenario = Scenario::idle;
     uint16_t lease = 0;
+    // A lasting world. The bot plays in a crowd at home, on whatever map that is.
+    bool online = false;
+    std::string faction = "stalker", home_level;
+    float home_x = 0, home_y = 0, home_z = 0;
+    const Walk* walk = nullptr;  // instead of standing there
+    int port = 0, route = 0;  // of this map, and of the one it was sent to
+    unsigned moves = 0;
     uint64_t refill_due_ms = 0;
     bool refill_sent = false;
     unsigned refill_responses = 0, refill_ids = 0, lease_unique = 0, lease_conflicts = 0;

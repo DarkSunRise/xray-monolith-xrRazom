@@ -18,4 +18,5 @@ struct StateStats {
 
 void state_receive(Peer&, const uint8_t* data, size_t n, uint64_t now_ms);
 void state_tick(Peer&, uint64_t now_ms);
+void state_reset(const Peer&);  // before another map
 StateStats state_stats(const Peer&);

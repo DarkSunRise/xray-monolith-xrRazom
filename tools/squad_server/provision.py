@@ -1,5 +1,6 @@
 """Provision isolated Squad3 instances on the same NTFS volume as a clean MT installation."""
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -12,10 +13,18 @@ repo = tools.parents[1]
 output = repo/'_build/_game/bin_dbg/AnomalyDX11AVX.exe'
 # Installed per role below, never inherited from the donor.
 own_scripts = {'modxml_squad_server.script', 'modxml_xrr_test.script', 'modxml_s3_combat.script',
-               'modxml_s3_travel.script', 's3_travel_host.script', 's3_routes.script',
+               'modxml_s3_travel.script', 's3_travel_host.script', 's3_routes.script', 's3_roads.script', 's3_unlocks_host.script',
+               'modxml_s3_online.script', 's3_login_host.script', 's3_clock_host.script', 's3_start_host.script',
                'modxml_s3_squad.script', 's3_squad_host.script',
-               'modxml_s3_quest.script', 's3_quest_host.script'}
+               'modxml_s3_quest.script', 's3_journal_host.script', 's3_items_host.script', 's3_quest_host.script',
+               's3_tasks_host.script', 's3_world_host.script', 's3_test_host.script', 's3_net_host.script'}
 immutable = {'.dds', '.ogf', '.omf', '.ogg', '.wav', '.thm', '.geom', '.geomx', '.cform', '.avi', '.ogm'}
+
+
+def allow_pvp(app, allowed):
+    path = app/'user.ltx'
+    cfg = re.sub(rb'(?m)^xrr_friendly_fire [^\r\n]*\r?\n?', b'', path.read_bytes())
+    path.write_bytes(cfg + f'xrr_friendly_fire {"on" if allowed else "off"}\r\n'.encode('ascii'))
 
 
 def write_settings(base, app, server, qa, port, nick, max_players, interactive):
@@ -23,7 +32,8 @@ def write_settings(base, app, server, qa, port, nick, max_players, interactive):
     settings = dict(xrr_player_name=nick, xrr_host_lan_port=port,
                     xrr_host_session='on' if server else 'off', xrr_host_steam='off',
                     xrr_max_players=max_players if server else 4,
-                    xrr_skip_mod_check='off', xrr_allow_peer_save_load='off')
+                    xrr_skip_mod_check='off', xrr_allow_peer_save_load='off',
+                    xrr_sync_teleport='off' if server else 'on', xrr_party_fast_travel='off' if server else 'on')
     if server or (qa and not interactive):
         settings.update(renderer='renderer_r4',rs_screenmode='windowed',vid_mode='1280x720',
             g_always_active='on',r_screenshot_mode='png',r3_msaa='st_opt_off',
@@ -43,21 +53,32 @@ def deploy(game, server, qa, interactive=False):
     shutil.copyfile(repo/'xrRazom/gamedata/scripts/xrr_patch_pda.script',scripts/'xrr_patch_pda.script')
     if qa and not interactive:
         test = (tools.parent/'xrr_test/modxml_xrr_test.script').read_bytes()
-        hook = b'local function start_role()'
-        assert test.count(hook) == 1
-        (scripts/'modxml_xrr_test.script').write_bytes(test.replace(
-            hook,hook+b'\n    if level.name()=="fake_start" then return end'))
+        for hook, added in (
+                (b'local function start_role()', b'if level.name()=="fake_start" then return end'),
+                (b'out("character creation: Start with defaults")',
+                 b'local faction = command_line():match("%-s3_faction%s+(%a+)")\n'
+                 b'            if faction then self:OnFactionSelect(faction) end')):
+            assert test.count(hook) == 1
+            test = test.replace(hook, hook + b'\n    ' + added)
+        (scripts/'modxml_xrr_test.script').write_bytes(test)
     exe = 'Squad3Server.exe' if server else 'AnomalyDX11AVX.exe'
     shutil.copyfile(output,game/'bin'/exe)
 
 
-def deploy_travel(game, server):
-    half = (('s3_travel_host.script', 's3_squad_host.script', 's3_quest_host.script') if server else
+def deploy_travel(game, server, play):
+    half = (('s3_travel_host.script', 's3_login_host.script', 's3_clock_host.script', 's3_start_host.script',
+             's3_squad_host.script', 's3_journal_host.script', 's3_items_host.script', 's3_quest_host.script',
+             's3_tasks_host.script', 's3_unlocks_host.script', 's3_world_host.script') if server else
             ('modxml_s3_travel.script', 'modxml_s3_squad.script', 'modxml_s3_quest.script'))
-    for name in ('s3_routes.script', *half):
+    for name in ('s3_routes.script', 's3_roads.script', 'modxml_s3_online.script', *half):
         shutil.copyfile(tools/name, game/'gamedata/scripts'/name)
     for text in (tools/'text').glob('*/*.xml'):
         shutil.copyfile(text, game/'gamedata/configs/text'/text.parent.name/text.name)
+    if server:
+        name = 'mod_new_game_start_locations_s3.ltx'
+        shutil.copyfile(tools/name, game/'gamedata/configs/plugins'/name)
+    if server and not play:
+        shutil.copyfile(tools/'test/s3_test_host.script', game/'gamedata/scripts/s3_test_host.script')
 
 
 def refresh(base, game, server, port, nick, max_players, interactive):
@@ -82,7 +103,6 @@ def refresh(base, game, server, port, nick, max_players, interactive):
                 shutil.copyfile(source, path)
                 os.utime(path, (installed, installed))
     deploy(game, server, True, interactive)
-    deploy_travel(game, server)
     if old.exists():
         shutil.rmtree(old)
     old.mkdir()
@@ -145,11 +165,65 @@ def install(base, dest, role, qa, port, nick, max_players, interactive=False):
         print('Provisioned',dest,flush=True)
 
 
+def prepare_world(base, root, config, clients):
+    """An online world: one installation per map, and QA clients on request.
+
+    Repeated calls only put the current build and settings into what exists.
+    Worlds, characters and identities stay.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    if not (root/'world.json').exists():
+        shutil.copyfile(config or tools/'travel/world.json', root/'world.json')
+    world = json.loads((root/'world.json').read_text('utf-8'))
+    games = [(root/'maps'/one['level'], 'server', world['port'] + index, 'S3World')
+             for index, one in enumerate(world['maps'])]
+    games += [(root/f'peer{number}', f'peer{number}', world['port'], f'SquadQA{number}')
+              for number in range(1, clients + 1)]
+    for game, role, port, nick in games:
+        server = role == 'server'
+        # An unattended client runs the test driver, and a map never does.
+        if game.exists():
+            if game.is_junction() or (game/'s3-instance.txt').read_text('ascii').split() != [role, 'online']:
+                raise SystemExit(f'{game} is not a part of this world')
+            with (game/'bin'/('Squad3Server.exe' if server else 'AnomalyDX11AVX.exe')).open('r+b'):
+                pass  # fails while that game runs
+            deploy(game, server, True, interactive=server)
+            write_settings(base, game/'appdata', server, True, port, nick, world['players'], False)
+        else:
+            install(base, game, role, True, port, nick, world['players'], interactive=server)
+        if server:
+            allow_pvp(game/'appdata', world['pvp'])
+        deploy_travel(game, server, play=True)
+        if server and clients:
+            shutil.copyfile(tools/'test/s3_net_host.script', game/'gamedata/scripts/s3_net_host.script')
+        (game/'s3-instance.txt').write_text(f'{role}\nonline\n', 'ascii')
+        print('Ready', game, flush=True)
+
+
+def pack_player(dest, address):
+    """What a player adds to an installed Squad3: our build, scripts, texts and an installer."""
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(tools/'player', dest, ignore=shutil.ignore_patterns('Play.*'))
+    files = dest/'files'
+    for folder in ('bin', 'gamedata/scripts', *(f'gamedata/configs/text/{one.name}' for one in (tools/'text').iterdir())):
+        (files/folder).mkdir(parents=True)
+    deploy(files, False, False)
+    deploy_travel(files, False, True)
+    for name in ('Play.cmd', 'Play.ps1'):
+        shutil.copyfile(tools/'player'/name, files/name)
+    (dest/'server.txt').write_text(address + '\n', 'ascii')
+    print('Packed', shutil.make_archive(str(dest), 'zip', dest.parent, dest.name), flush=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('game', type=Path)
     parser.add_argument('dest', type=Path)
-    parser.add_argument('--role', choices=['server','client','test','load','travel'], required=True)
+    parser.add_argument('--role', choices=['server','client','test','load','travel','online','player'], required=True)
+    parser.add_argument('--world', type=Path, help='Settings for a new --role online, by default travel/world.json')
+    parser.add_argument('--clients', type=int, default=0, help='Unattended clients for tests of --role online')
+    parser.add_argument('--address', help='The server for --role player: ADDRESS or ADDRESS:PORT')
     parser.add_argument('--port', type=int, default=28751)
     parser.add_argument('--max-players', type=int, default=4,
                         help='Server only. Experimental above 4, absolute maximum 100.')
@@ -175,7 +249,13 @@ if __name__ == '__main__':
         parser.error('Use a separate directory on the same volume')
     if a.role == 'client' and not re.fullmatch('[a-zA-Z0-9_]{1,20}',a.nick or ''):
         parser.error('Pass a unique --nick for this client')
-    if a.role == 'travel':
+    if a.role == 'player':
+        if not re.fullmatch(r'[A-Za-z0-9.-]+(:\d+)?', a.address or '') or not root.name.startswith('Squad3-Online'):
+            parser.error('Pass --address and a destination called Squad3-Online...')
+        pack_player(root, a.address)
+    elif a.role == 'online':
+        prepare_world(base, root, a.world, a.clients)
+    elif a.role == 'travel':
         if root.exists() != a.refresh or a.port == 65535 or a.max_players < 2:
             parser.error('Travel requires an unused QA root (or an existing one with --refresh), two consecutive ports and two slots')
         roles = [('cordon','server','S3Cordon'), ('garbage','server','S3Garbage'),
@@ -197,6 +277,7 @@ if __name__ == '__main__':
             for folder, role, nick in roles:
                 refresh(base, root/folder, role == 'server', a.port + (folder == 'garbage'), nick, a.max_players,
                         a.play and role == 'peer1')
+                deploy_travel(root/folder, role == 'server', a.play)
             previous = root/'previous-sync'
             if previous.exists():
                 shutil.rmtree(previous)
@@ -206,7 +287,7 @@ if __name__ == '__main__':
         for folder, role, nick in roles:
             install(base, root/folder, role, True, a.port + (folder == 'garbage'), nick, a.max_players,
                     interactive=a.play and role == 'peer1')
-            deploy_travel(root/folder, role == 'server')
+            deploy_travel(root/folder, role == 'server', a.play)
             (root/folder/'s3-instance.txt').write_text(f'{role}\nqa\ntravel\n','ascii')
     elif a.role in ('test','load'):
         roles = [('server','S3Server'),('peer1','SquadQA1')]

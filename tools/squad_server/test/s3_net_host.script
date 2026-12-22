@@ -1,0 +1,74 @@
+-- Only in QA worlds. The places of this map for synthetic players who walk, and with
+-- -s3_net_sim a poor network for every player of this map, in both directions:
+-- "lag each way in ms,loss in percent,reordered packets in percent".
+local quality = command_line():match("%-s3_net_sim%s+([%d,%.]+)")
+
+local function begin()
+    UnregisterScriptCallback("actor_on_update", begin)
+    if quality then exec_console_cmd("xrr_net_sim " .. quality:gsub(",", " ")) end
+    local file = io.open(getFS():update_path("$app_data_root$", "s3-places.txt"), "w")
+    local here, graph = alife():level_id(), game_graph()
+    for _, one in pairs(SIMBOARD.smarts) do
+        local smart = one.smrt
+        if graph:vertex(smart.m_game_vertex_id):level_id() == here then
+            file:write(string.format("%.2f %.2f %.2f\n", smart.position.x, smart.position.y, smart.position.z))
+        end
+    end
+    -- And through every door that leads off the map. It must not take the server along.
+    for id = 1, 65534 do
+        local door = alife_object(id)
+        if door and door:section_name() == "level_changer" and graph:vertex(door.m_game_vertex_id):level_id() == here then
+            file:write(string.format("%.2f %.2f %.2f\n", door.position.x, door.position.y, door.position.z))
+        end
+    end
+    file:close()
+end
+
+-- How far from the nearest player squads appear, and how the world is populated.
+local function nearest(position)
+    return math.sqrt(XrrPlayers():NearestPlayerDistSqr(position.x, position.y, position.z))
+end
+
+local function watch_respawns()
+    local create = SIMBOARD.create_squad
+    SIMBOARD.create_squad = function(board, smart, section, ...)
+        if smart and smart.online and smart.respawn_radius and XrrPlayers():GetPeerCount() > 0 then
+            log(string.format("[s3check] respawn %s nearest=%.0f radius=%.0f", smart:name(), nearest(smart.position), smart.respawn_radius))
+        end
+        return create(board, smart, section, ...)
+    end
+end
+
+-- A place sends a new squad once a day. With -s3_respawn all of them are due when
+-- the crowd is here.
+local due = command_line():find("%-s3_respawn")
+local function send_squads()
+    if not due or #xrr_patch_common.alive_players() < 10 then return end
+    due = nil
+    for _, place in pairs(SIMBOARD.smarts) do place.smrt.last_respawn_update = nil end
+    log("[s3check] squads are due")
+end
+
+local next_count = 0
+local function count()
+    if time_global() < next_count then return end
+    next_count = time_global() + 30000
+    send_squads()
+    local alive, dead = 0, 0
+    for _, state in pairs(db.storage) do
+        local object = state.object
+        if object and object:id() ~= 0 and (IsStalker(object) or IsMonster(object)) then
+            if object:alive() then alive = alive + 1 else dead = dead + 1 end
+        end
+    end
+    local players = xrr_patch_common.alive_players()
+    log(string.format("[s3check] world players=%d first=%s npcs=%d bodies=%d despawner=%s immune=%s", #players,
+        players[1] and players[1]:id() or "none", alive, dead, tostring(grok_dynamic_despawner.enabled),
+        tostring(level_environment.is_actor_immune())))
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_update", begin)
+    RegisterScriptCallback("actor_on_update", count)
+    RegisterScriptCallback("actor_on_first_update", watch_respawns)
+end

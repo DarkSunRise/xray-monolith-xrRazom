@@ -3,6 +3,8 @@
 -- Trusted coordinator only, READ COMMITTED. The game never connects here.
 BEGIN;
 CREATE SCHEMA s3;
+-- Compared at every start of a lasting world. There is no migration yet.
+CREATE TABLE s3.version AS SELECT 1 AS number;
 
 -- Each process start gets a new identity, even when reusing the same map.
 CREATE TABLE s3.instance (
@@ -10,6 +12,17 @@ CREATE TABLE s3.instance (
     location text NOT NULL,
     capacity integer NOT NULL CHECK (capacity > 0)
 );
+
+-- Who may log in to a lasting world. Other players can see the account number,
+-- so a secret key of the client proves it. Only its hash is stored.
+CREATE TABLE s3.account (
+    account_id bigint PRIMARY KEY,
+    nickname text NOT NULL,
+    key_hash bytea NOT NULL CHECK (length(key_hash) = 32),
+    created timestamptz NOT NULL DEFAULT now(),
+    last_login timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX ON s3.account (lower(nickname));
 
 CREATE TABLE s3.character (
     character_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -19,7 +32,10 @@ CREATE TABLE s3.character (
     epoch bigint NOT NULL DEFAULT 1 CHECK (epoch > 0),
     revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0),
     record bytea NOT NULL,
-    pending uuid UNIQUE
+    pending uuid UNIQUE,
+    -- False from an accepted move until the new owner has saved its world. Until
+    -- then the record here is the only copy, and a restarted owner must load it.
+    settled boolean NOT NULL DEFAULT true
 );
 
 CREATE TABLE s3.handoff (
@@ -135,12 +151,44 @@ BEGIN
     SELECT * INTO c FROM s3.character WHERE character_id = h.character_id FOR UPDATE;
     IF c.pending IS DISTINCT FROM p_ticket OR c.owner_boot <> h.source_boot
        OR c.epoch <> h.source_epoch + 1 OR c.revision <> h.revision THEN RETURN 'stale'; END IF;
-    UPDATE s3.character SET pending = NULL, epoch = epoch + 1,
+    UPDATE s3.character SET pending = NULL, epoch = epoch + 1, settled = settled AND NOT p_accept,
         owner_boot = CASE WHEN p_accept THEN h.target_boot ELSE h.source_boot END
         WHERE character_id = c.character_id;
     UPDATE s3.handoff SET state = CASE WHEN p_accept THEN 'accepted' ELSE 'cancelled' END
         WHERE ticket = p_ticket RETURNING state INTO h.state;
     RETURN h.state;
+END $$;
+
+-- Whoever the last process of this map owned belongs to p_boot: a process that
+-- replaces it, or the same one under a new coordinator. The higher epoch rejects
+-- what the old side may still write. Characters on the way stay with their ticket.
+CREATE FUNCTION s3.take_over(p_boot bigint)
+RETURNS TABLE (account_id bigint, character_id bigint, epoch bigint, revision bigint, settled boolean)
+LANGUAGE sql AS $$
+    UPDATE s3.character AS c SET owner_boot = p_boot, epoch = c.epoch + 1
+    FROM s3.instance o, s3.instance n
+    WHERE c.owner_boot = o.boot_id AND n.boot_id = p_boot AND o.location = n.location AND c.pending IS NULL
+    RETURNING c.account_id, c.character_id, c.epoch, c.revision, c.settled
+$$;
+
+-- The first login creates the account. A name can change until it has a character,
+-- which the map may already have saved under the name before.
+CREATE FUNCTION s3.login(p_account bigint, p_nickname text, p_key_hash bytea)
+RETURNS text LANGUAGE plpgsql STRICT AS $$
+DECLARE
+    a s3.account%ROWTYPE;
+BEGIN
+    INSERT INTO s3.account VALUES (p_account, p_nickname, p_key_hash) ON CONFLICT DO NOTHING;
+    SELECT * INTO a FROM s3.account WHERE account_id = p_account FOR UPDATE;
+    IF NOT FOUND THEN RETURN 'taken'; END IF;
+    IF a.key_hash <> p_key_hash THEN RETURN 'key'; END IF;
+    IF EXISTS (SELECT 1 FROM s3.character WHERE account_id = p_account AND nickname <> p_nickname) THEN
+        RETURN 'renamed';
+    END IF;
+    UPDATE s3.account SET nickname = p_nickname, last_login = now() WHERE account_id = p_account;
+    RETURN 'ok';
+EXCEPTION WHEN unique_violation THEN
+    RETURN 'taken';
 END $$;
 
 -- Join the squad of another player, who gets a new one if still alone.

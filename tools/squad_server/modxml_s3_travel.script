@@ -1,13 +1,18 @@
 -- Client half of character travel. Only the current host can supply a destination port.
 local args = " " .. command_line() .. " "
 local run = args:match("%s%-s3_run%s+(%x+)%s")
-local enabled = run and args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
+-- A lasting world: the address and port of its first map, "IP" or "IP:PORT".
+local address, entry = (args:match("%s%-s3_online%s+([%d%.:]+)%s") or ""):match("^([%d%.]+):?(%d*)$")
+local enabled = run and (address or args:find("%s%-s3_ingame%s")) and not args:find("%s%-s3_server%s")
+-- A map that stops says goodbye too, but it comes back.
+local TEMPORARY = { ui_xrr_host_ended_session = true, st_s3_login_timeout = true, st_s3_login_closing = true }
 local exits = {}  -- of the current level, restrictor name -> destination level
-local status, nonce, target, deadline = "idle"
+local status, nonce, target, deadline, patience = "idle"
 -- A player can arrive or come back inside an exit. Only walking out arms it.
 local entered, triggered, automatic, poll_at = false, true, nil, 0
--- Menu side: the destination, then the world we came from.
+-- Menu side: where to connect, in turn. The destination, then the world we came from.
 local ports, attempts, next_attempt
+local flying, silence = false  -- a connection attempt has not ended yet, or without a word
 
 local function event(line)
     log("[s3travel] " .. line)
@@ -18,6 +23,7 @@ local function port(value)
     local n = value and #value <= 5 and tonumber(value)
     if n and n >= 1024 and n <= 65535 then return n end
 end
+if address then entry = port(entry) or 28780 end
 
 -- Disconnect discards this world's Lua state. This record belongs solely to
 -- this client launch. A zero consumes the route before the first attempt.
@@ -37,33 +43,73 @@ local function read_route()
     local record = file and file:read("*l") or ""
     if file then file:close() end
     local first, second = record:match("^" .. run .. " (%d+) ?(%d*)$")
-    if first then return { port(first), port(second) } end
+    if first then return { port(first), port(second), entry } end  -- after a restart only the entry runs
+    if address then return { entry } end
     -- A test runner owns initial connection only. A manual launch uses the
     -- configured source once, even if the player later returns to this menu.
     if args:find("%s%-xrr_test%s") or args:find("%s%-xrr_suite%s") then return {} end
     return { port(args:match("%s%-s3_source%s+(%d+)%s")) }
 end
 
+-- A lasting world has ended this session: with the port of the map that has the
+-- character, a string that tells the player why, or the transport's own text.
+local function on_lost(redirect, reason)
+    flying = false
+    local verdict = not TEMPORARY[reason] and (reason:find("^st_s3_") or reason:find("^ui_xrr_"))
+    if level.present() then
+        -- The map failed. It comes back, and the first map knows where we belong.
+        if not verdict then store(entry) end
+    elseif redirect ~= "" then
+        event("redirected port=" .. redirect)
+        ports, next_attempt = { port(redirect), entry }, 0
+        attempts = math.max(attempts - 1, 0)
+    elseif verdict then
+        ports = {}
+    end
+end
+
+-- A map that stops in good order says so before it closes the connection.
+local function watch_reset()
+    local reset = xrr_net_client and OnSessionReset  -- the module defines it when it loads
+    _G.OnSessionReset = function(...)
+        on_lost("", "ui_xrr_host_ended_session")
+        return reset(...)
+    end
+end
+
 -- Only the world that owns the character opens its gate. After a refusal try
--- both in turn: the character is in one of them. Entering any world ends this
--- Lua state and the attempts with it.
+-- both in turn: the character is in one of them. A map of a lasting world names
+-- the right one instead. Entering any world ends this Lua state and the attempts
+-- with it.
 local function menu_tick()
     if level.present() then return end
     local net, now = XrrNet(), time_continual()
     if not ports then
+        if address then watch_reset() end
         ports, attempts, next_attempt = read_route(), 0, 0
         if ports[1] and not store(0) then
             ports = {}
             event("could not consume local route")
         end
     end
-    if attempts >= (#ports > 1 and 12 or #ports) or net:IsConnected() or net:IsConnecting() then return end
+    if net:IsConnected() or net:IsConnecting() then return end
+    if flying and address then
+        -- The reason follows the end of a connection. Without one the player pressed Cancel.
+        silence = silence or now + 1000
+        if now < silence then return end
+        flying, ports = false, {}
+    end
+    -- A lasting world can be on its way back. That takes a minute or two.
+    if #ports == 0 or attempts >= (address and 30 or #ports > 1 and 12 or 1) then return end
     if next_attempt == 0 and attempts > 0 then next_attempt = now + 2000 end
     if now < next_attempt then return end
-    local dest = ports[attempts % #ports + 1]
+    local dest = table.remove(ports, 1)
+    ports[#ports + 1] = dest
     attempts, next_attempt = attempts + 1, 0
     event("connect " .. (attempts == 1 and "" or "again ") .. "port=" .. dest)
-    if not net:Connect("127.0.0.1:" .. dest) then event("connect refused") end
+    silence = nil
+    flying = net:Connect((address or "127.0.0.1") .. ":" .. dest)
+    if not flying then event("connect refused") end
 end
 
 function on_xml_read()
@@ -74,10 +120,27 @@ function on_xml_read()
         update(self, ...)
         menu_tick()
     end
+    if not address then return end
+    _G.OnS3Lost = on_lost
+    -- The multiplayer button of this client leads to its own world.
+    local original = xrr_menu.on_main_menu_init
+    xrr_menu.on_main_menu_init = function(menu)
+        original(menu)
+        menu:AddCallback("btn_multiplayer", ui_events.BUTTON_CLICKED, function()
+            if not level.present() then ports, attempts, next_attempt = { entry }, 0, 0 end
+        end, menu)
+    end
 end
 
 function state()
     return status
+end
+
+-- Outlive the source's pose check and its deadline of 180 s.
+local function wait_for(id)
+    local now = time_continual()
+    nonce, status, deadline, patience = id, "requested", now + 190000, now + 5000
+    event(status)
 end
 
 -- The server checks its own avatar and restrictor. Never send a position,
@@ -87,11 +150,9 @@ function request()
        not next(exits) or status == "requested" or status == "approved" then return false end
     triggered, automatic = triggered or entered, nil
     local now = time_continual()
-    nonce = tostring(math.max(now, (tonumber(nonce) or 0) + 1))
-    if not xrr_script_event.send("s3_exit", "host", nonce) then return false end
-    -- Outlive the source's pose check and 60 s reservation deadline.
-    status, deadline = "requested", now + 70000
-    event(status)
+    local id = tostring(math.max(now, (tonumber(nonce) or 0) + 1))
+    if not xrr_script_event.send("s3_exit", "host", id) then return false end
+    wait_for(id)
     return true
 end
 
@@ -102,10 +163,12 @@ local function denied()
 end
 
 local function answer(text, sender)
-    if sender ~= "host" or status ~= "requested" then return end
+    if sender ~= "host" or status == "approved" then return end
     local id, reply, home = text:match("^(%d+) (%w+) ?(%d*)$")
-    if id ~= nonce then return end
+    -- The answer to our request, or a trip that the server began.
+    if not id or not (id:find("^0") or status == "requested" and id == nonce) then return end
     if reply == "denied" then return denied() end
+    if reply == "wait" then return wait_for(id) end
     if not port(reply) or not port(home) then return end
     target = reply .. " " .. home
     status = "approved"
@@ -137,6 +200,10 @@ local function tick()
     end
     local now = time_continual()
     if status == "requested" and now >= deadline then denied() end
+    if status == "requested" and now >= patience then
+        patience = now + 15000
+        actor_menu.set_msg(1, game.translate_string("st_s3_trip_wait"), 14)
+    end
     if automatic and now >= automatic then
         automatic = nil
         request()
@@ -155,8 +222,7 @@ end
 
 local function first_update()
     if not XrrPeering then return end
-    exits = s3_routes.exits()
-    if not next(exits) then return end
+    exits = s3_routes.exits()  -- an underground has none, its native transitions ask the server
     -- Install outside xrr_patch_common's OnMsgOk wrapper. Calling through for
     -- an exit would announce a party-wide fade before the host's decision.
     local cls = ui_sr_teleport.msg_box_ui
@@ -176,5 +242,7 @@ local function first_update()
 end
 
 function on_game_start()
-    if enabled then RegisterScriptCallback("actor_on_first_update", first_update) end
+    if not enabled then return end
+    RegisterScriptCallback("actor_on_first_update", first_update)
+    if address then watch_reset() end
 end

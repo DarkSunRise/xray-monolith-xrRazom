@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_s3_login_client">
+		<text>This server needs the Squad3 Online client. Start the game with its own shortcut.</text>
+	</string>
+	<string id="st_s3_login_name">
+		<text>Choose another name: 1 to 20 Latin letters, digits or underscores, without spaces.</text>
+	</string>
+	<string id="st_s3_login_taken">
+		<text>Another player already has this name here. Choose another one.</text>
+	</string>
+	<string id="st_s3_login_renamed">
+		<text>You already have a character here with another name. Restore your old name in the settings.</text>
+	</string>
+	<string id="st_s3_login_key">
+		<text>This character belongs to another copy of the game. Bring back its s3_account.key file.</text>
+	</string>
+	<string id="st_s3_login_timeout">
+		<text>The map of your character did not start in time. Try again in a minute.</text>
+	</string>
+	<string id="st_s3_login_nomap">
+		<text>The map of your character is not part of this world now. Ask its owner.</text>
+	</string>
+	<string id="st_s3_login_closing">
+		<text>The server is closing. Your character is saved.</text>
+	</string>
+	<string id="st_s3_closing">
+		<text>The server closes in %d min. Characters and the world will be saved.</text>
+	</string>
+	<string id="st_s3_restarting">
+		<text>The server restarts in %d min. You will come back by yourself, just stay in the menu.</text>
+	</string>
+	<string id="st_s3_trip_wait">
+		<text>The way is being scouted. Stay here for a moment...</text>
+	</string>
+</string_table>

@@ -77,7 +77,7 @@ class Lab:
         print("Started", role, "PID", process.pid)
         return process
 
-    def host(self, role, restart=False):
+    def host(self, role, restart=False, players=False):
         app = self.root / role / "appdata"
         flags = ["-s3_server", "-s3_bench", "-s3_travel"]
         if self.ingame:
@@ -85,14 +85,14 @@ class Lab:
         if restart:
             require(all((app / "savedgames" / ("s3_world." + ext)).stat().st_size for ext in ("scoc", "scop")),
                     "missing clean checkpoint")
-            require(not (app / "savedgames/s3_world.xrr_peers").exists(), "unexpected saved staging data")
+            require((app / "savedgames/s3_world.xrr_peers").exists() == players, "unexpected saved characters")
             (app / "s3-status.txt").rename(self.sync / "crash-status.txt")
             log_for(app).rename(self.sync / "crash.log")
             flags += ["-s3_load", "s3_world"]
         else:
             flags.append("-s3_new")
             if role == "garbage":
-                flags.append("-s3_garbage")
+                flags += ["-s3_start", "train_hangar"]
         publish(app / "s3-command.txt", b"")
         self.hosts[role] = Host(app, self.launch(role, "Squad3Server.exe", flags), LEVELS[role], self.port_of(role))
         return self.hosts[role]
@@ -146,7 +146,7 @@ class Client:
             return text.endswith("end=\n") and dict(line.split("=", 1) for line in text.splitlines())
         seen = wait_for(answered, path.name, timeout)
         require((seen["marker"] == "true") != fresh, self.role + " plays a different character")
-        for name in ("x", "y", "z", "hp", "wear", "rounds", "cash"):
+        for name in ("x", "y", "z", "hp", "wear", "rounds", "cash", "wounds"):
             seen[name] = float(seen[name])
         print(f"{self.role} {seen['map']} ({seen['x']:.1f}, {seen['y']:.1f}, {seen['z']:.1f})",
               f"with [{seen['partners']}] items={seen['items'].count(',') + 1} rounds={seen['rounds']:.0f}")
@@ -181,8 +181,8 @@ class Client:
         return log
 
 
-def same_character(before, after):
-    for name in ("cash", "items", "rounds"):
+def same_character(before, after, exact=("cash", "items", "rounds")):
+    for name in exact:
         require(before[name] == after[name], name + " changed on the way")
     require(abs(before["wear"] - after["wear"]) <= 0.002 and abs(before["hp"] - after["hp"]) <= 0.02,
             "wear or health changed on the way")
@@ -433,49 +433,145 @@ def quick_squad(lab, database):
     (first, _), (second, _) = seat_clients(lab, cordon)
 
     def strangers():
-        print("== A stranger's task, item, ping and target.")
+        print("== Strangers with the same task, an item, a ping and a target.")
         first.do("take", "trader")
         first.until("with a task", quests="trader:0")
         steady(second, "saw a stranger's task", quests="")
         second.do("take", "trader")
-        second.until("without a taken task", quests="")
+        second.until("with a task of their own", quests="trader:0")
         second.do("part")
+        second.until("with the item", quests="trader:1")
         steady(first, "counted a stranger's item", quests="trader:0", parts="0")
+        first.do("learn", "story")
+        require(first.do("reveal")["stashes"] == "1", "no stash was marked")
         first.do("follow")
         first.do("ping")
-        steady(second, "saw a stranger", parts="1", marks="", **STRANGER)
+        steady(second, "saw a stranger", parts="1", marks="", infos="", stashes="0", **STRANGER)
+        first.until("with a story", infos="story", stashes="1")
     form_squad(lab, coordinator, first, second, strangers)
 
-    print("== The squad shares the task. One brings the item, the other hands it in.")
+    print("== The squad has one task instead of two. One brings the item, the other hands it in.")
     a = first.until("with the squad's item", quests="trader:1")
-    b = second.until("with the squad's task", quests="trader:1", target="true")
+    b = second.until("with the squad's task", quests="trader:1", target="true", infos="story", stashes="1")
+    second.do("learn", "tale")
+    first.until("with the squad's story", infos="story,tale")
     second.do("ping")
     first.until("with a squadmate's ping", ping="true")
     first.do("hand_in", "trader")
     a = first.until("rewarded", quests="", cash=lambda cash: cash > a["cash"])
     b = second.until("rewarded", quests="", parts="0", cash=lambda cash: cash > b["cash"])
+    # The reward may point to one more stash. Both know that one, also after they part.
+    a = steady(first, "lost the story", infos="story,tale")
+    marked = int(a["stashes"])
+    second.until("with the squad's stashes", stashes=str(marked))
 
-    print("== A task leaves the squad with its owner.")
+    print("== A task leaves the squad with its owner. Then strangers hand in the same one.")
     second.do("take", "fanat")
     first.until("with a squadmate's task", quests="fanat:0", ping="true")
     second.do("squad", "leave")
     squad_change(lab, coordinator, lambda squads: not squads)
-    first.until("alone", marks="alpha", quests="", **STRANGER)
-    second.until("alone", marks="", quests="fanat:0", **STRANGER)
+    first.until("alone", marks="alpha", quests="", infos="story,tale", stashes=str(marked), **STRANGER)
+    second.until("alone", marks="", quests="fanat:0", infos="tale", stashes=str(marked - 1), **STRANGER)
+    first.do("unlearn", "tale")
     first.do("part")
     b = steady(second, "counted a former squadmate's item", quests="fanat:0", parts="0")
+    first.do("take", "fanat")
+    a = first.until("with a task of their own", quests="fanat:1")
     second.do("part")
     second.until("with the item", quests="fanat:1")
-    a = first.do("observe")
-    second.do("hand_in", "fanat")
-    second.until("rewarded", quests="", parts="0", cash=lambda cash: cash > b["cash"])
-    steady(first, "took part in a stranger's delivery", quests="", parts="1", cash=a["cash"])
+    # In the talk window: decline the lesson, then "The job is done".
+    second.do("talk", "fanat")
+    second.do("press", "2")
+    second.do("press", "2")
+    b = second.until("rewarded", quests="", parts="0", cash=lambda cash: cash > b["cash"])
+    second.do("hang_up")
+    steady(first, "took part in a stranger's delivery", quests="fanat:1", parts="1", cash=a["cash"])
+    first.do("hand_in", "fanat")
+    first.until("rewarded", quests="", parts="0", cash=lambda cash: cash > a["cash"])
+    steady(second, "took part in a stranger's delivery", quests="", parts="0", cash=b["cash"], infos="tale")
+    first.until("with their own story", infos="story")
+
+    print("== A courier gets the package, not the server.")
+    first.do("courier")
+    first.until("with the package", quests="courier:1", packages="1")
+    steady(second, "got a stranger's package", quests="", packages="0")
+    cordon.save()
+    first.do("cancel", "courier")
+    first.until("without the package", quests="", packages="0")
+    cordon.save()
+    owned = re.findall(rb"own items: (\S*)", log_for(cordon.app).read_bytes())
+    require(owned[-2:] == [b"bolt"] * 2, f"the server's actor kept {owned[-2:]}")
     first.release(sessions=1)
     second.release(sessions=1)
     cordon.stop()
     return dict(quick=True, full_clients=2, squad_formed_in_chat=True, strangers_hidden=True,
                 pings_and_targets_by_squad=True, task_and_reward_by_squad=True, items_only_from_squad=True,
-                task_left_with_owner=True)
+                task_left_with_owner=True, same_task_for_strangers=True,
+                progress_and_stashes_by_squad=True, package_given_to_courier=True, server_actor_empty=True)
+
+
+def outage(lab, database):
+    """A map with a squad on it crashes, and the squad goes on after the restart."""
+    coordinator, cordon, garbage = start(lab, database)
+    ledger = Ledger()
+    (first, a), (second, b) = seat_clients(lab, cordon)
+    form_squad(lab, coordinator, first, second)
+    first.do("learn", "story")
+    require(first.do("reveal")["stashes"] == "1", "no stash was marked")
+
+    print("== One carries the squad's story to another map and back.")
+    second.until("with the squad's story", infos="story", stashes="1")
+    b = second.do("observe")
+    (lab.sync / "join").unlink()
+    second.send("cross", GARBAGE)
+    crossings = settle(lab, coordinator, ledger, PARTNER)
+    b = arrived(second, b, crossings, GARBAGE)
+    second.until("with the story on another map", infos="story", mates=TRAVELLER)
+    second.do("learn", "tale")
+    b = second.do("observe")
+    second.send("cross", CORDON)
+    crossings = settle(lab, coordinator, ledger, PARTNER)
+    b = arrived(second, b, crossings, CORDON)
+    second.until("with both stories", infos="story,tale", stashes="1")
+    first.until("with a squadmate's story", infos="story,tale", partners=PARTNER)
+
+    print("== Cordon crashes after its save, with a task taken and its item found.")
+    first.do("take", "trader")
+    second.do("part")
+    expected = dict(quests="trader:1", infos="story,tale", stashes="1", marks="alpha", panel="1")
+    a = first.until("ready", **expected)
+    b = second.until("ready", **expected)
+    cordon.save()
+    first.send("outage")
+    second.send("outage")
+    del lab.hosts["cordon"]
+    cordon.process.kill()
+    require(cordon.process.wait(timeout=30) != 0, "Cordon unexpectedly stopped cleanly")
+    cordon = lab.host("cordon", restart=True, players=True)
+    coordinator.attach(cordon)
+    publish(lab.sync / "join", lab.run.encode())
+    # The first one's magazine was set by script. The server only hears of that on an orderly leave.
+    same_character(a, first.result(), ("cash", "items"))
+    same_character(b, second.result())
+    a = first.until("back in the squad", partners=PARTNER, mates=PARTNER, spots=PARTNER, **expected)
+    b = second.until("back in the squad", partners=TRAVELLER, mates=TRAVELLER, spots=TRAVELLER, **expected)
+
+    print("== The squad finishes the task, and one leaves the restarted map.")
+    first.do("hand_in", "trader")
+    first.until("rewarded", quests="", cash=lambda cash: cash > a["cash"])
+    b = second.until("rewarded", quests="", parts="0", cash=lambda cash: cash > b["cash"])
+    (lab.sync / "join").unlink()
+    second.send("cross", GARBAGE)
+    crossings = settle(lab, coordinator, ledger, PARTNER)
+    arrived(second, b, crossings, GARBAGE)
+    second.until("with both stories", infos="story,tale", mates=TRAVELLER)
+    first.release(sessions=1)
+    second.release(sessions=4)
+    cordon.stop()
+    garbage.stop()
+    return dict(full_clients=2, same_client_process=True, crashed_with_squad_and_task=True,
+                squad_task_story_and_stash_restored=True, reward_after_restart=True,
+                story_travels=True, left_restarted_map=True)
 
 
 def cold(lab, database, crash):
@@ -559,14 +655,16 @@ def main():
     mode.add_argument("--crash", action="store_true", help="stop the staged QA destination before acceptance")
     mode.add_argument("--ingame", action="store_true", help="two full clients that travel together, apart and past each other")
     mode.add_argument("--squad", action="store_true", help="short: two full clients form and leave a squad on one map")
+    mode.add_argument("--outage", action="store_true", help="a map with a squad and its task crashes and restarts")
     mode.add_argument("--play", action="store_true", help="one visible, manually controlled client")
     args = parser.parse_args()
     with PostgresLab("desktop-linux").running() as database:
-        lab = Lab(args.root.resolve(strict=True), args.port, args.ingame or args.squad, args.play)
+        lab = Lab(args.root.resolve(strict=True), args.port, args.ingame or args.squad or args.outage, args.play)
         try:
             if args.play:
                 return play(lab, database)
             summary = (squads(lab, database) if args.ingame else quick_squad(lab, database) if args.squad else
+                       outage(lab, database) if args.outage else
                        cold(lab, database, args.crash))
             (lab.sync / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
             print("PASS", json.dumps(summary))

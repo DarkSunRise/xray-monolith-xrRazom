@@ -42,7 +42,7 @@
 	<string id="st_s3_squad_help">
 		<text>/squad, /squad invite NAME, /squad join, /squad leave</text>
 	</string>
-	<string id="st_s3_quest_taken">
-		<text>Another squad already has this task.</text>
+	<string id="st_s3_quest_same">
+		<text>Your squad already has this task. You now share one.</text>
 	</string>
 </string_table>

@@ -52,12 +52,33 @@ template <typename T> T get(const uint8_t* src) {
     return value;
 }
 
+// Squads of three, evenly spread over the round. Straight from place to place:
+// only what the server wakes up and simulates around them is real.
+Pose walk_at(const Peer& peer, const Session& s) {
+    constexpr float speed = 3.5f, gap = 2.f;
+    const auto& stops = peer.walk->stops;
+    const int squad = (peer.id - 1) / 3, squads = (peer.player_count + 2) / 3, member = (peer.id - 1) % 3;
+    const float start = peer.walk->length() * float(squad) / float(squads) + gap * float(3 - member);
+    const float at = std::fmod(start + speed * float(s.clock_ms - peer.hold_ms) * .001f, peer.walk->length());
+    const auto next = std::upper_bound(stops.begin() + 1, stops.end() - 1, at,
+                                       [](float value, const Stop& stop) { return value < stop.at; });
+    const Stop &a = *(next - 1), &b = *next;
+    const float leg = b.at - a.at, part = (at - a.at) / leg, v = speed / leg;
+    const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    return {a.x + part * dx, a.y + part * dy, a.z + part * dz, std::atan2(dx, dz), v * dx, v * dy, v * dz, true};
+}
+
 Pose pose_at(const Peer& peer, Session& s) {
     // Fixed centre from the Cordon QA spawn. Do not accumulate offsets
     // when the server restores a returning character's saved position.
     constexpr float base_x = -221.08f, base_y = -19.94f, base_z = -168.18f;
     const float phase = float(peer.id) * 2.39996323f;
     const float look = 1.8f * std::sin(phase + float(s.ticks % 600) * 0.0104719755f);
+    if (peer.online) {
+        if (peer.walk && peer.hold_ms && s.clock_ms >= peer.hold_ms) return walk_at(peer, s);
+        const float radius = 0.41f * std::sqrt(float(peer.id - 1));
+        return {peer.home_x + radius * std::cos(phase), peer.home_y, peer.home_z + radius * std::sin(phase), look};
+    }
     if (peer.level == "l05_bar") {
         // Idle only. A fixed centre keeps repeated visits from accumulating
         // offsets relative to the position saved on the previous disconnect.
@@ -219,6 +240,10 @@ void events(Peer& p, Session& s, uint64_t now) {
     }
 }
 } // namespace
+
+void state_reset(const Peer& peer) {
+    sessions[peer.id] = Session{};
+}
 
 void state_tick(Peer& peer, uint64_t now_ms) {
     if (!peer.ready || peer.failed) return;

@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$Game)
 $ErrorActionPreference='Stop'
 $Game=(Resolve-Path -LiteralPath $Game).Path
-if (((Get-Content -LiteralPath "$Game\s3-instance.txt" -TotalCount 2) -join ',') -ne 'server,qa') {
+if (((Get-Content -LiteralPath "$Game\s3-instance.txt" -TotalCount 2) -join ',') -notin 'server,qa','server,online') {
     throw 'Build against an isolated --role load server'
 }
 if (!(Test-Path -LiteralPath "$Game\bin\GameNetworkingSockets.dll")) {throw 'Missing GameNetworkingSockets.dll'}

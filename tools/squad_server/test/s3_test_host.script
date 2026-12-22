@@ -1,0 +1,41 @@
+-- Only in the automated travel lab. Ordinary stalkers offer one random task each.
+-- Here it is always the courier's, so that the test does not wait for luck.
+local TASK = "simulation_task_48"
+local next_look, next_census = 0, 0
+
+-- How much work this map has to give, and whether all of it is here.
+local function census()
+    s3_tasks_host.offer(TASK)
+    local picked = assert(xrr_patch_common.upvalue(xr_conditions.validate_assault_task, "cache_assault"))
+    local ini, all, assaults, found, away = task_manager.task_ini, 0, 0, 0, 0
+    ini:section_for_each(function(id)
+        if ini:line_exist(id, "status_functor") then all = all + 1 end
+        local params = (ini:r_string_ex(id, "precondition") or ""):match("=validate_assault_task%(([^)]*)")
+        if not params then return end
+        assaults = assaults + 1
+        local p = {}
+        for word in params:gmatch("[^:]+") do p[#p + 1] = word end
+        if xr_conditions.validate_assault_task(db.actor, nil, p) then
+            found = found + 1
+            if not simulation_objects.is_on_the_actor_level(alife_object(picked[p[1]].smart_id)) then away = away + 1 end
+        end
+    end)
+    log(string.format("S3_TASKS all=%d assaults=%d targets=%d elsewhere=%d", all, assaults, found, away))
+end
+
+local function look()
+    if time_global() < next_look then return end
+    if time_global() > next_census then
+        next_census = time_global() + 20000
+        census()
+    end
+    next_look = time_global() + 1000
+    for _, state in pairs(db.storage) do
+        local npc = state.object
+        if npc and npc:id() ~= AC_ID and npc:section():find("^sim_default_stalker") then state.dyn_quest_rand = TASK end
+    end
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_update", look)
+end

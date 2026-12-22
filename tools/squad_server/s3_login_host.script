@@ -1,0 +1,25 @@
+-- Server half of logins to a lasting world. The engine holds each new player
+-- until the coordinator, which knows every account, answers through command().
+local event, file_path
+
+-- The coordinator reads and removes this private file. Never echo its contents.
+local function on_login(conn, id, nick, key)
+    local file = io.open(file_path("s3-login-" .. conn .. ".txt"), "w")
+    if not file then return XrrTravel():Login(conn, "st_s3_login_timeout") end
+    file:write(id .. " " .. nick .. " " .. key .. "\n")
+    file:close()
+    event("login requested " .. conn)
+end
+
+-- The verdict is "open", "s3_goto:PORT" of another map, or a string to show.
+function command(line)
+    local conn, verdict = line:match("^login (%d+) ([%w_:]+)$")
+    if not conn then return false end
+    event("login " .. (XrrTravel():Login(conn, verdict) and "ok" or "refused"))
+    return true
+end
+
+function start(options)
+    event, file_path = options.event, options.path
+    _G.OnS3Login = on_login
+end

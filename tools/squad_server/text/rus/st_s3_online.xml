@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_s3_login_client">
+		<text>Этому серверу нужен клиент Squad3 Online. Запусти игру через его ярлык.</text>
+	</string>
+	<string id="st_s3_login_name">
+		<text>Выбери другое имя: от 1 до 20 латинских букв, цифр или подчёркиваний, без пробелов.</text>
+	</string>
+	<string id="st_s3_login_taken">
+		<text>Это имя здесь уже занято другим игроком. Выбери другое.</text>
+	</string>
+	<string id="st_s3_login_renamed">
+		<text>У тебя здесь уже есть персонаж с другим именем. Верни старое имя в настройках.</text>
+	</string>
+	<string id="st_s3_login_key">
+		<text>Этот персонаж принадлежит другой копии игры. Верни её файл s3_account.key.</text>
+	</string>
+	<string id="st_s3_login_timeout">
+		<text>Карта твоего персонажа не запустилась вовремя. Попробуй ещё раз через минуту.</text>
+	</string>
+	<string id="st_s3_login_nomap">
+		<text>Карты, где остался твой персонаж, сейчас нет в этом мире. Спроси владельца.</text>
+	</string>
+	<string id="st_s3_login_closing">
+		<text>Сервер останавливается. Твой персонаж сохранён.</text>
+	</string>
+	<string id="st_s3_closing">
+		<text>Сервер закроется через %d мин. Персонажи и мир сохранятся.</text>
+	</string>
+	<string id="st_s3_restarting">
+		<text>Сервер перезапустится через %d мин. Ты вернёшься сам, просто подожди в меню.</text>
+	</string>
+	<string id="st_s3_trip_wait">
+		<text>Путь разведывают. Подождите здесь немного...</text>
+	</string>
+</string_table>

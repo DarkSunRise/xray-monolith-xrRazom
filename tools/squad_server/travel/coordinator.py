@@ -90,6 +90,7 @@ class Crossing:
         for one in self.travellers:
             require(self.store.finish(one.ticket, one.netid, target.boot, True) == "accepted", "accept failed")
         target.save()
+        self.store.settle(target.boot)
         for one in self.travellers:
             self.source.gate("drop", one.nickname, one.netid)
         self.source.save()
@@ -122,9 +123,46 @@ class Coordinator:
         require(old is None or not old.alive(), "map already has a running server")
         host.ready()
         self.store.register(host.boot, host.level, self.capacity)
+        self.reconcile(host)
+        self.open_gates(host)
         self.hosts[host.level] = host
         if self.squads:
             host.share_squads(self.store.squads())
+
+    def reconcile(self, host: Host):
+        """Make the last save of this map and the database agree on who is here.
+
+        The save is newer for whoever played on. The database decides who has
+        moved, in either direction, between that save and a failure.
+        """
+        owned = self.store.take_over(host.boot)
+        saved = {one.netid: one for one in host.characters().values()}
+        changed = False
+        for netid, one in saved.items():
+            home = "" if netid in owned else self.store.location(netid)
+            require(home != host.level, "a character of this map is still on the way")
+            if home or owned.get(netid) is False:
+                host.gate("drop", one.nickname, netid)
+                changed = True
+            else:
+                self.store.checkpoint(host.boot, one)
+        for netid, settled in owned.items():
+            if settled and netid in saved:
+                continue
+            one = self.store.record(netid)
+            host.gate("expect", one.nickname, netid)
+            host.stage(one.nickname, netid, one.for_transfer())
+            host.gate("open", one.nickname, netid)
+            changed = True
+        if changed:
+            print(host.level, "save brought up to date with the database")
+            host.save()
+        self.store.settle(host.boot)
+
+    def open_gates(self, host: Host):
+        """Every start has its gates shut."""
+        for one in host.characters().values():
+            host.gate("open", one.nickname, one.netid)
 
     def serve(self, timeout, check=lambda: None) -> Crossing:
         """Wait for the next crossing that moved or returned somebody."""
@@ -138,8 +176,11 @@ class Coordinator:
         self._change_squads()
         # Until there are no more. A squadmate can ask while the first one is
         # being granted, and must be known before anybody moves.
-        while asked := [(source, trip) for source in self.hosts.values() if source.alive()
-                        for trip in source.departures()]:
+        for _ in range(3):  # nor keep the others waiting
+            asked = [(source, trip) for source in self.hosts.values() if source.alive()
+                     for trip in source.departures()]
+            if not asked:
+                break
             for source, trip in asked:
                 self._request(source, trip)
         for one in list(self.leaving):

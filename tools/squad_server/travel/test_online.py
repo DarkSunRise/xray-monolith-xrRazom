@@ -1,0 +1,396 @@
+"""Decisions of an online world against fake maps and a fake database."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import online as program
+from travel import online as module
+from travel.database import DatabaseLost
+from travel.host import Departure, HostFailed, Login
+from travel.mapserver import SAVE, MapServer
+from travel.online import World
+from travel.roster import Profile
+from travel.worldclock import WorldClock
+from travel.test_travel import FakeHost, FakeStore, item, record, roster
+
+CORDON, GARBAGE, BAR = "l01_escape", "l02_garbage", "l05_bar"
+
+
+class FakeServer(FakeHost):
+    """A process that starts at once and keeps its confirmed save."""
+    disk, boots, unprepared = {}, 100, False
+
+    def __init__(self, folder, level, port):
+        FakeServer.boots += 1
+        super().__init__(level, FakeServer.boots, *self.disk.get(level, ()))
+        self.port, self.players, self.dead = port, 0, True
+        self.report = self.clock = None
+        self.doors, self.answers, self.kept = [], [], False
+
+    def launch(self, start, extra=()):
+        self.dead = False
+        return self.level in self.disk
+
+    def known(self): return self.level in self.disk or not self.unprepared
+    def started(self): return True
+    def count_players(self): return self.players
+    def commit(self): self.disk[self.level] = tuple(self.records.values())
+    def set_clock(self, command): self.clock = command
+    def say(self, text): self.heard = text
+
+    def clock_report(self):
+        report, self.report = self.report, None
+        return report
+
+    def saved(self):
+        kept, self.kept = self.kept, False
+        return kept
+
+    def save(self):
+        super().save()
+        self.commit()
+
+    def logins(self):
+        doors, self.doors = self.doors, []
+        return doors
+
+    def answer_login(self, connection, verdict):
+        self.answers.append((connection, verdict))
+        return True
+
+    def ask_to_stop(self):
+        self.save()
+        self.dead = True
+
+    def finish(self): return True
+    def kill(self): self.dead = True
+
+
+class OnlineTests(unittest.TestCase):
+    def setUp(self):
+        FakeServer.disk = {}
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        (root / "world.json").write_text(json.dumps({"port": 1, "maps_at_once": 2, "idle_seconds": 100, "maps": [
+            {"level": level, "start": "camp"} for level in (CORDON, GARBAGE, BAR)]}))
+        self.now, self.store = 1000.0, FakeStore()
+        self.store.cancel_moves = lambda: None
+        self.keys = {}
+        self.store.login = lambda netid, name, key: "ok" if self.keys.setdefault(netid, key) == key else "key"
+        for patch in (mock.patch.object(module, "MapServer", FakeServer),
+                      mock.patch.object(module, "CharacterStore", lambda _: self.store),
+                      mock.patch("builtins.print")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.root = root
+        self.open()
+
+    def open(self):
+        self.world = World(self.root, mock.Mock(), clock=lambda: self.now)
+        self.steps(2)
+
+    def steps(self, count=1):
+        for _ in range(count):
+            self.world.step()
+
+    def server(self, level): return self.world.maps[level].server
+    def state(self, level): return self.world.maps[level].state
+
+    def knock(self, level, netid=7, name="Alice", key="a", connection=5):
+        self.server(level).doors.append(Login(connection, netid, name, key))
+        self.steps(3)
+        return self.server(level).answers
+
+    def settle_in(self, level, *records):
+        """Characters that a map has saved."""
+        server = self.server(level)
+        for one in records:
+            profile = Profile(one)
+            server.records[profile.nickname] = one
+            server.open.add(profile.nickname)
+            self.store.checkpoint(server.boot, profile)
+        server.commit()
+
+    def test_only_the_first_map_runs_until_somebody_needs_another(self):
+        self.assertEqual([self.state(one) for one in (CORDON, GARBAGE, BAR)], ["running", "stopped", "stopped"])
+        self.assertEqual(self.knock(CORDON), [(5, "open")])
+
+    def test_new_world_creates_every_map_ahead(self):
+        with mock.patch.object(FakeServer, "unprepared", True):
+            self.open()
+            self.steps(20)
+            self.assertEqual(set(FakeServer.disk), {CORDON, GARBAGE, BAR})
+            self.assertFalse(self.world.unborn)
+        self.assertEqual([self.state(one) for one in (CORDON, GARBAGE, BAR)], ["running", "stopped", "running"])
+
+    def test_login_starts_the_map_of_the_character_and_leads_there(self):
+        self.store.levels[50] = GARBAGE
+        self.store.owners[7] = [50, Profile(record())]
+        self.assertEqual(self.knock(CORDON), [(5, "s3_goto:2")])
+        self.assertEqual(self.state(GARBAGE), "running")
+        self.assertIn("Alice", self.server(GARBAGE).records)  # it had no save, so from the database
+        self.assertEqual(self.knock(GARBAGE), [(5, "open")])
+
+    def test_wrong_key_is_refused_before_anything_else(self):
+        self.knock(CORDON)
+        self.assertEqual(self.knock(CORDON, key="b")[-1], (5, "st_s3_login_key"))
+
+    def test_trip_waits_for_its_map(self):
+        self.settle_in(CORDON, record())
+        self.server(CORDON).trips.append(Departure("Alice", 7, "1", GARBAGE, (1.0, 2.0, 3.0)))
+        self.steps(4)
+        self.assertEqual(set(self.server(GARBAGE).records), {"Alice"})
+        self.assertFalse(self.server(CORDON).records)
+        self.assertEqual(self.knock(GARBAGE), [(5, "open")])
+
+    def test_player_between_maps_waits_at_the_door(self):
+        self.settle_in(CORDON, record())
+        self.world._start(self.world.maps[GARBAGE])
+        self.steps()
+        self.server(CORDON).slow = {"Alice"}
+        self.server(CORDON).trips.append(Departure("Alice", 7, "1", GARBAGE, (1.0, 2.0, 3.0)))
+        self.steps()
+        self.assertEqual(self.knock(GARBAGE), [])
+        self.server(CORDON).leave("Alice")
+        self.steps(2)
+        self.assertEqual(self.server(GARBAGE).answers, [(5, "open")])
+
+    def test_map_that_cannot_start_does_not_stop_anything(self):
+        self.store.levels[50] = GARBAGE
+        self.store.owners[7] = [50, Profile(record())]
+        with mock.patch.object(FakeServer, "launch", side_effect=PermissionError()):
+            self.assertEqual(self.knock(CORDON), [])
+            self.knock(CORDON, netid=8, name="Bob", connection=6)
+            self.assertEqual(self.server(CORDON).answers, [(6, "open")])
+            self.now += 200
+            self.steps()
+        self.assertEqual(self.server(CORDON).answers[-1], (5, "st_s3_login_timeout"))
+
+    def test_first_map_starts_again_after_a_locked_file(self):
+        self.server(CORDON).dead = True
+        with mock.patch.object(FakeServer, "launch", side_effect=PermissionError()):
+            self.steps(2)
+        self.assertEqual(self.state(CORDON), "stopped")
+        self.steps(2)
+        self.assertEqual(self.state(CORDON), "running")
+
+    def test_map_that_cannot_load_is_not_asked_to_save(self):
+        self.world._start(self.world.maps[GARBAGE])
+        garbage = self.server(GARBAGE)
+        garbage.started = mock.Mock(side_effect=HostFailed(garbage, "a damaged save"))
+        garbage.ask_to_stop = mock.Mock()
+        self.steps()
+        garbage.ask_to_stop.assert_not_called()
+        self.assertEqual((garbage.dead, self.state(GARBAGE)), (True, "stopped"))
+
+    def test_closing_starts_nothing_and_survives_a_lost_database(self):
+        self.world._start(self.world.maps[GARBAGE])
+        self.steps(2)
+        for level in (CORDON, GARBAGE):
+            self.server(level).players = 3
+        self.server(CORDON).ask_to_stop = mock.Mock(side_effect=HostFailed(self.server(CORDON), "busy"))
+        with mock.patch.object(self.world, "_store", side_effect=DatabaseLost()):
+            self.world.close()
+        self.assertEqual([self.state(one) for one in (CORDON, GARBAGE)], ["stopped", "stopped"])
+        self.assertTrue(self.server(CORDON).dead)
+
+    def test_unclean_exit_of_one_map_does_not_keep_the_others_running(self):
+        self.world._start(self.world.maps[GARBAGE])
+        self.steps(2)
+        self.server(CORDON).finish = lambda: False
+        with mock.patch.object(self.world, "_store", side_effect=[ValueError(), None]):
+            self.world.close()
+        self.assertEqual([self.state(one) for one in (CORDON, GARBAGE)], ["stopped", "stopped"])
+
+    def test_empty_map_stops_and_makes_room(self):
+        self.world._start(self.world.maps[GARBAGE])
+        self.steps(2)
+        self.world._start(self.world.maps[BAR])  # only two fit, and nobody is on Garbage
+        self.steps(2)
+        self.world._start(self.world.maps[BAR])
+        self.steps(2)
+        self.assertEqual([self.state(one) for one in (CORDON, GARBAGE, BAR)], ["running", "stopped", "running"])
+        self.now += 101
+        self.steps(2)
+        self.assertEqual([self.state(one) for one in (CORDON, BAR)], ["running", "stopped"])
+
+    def test_map_waits_for_a_player_who_was_sent_there(self):
+        self.store.levels[50] = GARBAGE
+        self.store.owners[7] = [50, Profile(record())]
+        self.assertEqual(self.knock(CORDON), [(5, "s3_goto:2")])
+        self.world._start(self.world.maps[BAR])  # wants the place of an empty map
+        self.steps(2)
+        self.assertEqual(self.state(GARBAGE), "running")
+        self.now += 61
+        self.world._start(self.world.maps[BAR])
+        self.steps(2)
+        self.assertEqual(self.state(GARBAGE), "stopped")
+
+    def test_sleeping_map_gets_the_time_before_its_player(self):
+        self.server(CORDON).players = 1
+        self.world._start(self.world.maps[GARBAGE])
+        self.server(CORDON).report = "clock 2012-05-01T10:00:00 6.0 2012-05-01T00:00:00 90000 2012-05-01T00:00:00 90000"
+        self.steps(2)
+        self.store.levels[50] = GARBAGE
+        self.store.owners[7] = [50, Profile(record())]
+        self.knock(GARBAGE)
+        self.assertRegex(self.server(GARBAGE).clock, "^clock 2012-05-01T10:00:00 ")
+
+    def test_crashed_map_returns_with_its_last_confirmed_save(self):
+        self.settle_in(CORDON, record())
+        server = self.server(CORDON)
+        server.players, server.dead = 1, True
+        server.records["Alice"] = record(cash=9999)  # played on, never saved
+        self.steps(2)
+        self.assertIsNot(self.server(CORDON), server)
+        self.assertEqual(Profile(self.server(CORDON).records["Alice"]).cash, 500)
+
+    def test_map_that_never_starts_does_not_start_forever(self):
+        with mock.patch.object(FakeServer, "started", lambda self: self.level == CORDON or self.fail()), \
+             mock.patch.object(FakeServer, "fail", create=True, new=lambda self: (_ for _ in ()).throw(HostFailed(self, "x"))):
+            for _ in range(10):
+                self.world._start(self.world.maps[GARBAGE])
+                self.steps()
+            self.assertEqual((self.state(GARBAGE), len(self.world.maps[GARBAGE].failures)), ("stopped", 3))
+
+    def test_failed_move_is_settled_without_a_restart(self):
+        self.settle_in(CORDON, record(), record(b"Bob", 8, ((41, item()),)))
+        self.world._start(self.world.maps[GARBAGE])
+        self.steps(2)
+        cordon, garbage = self.server(CORDON), self.server(GARBAGE)
+        cordon.refuse = {"drop"}  # after the database has already decided
+        cordon.trips.append(Departure("Alice", 7, "1", GARBAGE, (1.0, 2.0, 3.0)))
+        real = self.world.reconcile
+
+        def reconcile(host):
+            cordon.refuse = set()
+            real(host)
+        self.world.reconcile = reconcile
+        self.steps(2)
+        self.assertIs(self.server(CORDON), cordon)
+        self.assertEqual((set(cordon.records), set(garbage.records)), ({"Bob"}, {"Alice"}))
+        self.assertEqual(self.knock(CORDON), [(5, "s3_goto:2")])
+
+    def test_lost_database_is_reopened_and_nobody_is_disconnected(self):
+        self.settle_in(CORDON, record())
+        server, take_over = self.server(CORDON), self.store.take_over
+        self.store.login = mock.Mock(side_effect=[DatabaseLost(), "ok"])
+        self.server(CORDON).doors.append(Login(5, 7, "Alice", "a"))
+        self.steps(3)
+        self.world.database.open.assert_called_once()
+        self.assertEqual(self.server(CORDON).answers, [(5, "open")])
+        self.assertIs(self.server(CORDON), server)
+
+
+class ProgramTests(unittest.TestCase):
+    def test_a_lost_database_never_ends_the_program_but_ctrl_c_does(self):
+        rounds = []
+
+        def serve(root, database, daily, asked):
+            rounds.append(1)
+            if len(rounds) == 1:
+                return True  # the daily restart
+            if len(rounds) == 3:
+                asked.append(1)
+            raise DatabaseLost()
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(program, "serve", serve), \
+                mock.patch.object(program, "Log", lambda path: sys.stdout), \
+                mock.patch.object(program, "Database") as database, mock.patch.object(program.time, "sleep"), \
+                mock.patch.object(program.signal, "signal"), mock.patch("builtins.print"):
+            (Path(folder) / "world.json").write_text('{"database": "none"}')
+            database.return_value.open.side_effect = [None, None, DatabaseLost(), None]
+            program.run(Path(folder))
+        self.assertEqual(len(rounds), 3)
+
+
+class ClockTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 0.0
+        self.world = WorldClock(lambda: self.now)
+
+    def hear(self, time, surge="01T00:00:00 7200", psi="01T00:00:00 90000"):
+        return self.world.hear(f"clock 2012-05-{time} 10.0 2012-05-{surge} 2012-05-{psi}")
+
+    def test_the_map_that_is_ahead_is_right(self):
+        self.assertIsNone(self.world.told())
+        self.assertFalse(self.hear("01T00:10:00"))
+        self.now = 30  # five minutes in the Zone
+        self.assertFalse(self.hear("01T00:14:30"))
+        self.assertTrue(self.hear("01T00:03:00"))
+        self.assertFalse(self.hear("01T01:00:00"))
+        self.assertTrue(self.hear("01T00:15:00"))
+        self.assertEqual(self.world.told(),
+                         "clock 2012-05-01T01:00:00 2012-05-01T00:00:00 7200 2012-05-01T00:00:00 90000")
+
+    def test_the_owner_brings_an_emission_closer(self):
+        self.hear("01T00:10:00")
+        self.world.hasten("emission", 60)
+        self.assertEqual(str(self.world.due("emission")), "2012-05-01 00:20:00")
+        self.assertTrue(self.hear("01T00:10:00"))  # still has the old one
+        self.assertFalse(self.hear("01T00:10:30", "01T00:00:00 1200"))
+        self.assertFalse(self.hear("01T00:30:00", "01T00:30:00 9000"))  # it is over
+        self.assertTrue(self.hear("01T00:30:00", "01T00:30:20 8000"))   # a map that ended it later
+
+    def test_an_underground_does_not_cancel_an_emission(self):
+        self.hear("01T00:10:00")
+        self.assertTrue(self.hear("01T02:00:20", "01T02:00:00 9000", "01T00:00:00 90000 calm"))
+        self.assertFalse(self.hear("01T02:35:00", "01T02:33:00 8000"))  # the emission above is over
+        self.assertEqual(str(self.world.due("emission")), "2012-05-01 04:46:20")
+        self.assertFalse(self.hear("01T06:00:20", "01T06:00:00 9000", "01T00:00:00 90000 calm"))  # nobody was above
+
+    def test_time_stands_still_without_players(self):
+        self.hear("01T00:10:00")
+        self.now = 3600
+        self.assertEqual(str(self.world.now()), "2012-05-01 00:20:00")
+
+    def test_first_schedule_after_an_emission_is_for_everybody(self):
+        self.hear("01T00:10:00")
+        self.assertTrue(self.hear("01T00:10:00", surge="01T00:00:00 9000"))
+        self.assertFalse(self.hear("01T02:10:00", surge="01T02:09:00 50000"))
+        self.assertTrue(self.hear("01T02:10:00", surge="01T02:09:20 60000"))
+        self.assertEqual(str(self.world.due("emission")), "2012-05-01 16:02:20")
+
+
+class SaveTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.server = MapServer(Path(folder.name), CORDON, 1)
+        self.server.saves.mkdir(parents=True)
+
+    def write(self, cash):
+        for name in SAVE:
+            (self.server.saves / name).write_bytes(roster(record(cash=cash)))
+
+    def cash(self): return self.server.last_characters()["Alice"].cash
+
+    def test_only_a_readable_save_replaces_the_last_one(self):
+        self.write(1)
+        self.server.commit()
+        self.write(2)
+        self.server.commit()
+        self.assertEqual(self.cash(), 2)
+        (self.server.saves / SAVE[2]).write_bytes(b"XPRR")
+        with self.assertRaises(ValueError):
+            self.server.commit()
+        self.assertEqual(self.cash(), 2)
+
+    def test_interrupted_replacement_leaves_a_complete_save(self):
+        self.write(1)
+        self.server.commit()
+        self.write(2)
+        with mock.patch.object(Path, "rename", side_effect=OSError), self.assertRaises(OSError):
+            self.server.commit()
+        self.assertEqual(self.cash(), 2)
+        self.write(3)
+        self.server.commit()
+        self.assertEqual(self.cash(), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

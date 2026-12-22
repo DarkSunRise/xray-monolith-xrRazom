@@ -2,13 +2,18 @@
 from pathlib import Path
 import struct
 import sys
+import subprocess
 import tempfile
+import threading
+import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from travel import coordinator as module
 from travel.coordinator import Coordinator
-from travel.host import Departure, Host, Refused, SquadRequest
+from travel.database import Database, DatabaseLost
+from travel.host import Departure, Host, Refused, SquadRequest, publish
 from travel.roster import InvalidProfiles, Profile, compare, gear_mappings, parse_roster
 from travel.store import CharacterStore, DestinationFull, Member, StaleOwner
 
@@ -123,6 +128,67 @@ class HostTests(unittest.TestCase):
             self.assertEqual(host.squad_requests(), [])
             self.assertFalse(list(app.glob("s3-squad-*")))
 
+    def test_bad_request_of_one_player_does_not_stop_the_others(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch("builtins.print"):
+            app = Path(folder)
+            host = Host(app, None, "l01_escape", 1)
+            key = "a" * 64
+            for number, netid in enumerate((0, 2**64, 7)):
+                (app / f"s3-login-{number}.txt").write_text(f"{netid} Bob {key}")
+                (app / f"s3-squad-{number}.txt").write_text(f"leave {netid} Bob")
+                (app / f"s3-exit-Bob-{number}.txt").write_text(f"{netid} l05_bar")
+            (app / "s3-status.txt").write_text("".join(
+                f"login requested {n}\nsquad requested {n}\ntravel requested Bob {n}\n" for n in range(3)))
+            self.assertEqual([one.netid for one in host.logins()], [7])
+            self.assertEqual([one.netid for one in host.squad_requests()], [7])
+            self.assertEqual([one.netid for one in host.departures()], [7])
+
+    def test_command_waits_for_a_file_that_somebody_reads(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, replace, refusals = Path(folder) / "s3-command.txt", Path.replace, [PermissionError(), PermissionError()]
+
+            def locked(self, target):
+                if refusals:
+                    raise refusals.pop()
+                return replace(self, target)
+            with mock.patch.object(Path, "replace", locked):
+                publish(path, b"save")
+            self.assertEqual(path.read_bytes(), b"save")
+
+
+class CommandTests(unittest.TestCase):
+    def test_a_save_of_its_own_is_not_the_answer(self):
+        """The server confirms the save it was busy with, then takes the command."""
+        with tempfile.TemporaryDirectory() as folder:
+            command, status = Path(folder) / "s3-command.txt", Path(folder) / "s3-status.txt"
+            command.write_bytes(b"")
+            host = Host(Path(folder), mock.Mock(poll=lambda: None), "map", 1)
+            answered = []
+
+            def server():
+                while not command.read_bytes():
+                    time.sleep(0.005)
+                with status.open("ab") as file:
+                    file.write(b"saved s3_world\n")
+                time.sleep(0.2)
+                command.write_bytes(b"")
+                time.sleep(0.2)
+                answered.append(1)
+                with status.open("ab") as file:
+                    file.write(b"saved s3_world\n")
+            thread = threading.Thread(target=server)
+            thread.start()
+            with mock.patch("builtins.print"):
+                host.save()
+            self.assertTrue(answered)
+            thread.join()
+
+
+class DatabaseTests(unittest.TestCase):
+    def test_docker_without_an_answer_is_a_lost_database(self):
+        with mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("docker", 1)):
+            self.assertRaises(DatabaseLost, Database("x").docker, "ps")
+
 
 class FakeHost:
     """The engine's admission gate, reduced to what the coordinator can see."""
@@ -139,6 +205,7 @@ class FakeHost:
     def save(self): self.log.append("save")
     def events(self): return list(self.lines)
     def roster(self): return roster(*self.records.values())
+    def characters(self): return parse_roster(self.roster())
 
     def departures(self):
         trips, self.trips = self.trips, []
@@ -183,9 +250,27 @@ class FakeStore(CharacterStore):
     def __init__(self):
         super().__init__(None)
         self.owners, self.full = {}, False
+        self.levels, self.unsettled = {}, set()
         self.members = {}
 
-    def register(self, *_): pass
+    def register(self, boot, level, capacity):
+        self.levels[boot] = level
+
+    def take_over(self, boot):
+        mine = [netid for netid in self.owners if self.location(netid) == self.levels[boot]]
+        for netid in mine:
+            self.owners[netid][0] = boot
+        return {netid: netid not in self.unsettled for netid in mine}
+
+    def settle(self, boot):
+        self.unsettled -= {netid for netid, owner in self.owners.items() if owner[0] == boot}
+
+    def location(self, netid):
+        return self.levels[self.owners[netid][0]] if netid in self.owners else ""
+
+    def record(self, netid):
+        return self.owners[netid][1]
+
     def squads(self): return list(self.members.values())
 
     def join_squad(self, netid, nickname, leader, leader_nickname, limit):
@@ -210,6 +295,7 @@ class FakeStore(CharacterStore):
     def finish(self, ticket, netid, target, accept):
         if accept:
             self.owners[netid][0] = target
+            self.unsettled.add(netid)
         return "accepted" if accept else "cancelled"
 
 
@@ -224,6 +310,7 @@ class CoordinatorTests(unittest.TestCase):
         self.coordinator = Coordinator(self.store, 4, clock=lambda: self.now)
         for host in (self.cordon, self.garbage):
             self.coordinator.attach(host)
+            host.log.clear()
 
     def ask(self, source, level, *names):
         source.trips += [Departure(name, self.IDS[name], "1", level, (1.0, 2.0, 3.0)) for name in names]
@@ -364,6 +451,44 @@ class CoordinatorTests(unittest.TestCase):
         self.coordinator.attach(bar)
         self.travel(self.cordon, "l05_bar", "Alice")
         self.assertEqual(set(bar.records), {"Alice"})
+
+    def test_restarted_map_keeps_its_characters(self):
+        self.travel(self.cordon, "l02_garbage", "Alice")
+        self.garbage.dead = True
+        again = FakeHost("l02_garbage", 3, *self.garbage.records.values())
+        again.open.clear()
+        self.coordinator.attach(again)
+        self.garbage = again
+        self.travel(again, "l01_escape", "Alice")
+        self.assertEqual(self.where(), ({"Alice", "Bob"}, {"Carol"}))
+
+    def test_restarted_map_does_not_admit_who_has_moved_on(self):
+        self.travel(self.cordon, "l02_garbage", "Alice")
+        self.cordon.dead = True
+        old_save = FakeHost("l01_escape", 3, record(), record(b"Bob", 8, ((41, item()),)))
+        old_save.open.clear()
+        self.coordinator.attach(old_save)
+        self.assertEqual((set(old_save.records), old_save.open), ({"Bob"}, {"Bob"}))
+
+    def test_arrival_that_the_map_never_saved_comes_back_from_the_database(self):
+        played = record(cash=900)
+        for copy in ((), (record(cash=100),)):  # lost, or left over from an earlier visit
+            with self.subTest(copy=len(copy)):
+                self.store.owners[7] = [self.garbage.boot, Profile(played)]
+                self.store.unsettled.add(7)
+                self.garbage.dead = True
+                self.garbage = FakeHost("l02_garbage", self.garbage.boot + 10,
+                                        record(b"Carol", 9, ((5, item()),)), *copy)
+                self.garbage.open.clear()
+                self.coordinator.attach(self.garbage)
+                self.assertEqual(self.garbage.open, {"Alice", "Carol"})
+                self.assertEqual(Profile(self.garbage.records["Alice"]).cash, 900)
+                self.assertFalse(self.store.unsettled)
+
+    def test_character_of_this_map_on_its_way_stops_the_start(self):
+        self.store.take_over = lambda boot: {}
+        with self.assertRaises(RuntimeError):
+            self.coordinator.reconcile(self.cordon)
 
     def test_character_in_two_worlds_stops_everything(self):
         self.travel(self.cordon, "l02_garbage", "Alice")

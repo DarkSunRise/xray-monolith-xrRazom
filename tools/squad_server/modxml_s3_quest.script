@@ -17,8 +17,12 @@ end
 local function answer(text, sender)
     if sender ~= "host" or not db.actor then return end
     local kind, id = text:match("^(%a+) ([%w_]+)$")
-    if (kind == "drop" or kind == "taken") and forget(id) and kind == "taken" then
-        news_manager.send_tip(db.actor, game.translate_string("st_s3_quest_taken"), nil, nil, 6000)
+    if kind == "drop" then
+        forget(id)
+    elseif kind == "same" then
+        local title = task_manager.task_ini:r_string_ex(id, "title") or id
+        news_manager.send_tip(db.actor, game.translate_string(title) .. ": "
+            .. game.translate_string("st_s3_quest_same"), nil, nil, 6000)
     end
 end
 

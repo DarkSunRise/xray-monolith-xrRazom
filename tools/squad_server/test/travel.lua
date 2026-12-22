@@ -34,6 +34,20 @@ local function answer(number, result)
     write(prefix .. "-" .. number .. ".out", table.concat(lines, "\n") .. "\n")
 end
 
+local wounds = 0
+
+local function learned()
+    local names = {}
+    for name, entry in pairs(game_statistics.actor_achievements) do
+        if entry.unlocked then names[#names + 1] = name end
+    end
+    for _, note in ipairs({ "encyclopedia__notes_letter_rf_tip_controller", "encyclopedia__notes_letter_rf_tip_burer" }) do
+        if ui_pda_encyclopedia_tab.is_unlocked_note(note) then names[#names + 1] = note end
+    end
+    table.sort(names)
+    return table.concat(names, "+")
+end
+
 -- Dedicated hosts have no xrr_test runner to release the peer gate.
 local function release()
     if not XrrNet():IsConnected() or XrrNet():JoinSettling() then return end
@@ -42,6 +56,10 @@ local function release()
 end
 if level.present() and level.name() ~= "fake_start" then
     RegisterScriptCallback("actor_on_update", release)
+    -- Counts what other players did.
+    RegisterScriptCallback("actor_on_before_hit", function(hit)
+        if hit and hit.draftsman and hit.draftsman:id() == db.actor:id() and hit.power > 0 then wounds = wounds + 1 end
+    end)
     -- Keep random NPC fire out of the health comparison. Never reset HP on join.
     RegisterScriptCallback("actor_on_before_hit", function(hit)
         if hit then hit.power = 0 end
@@ -98,6 +116,8 @@ end
 local QUESTS = {
     trader = { id = "esc_m_trader_task_3", giver = "m_trader" },
     fanat = { id = "esc_2_12_stalker_fanat_task_2", giver = "esc_2_12_stalker_fanat" },
+    -- Takes a package to another map. s3_test_host.script makes every ordinary stalker offer it.
+    courier = { id = "simulation_task_48" },
 }
 
 local PART = "prt_i_capacitors"  -- what they ask for. No starting kit has one.
@@ -111,6 +131,25 @@ local function journal()
     end
     table.sort(list)
     return table.concat(list, ",")
+end
+
+-- Story progress of these tests, and marked stashes.
+local STORY = { "story", "tale" }
+
+local function known()
+    local list = {}
+    for _, name in ipairs(STORY) do
+        if db.actor:has_info("s3_test_" .. name) then list[#list + 1] = name end
+    end
+    return table.concat(list, ",")
+end
+
+local function stashes()
+    local count = 0
+    for _, spot in pairs(level.map_get_all_object_spots()) do
+        if spot.spot_type == "treasure" then count = count + 1 end
+    end
+    return count
 end
 
 -- Of the only other player.
@@ -145,14 +184,21 @@ function commands.observe(t)
         rounds = armed and gun:get_ammo_in_magazine() or 0,
     }
     result.mates = modxml_s3_squad.names() or "unknown"
+    result.known = learned()
+    result.respect = t.main(function() return relation_registry.community_goodwill("dolg", db.actor:id()) end)
+    result.manholes = txr_routes.is_route_discovered("agr", "agr_u")
     result.spots, result.panel, result.marks = shown(t)
-    result.quests, result.parts = journal(), 0
+    result.quests, result.parts, result.packages = journal(), 0, 0
     for _, section in ipairs(items) do
         if section == PART then result.parts = result.parts + 1 end
+        if section:find("^quest_package_") then result.packages = result.packages + 1 end
     end
+    result.wounds = wounds
+    result.infos, result.stashes = known(), t.main(stashes)
     result.ping, result.target = on_map("ShowsPing"), on_map("ShowsTarget")
     t.log(string.format("S3_QUEST quests=%s parts=%d ping=%s target=%s", result.quests, result.parts,
           tostring(result.ping), tostring(result.target)))
+    t.log(string.format("S3_PROGRESS infos=%s stashes=%d", result.infos, result.stashes))
     t.log(string.format("S3_SQUAD mates=%s spots=%s panel=%d marks=%s", result.mates, result.spots, result.panel,
           result.marks))
     t.log(string.format("S3_TRAVEL map=%s pos=%.1f,%.1f,%.1f partners=%s cash=%d hp=%.5f items=%d pm=%s ammo=%s",
@@ -269,6 +315,30 @@ function commands.mark(t, text)
     return commands.observe(t)
 end
 
+function commands.learn(t, name)
+    t.main(function() db.actor:give_info_portion("s3_test_" .. name) end)
+    return commands.observe(t)
+end
+
+function commands.unlearn(t, name)
+    t.main(function() db.actor:disable_info_portion("s3_test_" .. name) end)
+    return commands.observe(t)
+end
+
+-- As a looted PDA does. A stash may turn out empty, then the next one is tried.
+function commands.reveal(t)
+    local before, tried = t.main(stashes), 0
+    for id, content in pairs(treasure_manager.caches) do
+        if content == false and alife_object(id) then
+            tried = tried + 1
+            t.main(function() XrrPda():SendPdaStashReveal(id, "s3 test") end)
+            t.wait(1)
+            if t.main(stashes) > before or tried == 10 then break end
+        end
+    end
+    return commands.observe(t)
+end
+
 local function giver(t, quest)
     local found
     t.wait_until(function()
@@ -296,6 +366,34 @@ function commands.take(t, name)
     return commands.observe(t)
 end
 
+-- From the first stalker around who offers it, as the talk window asks and accepts.
+function commands.courier(t)
+    local id, tried = QUESTS.courier.id, 0
+    for npc_id = 1, 65534 do
+        local npc = level.object_by_id(npc_id)
+        if npc and npc:section():find("^sim_default_stalker") and npc:alive() then
+            tried = tried + 1
+            t.main(function() XrrAlife():SendQuestListRequest(npc_id) end)
+            t.wait(1)
+            for _, offered in ipairs(axr_task_manager.available_tasks[npc_id] or {}) do
+                if offered == id then
+                    t.main(function() task_manager.get_task_manager():give_task(id, npc_id) end)
+                    t.wait(1)
+                    return commands.observe(t)
+                end
+            end
+        end
+    end
+    t.fail("no courier's task from " .. tried .. " stalkers")
+end
+
+-- As the PDA does.
+function commands.cancel(t, name)
+    t.main(function() task_manager.get_task_manager():set_task_cancelled(QUESTS[name].id) end)
+    t.wait(1)
+    return commands.observe(t)
+end
+
 -- What the giver's dialog runs.
 function commands.hand_in(t, name)
     local npc = giver(t, QUESTS[name])
@@ -303,6 +401,54 @@ function commands.hand_in(t, name)
         assert(dialogs.actor_has_finished_ordered_task(npc, db.actor), "nothing to hand in")
         dialogs.npc_set_finished_task_complete(npc, db.actor)
     end)
+    t.wait(1)
+    return commands.observe(t)
+end
+
+-- Walks up to the giver and opens the talk window as the use key does.
+local home
+function commands.talk(t, name)
+    local npc = giver(t, QUESTS[name])
+    t.main(function()
+        local target, best, distance = npc:position()
+        for v in pairs(level.get_nearby_vertices(target, 3)) do
+            local p = level.vertex_position(v)
+            local d = math.abs(p:distance_to(target) - 1.5)
+            if not distance or d < distance then best, distance = p, d end
+        end
+        home = home or db.actor:position()
+        db.actor:set_actor_position(assert(best, "no place next to the giver"))
+        local look = vector():set(target):sub(best)
+        db.actor:set_actor_direction(-look:getH(), 0)
+    end)
+    t.wait(2)
+    t.main(function() db.actor:run_talk_dialog(npc, false) end)
+    t.wait_until(function() return db.actor:is_talking() end, 20, "talk window")
+    t.wait(1)
+    return commands.observe(t)
+end
+
+function commands.press(t, key)
+    t.main(function()
+        level.press_action(DIK_keys["DIK_" .. key])
+        level.release_action(DIK_keys["DIK_" .. key])
+    end)
+    t.wait(1)
+    return commands.observe(t)
+end
+
+function commands.hang_up(t)
+    t.main(function()
+        db.actor:stop_talk()
+        db.actor:set_actor_position(home)
+        home = nil
+    end)
+    t.wait(1)
+    return commands.observe(t)
+end
+
+function commands.shot(t, name)
+    t.main(function() exec_console_cmd("screenshot " .. name) end)
     t.wait(1)
     return commands.observe(t)
 end
@@ -355,9 +501,9 @@ local function move(t, name, offline)
     end)
 end
 
-local function reach_exit(t, destination)
+local function reach_exit(t, destination, only)
     for name, target in pairs(s3_routes.exits()) do
-        if target == destination then
+        if target == destination and (not only or name == only) then
             local zone = s3_routes.zone(name)
             if not zone and s3_routes.zone_id(name) and move(t, name, true) then
                 -- Approach an offline restrictor via its A-Life position. Wait
@@ -378,8 +524,111 @@ local function reach_exit(t, destination)
     t.fail("no reachable exit to " .. destination)
 end
 
+-- The server is about to stop without a word. The game goes back to the menu by
+-- itself, where the QA runner connects again once the driver allows it.
+function commands.outage(t)
+    t.log("S3_TRAVEL waits for the outage")
+    t.wait(1e6)
+end
+
+-- A bullet of this player reaches the only other one.
+function commands.shoot(t)
+    local p = XrrPlayers()
+    t.main(function()
+        for i = 1, p:GetPeerCount() do
+            local target = not p:IsPeerHostAt(i) and level.object_by_id(p:GetPeerLocalIdAt(i))
+            if target then
+                local bullet = hit()
+                bullet.draftsman, bullet.type, bullet.power, bullet.impulse = db.actor, hit.fire_wound, 0.3, 1
+                bullet.direction = vector():set(0, 0, 1)
+                bullet:bone("bip01_spine")
+                target:hit(bullet)
+                return
+            end
+        end
+        error("nobody to shoot at")
+    end)
+    t.wait(2)
+    return commands.observe(t)
+end
+
+-- Waits for the emission that this map runs.
+function commands.emission(t)
+    t.wait_until(function() return surge_manager.is_started() end, 240, "an emission")
+    t.log("S3_TRAVEL emission at " .. level.get_time_hours() .. ":" .. level.get_time_minutes())
+    return commands.observe(t)
+end
+
+function commands.calm(t)
+    t.wait_until(function() return not surge_manager.is_started() end, 400, "the end of the emission")
+    return commands.observe(t)
+end
+
+-- Away from any camp. The co-op may first leave the player wounded for a while.
+function commands.die(t)
+    local fell = vector():set(db.actor:position())
+    t.main(function() db.actor:kill(db.actor) end)
+    t.wait(1)
+    t.wait_until(function()
+        return not XrrPlayers():IsLocalWounded() and db.actor:position():distance_to(fell) > 5
+    end, 240, "a return to life")
+    t.wait(3)
+    return commands.observe(t)
+end
+
+-- Where a guide of the game would bring the player. Ends like an exit.
+function commands.guide(t, destination, x, y, z)
+    t.main(function()
+        local graph, vertex = game_graph(), 0
+        while alife():level_name(graph:vertex(vertex):level_id()) ~= destination do vertex = vertex + 1 end
+        ChangeLevel(vector():set(tonumber(x), tonumber(y), tonumber(z)), 1, vertex, vector():set(0, 0, 0), true)
+    end)
+    t.wait(1e6)
+end
+
+-- An achievement, a note of the PDA and the respect of Duty.
+function commands.earn(t, achievement, note)
+    t.main(function()
+        game_achievements[achievement .. "_rewards"]()
+        ui_pda_encyclopedia_tab.unlock_note(note)
+        relation_registry.change_community_goodwill("dolg", db.actor:id(), 50)
+    end)
+    t.wait(3)
+    return commands.observe(t)
+end
+
+-- What a guide does for money.
+function commands.road(t, from, to)
+    t.main(function() txr_routes.open_route(from, to) end)
+    t.wait(2)
+    return commands.observe(t)
+end
+
+-- An underground has only the native transitions of the engine. Step into one.
+function commands.step(t, x, y, z)
+    t.main(function() db.actor:set_actor_position(vector():set(tonumber(x), tonumber(y), tonumber(z))) end)
+    t.wait_until(function() return modxml_s3_travel.state() ~= "idle" end, 30, "the native transition to ask the server")
+    t.log("S3_TRAVEL native " .. modxml_s3_travel.state())
+    t.wait(1e6)
+end
+
+-- The exit is real, but the world has no such map.
+function commands.closed(t, destination)
+    local name = reach_exit(t, destination)
+    local denied = false
+    t.wait_until(function()
+        local state = modxml_s3_travel.state()
+        denied = denied or state == "denied"
+        if not denied and state ~= "requested" then modxml_s3_travel.request() end
+        return denied
+    end, 30, "refusal at a closed exit")
+    t.wait(1)
+    t.log("S3_TRAVEL closed " .. name)
+    return commands.observe(t)
+end
+
 -- Ask away from any exit first. The server has to refuse that.
-function commands.cross(t, destination)
+function commands.cross(t, destination, only)
     local travel = modxml_s3_travel
     if commands.observe(t).exit == "" then
         if not travel.request() then t.fail("could not request travel away from an exit") end
@@ -387,7 +636,7 @@ function commands.cross(t, destination)
         live(t)
         t.log("S3_TRAVEL outside denied")
     end
-    local name = reach_exit(t, destination)
+    local name = reach_exit(t, destination, only)
     t.log("S3_TRAVEL inside " .. name)
     t.wait(2.5)
     if travel.state() ~= "requested" and travel.state() ~= "approved" then
@@ -427,4 +676,4 @@ local function probe(t)
     end
 end
 
-return { peer = probe, timeout = 3000, join_timeout = 180 }
+return { peer = probe, timeout = 10000, join_timeout = 180 }
