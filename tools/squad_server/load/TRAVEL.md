@@ -52,6 +52,9 @@ Build with [the server instructions](../README.md) first. Use an unused short AS
 ```powershell
 python -B tools/squad_server/provision.py $game E:\S3Travel --role travel --port 28773
 python -B -u tools/squad_server/test/run_travel.py E:\S3Travel --port 28773 --ingame
+# The next run: reset the same lab and put the current build into it. --squad is the short scenario.
+python -B tools/squad_server/provision.py $game E:\S3Travel --role travel --port 28773 --refresh
+python -B -u tools/squad_server/test/run_travel.py E:\S3Travel --port 28773 --squad
 ```
 
 Choose one mode per fresh lab. Keep both loopback ports 28773 and 28774 free. The lab uses four isolated directories with shared read-only media. For manual play, pass `--play` to both commands to provision three directories and preserve normal display and audio settings on the client.
@@ -95,7 +98,17 @@ The final saves hold one character each, with 31 and 30 items. Every item was fo
 
 Earlier attempts found two defects. When every player was more than about 495 m from the invisible server actor, A-Life took it offline and the next GAMMA script failed on a missing `db.actor`. No earlier run had left the village empty with players still on the map. The actor is now excluded from offline switching. The second: a step aside at the map edge could leave the walkable area, and the arrival point was dropped. It now snaps to the nearest walkable vertex within 5 m.
 
-The two players stand for two squads of one. Squads of several full clients, and more than two maps, are covered only by unit tests with fake servers.
+The two players stand for two squads of one. This run predates squads in code. Squads of several full clients, and more than two maps, are covered only by unit tests with fake servers.
+
+## One squad on 22 December 2026
+
+The same route, on the build with [squads](../ARCHITECTURE.md#how-a-squad-works). Both clients started as strangers next to each other. Neither had a map position or a panel slot for the other, and a mark placed by the first never reached the second. `/squad join` without an invitation did nothing. After an invitation through the chat box both saw each other and the mark.
+
+They stayed a squad through all five moves, while together and while on different maps. On Cordon the second still saw the mark of the first, who was on Garbage. Then the second left the squad from there, and both were strangers again. [Aggregate result](results/squad.json).
+
+The first complete run moved the two in separate crossings. One had asked while the other was being granted, and that request was read only after the other had moved. The coordinator now reads all requests before it moves anybody.
+
+Pings, followed targets and the look of the messages on screen were not checked in the game. Squads of three to five exist only in tests of the coordinator and the database.
 
 ## In-game crossing on 22 December 2026
 

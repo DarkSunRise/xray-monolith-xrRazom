@@ -156,10 +156,16 @@ class Client:
         self.send(*words)
         return self.result()
 
+    def until(self, label, **expected):
+        """Observe until each named value is as expected."""
+        def matches():
+            seen = self.do("observe")
+            return all(seen[name] == value for name, value in expected.items()) and seen
+        return wait_for(matches, f"{self.role} {label}", 60)
+
     def meet(self, nickname):
         """Wait until the other player's avatar is live in this client."""
-        return wait_for(lambda: (seen := self.do("observe"))["partners"] == nickname and seen,
-                        f"{self.role} to see {nickname}", 60)
+        return self.until("to see " + nickname, partners=nickname)
 
     def release(self, sessions):
         """Quit through the menu and check the client's own log."""
@@ -217,9 +223,9 @@ class Ledger:
         return compare(before, profile, mapping)
 
 
-def start(lab, database):
+def start(lab, database, roles=LEVELS):
     coordinator = Coordinator(CharacterStore(database.sql), CAPACITY)
-    hosts = [lab.host(role) for role in LEVELS]
+    hosts = [lab.host(role) for role in roles]
     for host in hosts:
         coordinator.attach(host)
     return coordinator, *hosts
@@ -267,6 +273,32 @@ def arrived(client, before, crossings, level):
     return seen
 
 
+STRANGER = dict(mates="", spots="", panel="0")
+
+
+def squad_change(lab, coordinator, done):
+    def step():
+        lab.all_alive()
+        require(coordinator.poll() is None, "unexpected crossing")
+        return done(coordinator.squads)
+    wait_for(step, "squad change", 30)
+
+
+def form_squad(lab, coordinator, first, second):
+    """Strangers on one map see nothing of each other's plans until one invites the other."""
+    first.meet(PARTNER)
+    first.do("mark", "alpha")
+    a = first.until("alone", partners=PARTNER, marks="alpha", **STRANGER)
+    b = second.until("alone", partners=TRAVELLER, marks="", **STRANGER)
+    require(second.do("squad", "join")["mates"] == "", "joined without an invitation")
+    first.do("squad", "invite", PARTNER)
+    second.do("squad", "join")
+    squad_change(lab, coordinator, lambda squads: len(squads) == 2 and len(set(squads.values())) == 1)
+    first.until("in a squad", mates=PARTNER, spots=PARTNER, panel="1", marks="alpha")
+    second.until("in a squad", mates=TRAVELLER, spots=TRAVELLER, panel="1", marks="alpha")
+    return a, b
+
+
 def squads(lab, database):
     """Two full clients that separate, pass each other and never restart."""
     coordinator, cordon, garbage = start(lab, database)
@@ -275,6 +307,9 @@ def squads(lab, database):
     # Disable the generic QA runner's retries to the original port. The game
     # module is the only code allowed to select and connect to a destination.
     (lab.sync / "join").unlink()
+
+    print("== Two strangers form a squad.")
+    a, b = form_squad(lab, coordinator, first, second)
 
     print("== Refused after leaving. The client comes back by itself.")
     reserve = coordinator.store.prepare
@@ -303,7 +338,8 @@ def squads(lab, database):
     arrived(first, a, crossings, GARBAGE)
     arrived(second, b, crossings, GARBAGE)
     # Whoever loaded first saw the other one appear later.
-    a, b = first.meet(PARTNER), second.meet(TRAVELLER)
+    a = first.until("with a squadmate", partners=PARTNER, mates=PARTNER, spots=PARTNER, panel="1")
+    b = second.until("with a squadmate", partners=TRAVELLER, mates=TRAVELLER, spots=TRAVELLER, panel="1")
     require(not parse_roster(cordon.roster()), "somebody left on Cordon")
 
     print("== One plays and goes home. The other stays.")
@@ -322,19 +358,30 @@ def squads(lab, database):
     require(0 <= spent.rounds < fired.rounds, "spent rounds returned")
     a = arrived(first, a, crossings, CORDON)
     b = second.do("roam")
-    require(b["map"] == GARBAGE and not b["partners"], "the other squad was disturbed")
+    require(b["map"] == GARBAGE and not b["partners"], "the other player was disturbed")
+    # Still a squad while apart.
+    a = first.until("apart", mates=PARTNER, spots="", panel="0", marks="alpha")
+    b = second.until("apart", mates=TRAVELLER, spots="", panel="0", marks="")
     # Garbage tries to write with the lease it held before.
     stale = database.sql(f"SELECT s3.save_record({first_lease.character},{garbage.boot},{first_lease.epoch},"
                          f"{first_lease.revision},'late') IS NULL;")
     require(stale == "t", "stale write accepted")
 
-    print("== The squads swap maps at the same time.")
+    print("== They swap maps at the same time.")
     first.send("cross", GARBAGE)
     second.send("cross", CORDON)
     crossings = settle(lab, coordinator, ledger, TRAVELLER, PARTNER)
     a = arrived(first, a, crossings, GARBAGE)
     b = arrived(second, b, crossings, CORDON)
     lab.all_alive()
+
+    print("== One leaves the squad from the other map.")
+    second.until("with the mark of an absent squadmate", mates=TRAVELLER, marks="alpha")
+    second.do("squad", "leave")
+    squad_change(lab, coordinator, lambda squads: not squads)
+    first.until("alone", marks="", **STRANGER)
+    second.until("alone", marks="", **STRANGER)
+
     for crossing in crossings:
         for one in crossing.travellers:
             require(coordinator.store.finish(one.ticket, one.netid, crossing.target.boot, True) == "replay-accepted",
@@ -361,7 +408,23 @@ def squads(lab, database):
                 party_crossings=together, simultaneous_opposite=True, arrived_at_exit=True, exits=exits,
                 items_followed=ledger.checked, items_at_end=[len(traveller.items), len(partner.items)],
                 picked_up_once=True, rounds=[fired.rounds, spent.rounds], money=[traveller.cash, partner.cash],
-                replay_accepted=True, stale_write_rejected=True)
+                replay_accepted=True, stale_write_rejected=True, squad_formed_in_chat=True,
+                strangers_hidden=True, squad_kept_across_maps=True, squad_left_from_other_map=True)
+
+
+def quick_squad(lab, database):
+    """The short check while developing. One map, no crossing and no inventory evidence."""
+    coordinator, cordon = start(lab, database, ["cordon"])
+    (first, _), (second, _) = seat_clients(lab, cordon)
+    form_squad(lab, coordinator, first, second)
+    second.do("squad", "leave")
+    squad_change(lab, coordinator, lambda squads: not squads)
+    first.until("alone", marks="alpha", **STRANGER)
+    second.until("alone", marks="", **STRANGER)
+    first.release(sessions=1)
+    second.release(sessions=1)
+    cordon.stop()
+    return dict(quick=True, full_clients=2, squad_formed_in_chat=True, strangers_hidden=True)
 
 
 def cold(lab, database, crash):
@@ -444,14 +507,16 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--crash", action="store_true", help="stop the staged QA destination before acceptance")
     mode.add_argument("--ingame", action="store_true", help="two full clients that travel together, apart and past each other")
+    mode.add_argument("--squad", action="store_true", help="short: two full clients form and leave a squad on one map")
     mode.add_argument("--play", action="store_true", help="one visible, manually controlled client")
     args = parser.parse_args()
     with PostgresLab("desktop-linux").running() as database:
-        lab = Lab(args.root.resolve(strict=True), args.port, args.ingame, args.play)
+        lab = Lab(args.root.resolve(strict=True), args.port, args.ingame or args.squad, args.play)
         try:
             if args.play:
                 return play(lab, database)
-            summary = squads(lab, database) if args.ingame else cold(lab, database, args.crash)
+            summary = (squads(lab, database) if args.ingame else quick_squad(lab, database) if args.squad else
+                       cold(lab, database, args.crash))
             (lab.sync / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
             print("PASS", json.dumps(summary))
         finally:

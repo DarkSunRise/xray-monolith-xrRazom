@@ -71,6 +71,29 @@ local function partners()
     return table.concat(names, ",")
 end
 
+-- Tables made by the engine only reach the main Lua thread, never a test's coroutine.
+local function mark_texts(t)
+    return t.main(function()
+        local texts = {}
+        for _, mark in ipairs(map_marks.list()) do texts[#texts + 1] = mark.text end
+        table.sort(texts)
+        return table.concat(texts, ",")
+    end)
+end
+
+-- What the player is shown about others: map spots, party panel, marks.
+local function shown(t)
+    local p, spots = XrrPlayers(), {}
+    for i = 1, p:GetPeerCount() do
+        local id = p:GetPeerLocalIdAt(i)
+        if id > 0 and level.map_has_object_spot(id, "xrr_player_location") ~= 0 then
+            spots[#spots + 1] = p:GetPeerNicknameAt(i)
+        end
+    end
+    table.sort(spots)
+    return table.concat(spots, ","), xrr_peer_hud.XrrPlayers():GetPeerCount(), mark_texts(t)
+end
+
 local commands = {}
 
 -- Everything that has to survive a crossing, as the client sees it.
@@ -93,6 +116,10 @@ function commands.observe(t)
         items = table.concat(items, ","), wear = armed and gun:condition() or 0,
         rounds = armed and gun:get_ammo_in_magazine() or 0,
     }
+    result.mates = modxml_s3_squad.names() or "unknown"
+    result.spots, result.panel, result.marks = shown(t)
+    t.log(string.format("S3_SQUAD mates=%s spots=%s panel=%d marks=%s", result.mates, result.spots, result.panel,
+          result.marks))
     t.log(string.format("S3_TRAVEL map=%s pos=%.1f,%.1f,%.1f partners=%s cash=%d hp=%.5f items=%d pm=%s ammo=%s",
           result.map, pos.x, pos.y, pos.z, result.partners, result.cash, result.hp, #items,
           tostring(result.wear), tostring(result.rounds)))
@@ -184,6 +211,26 @@ function commands.roam(t)
     t.wait(2)
     if t.flat_distance(start, actor:position()) < 1 then t.fail("the player did not move") end
     live(t)
+    return commands.observe(t)
+end
+
+-- Type it into the chat, as a player does.
+function commands.squad(t, ...)
+    local line = "/squad " .. table.concat({ ... }, " ")
+    t.main(function()
+        local box = xrr_chat.get_box()
+        box:Open()
+        box.input:SetText(line)
+        box:Send()
+        assert(not box:IsShown(), "chat stayed open")
+    end)
+    t.wait(1)
+    return commands.observe(t)
+end
+
+function commands.mark(t, text)
+    t.main(function() map_marks.add(level.name(), db.actor:position(), 0, text, map_marks.palette()[1]) end)
+    t.wait(1)
     return commands.observe(t)
 end
 

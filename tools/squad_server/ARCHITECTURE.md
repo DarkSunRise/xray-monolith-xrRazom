@@ -10,17 +10,17 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Frame loop](../../src/xrEngine/xrr_server_frame.cpp) | Ticks without rendering, pacing, counters | Players |
 | [World controller](modxml_squad_server.script) | Boot, save, idle and stop of one map | Travel rules |
 | [Travel, host half](s3_travel_host.script) and [client half](modxml_s3_travel.script) | One player's request at an exit and the reconnect | Databases, the other players |
+| Squads, [host half](s3_squad_host.script), [client half](modxml_s3_squad.script) and [engine filter](../../src/xrGame/xrRazom/server/xrr_squads.cpp) | Invitations between two players of a map, and who is shown to whom | Databases, other maps |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
-| [Coordinator](travel/coordinator.py) | Which character may enter which map, and when | Record format, SQL |
+| [Coordinator](travel/coordinator.py) | Which character may enter which map, and when. Passes squad changes to every map | Record format, SQL |
 | [Roster](travel/roster.py) | The v20 record format | Processes |
-| [Store](travel/store.py), [schema](travel/schema.sql) | One owner per character, slots, decisions | Files, processes |
+| [Store](travel/store.py), [schema](travel/schema.sql) | One owner per character, slots, decisions, squad membership | Files, processes |
 
 The split between a map process, the coordinator and the store is sound: adding a map means attaching another `Host`. The tests replace either side with a fake.
 
-Three things have no abstraction yet:
+Two things have no abstraction yet:
 
-- **Squad.** No code or table names one. xrRazom treats everybody on a map as one party.
 - **World.** Time, surges, story progress and stashes belong to whichever process runs the map. Nothing says which of them the maps should share.
 - **Account.** A LAN ID and a nickname stand in for it. That is identification, not authentication.
 
@@ -28,19 +28,38 @@ Three things have no abstraction yet:
 
 **On different maps** this works today. Each map is its own process with its own A-Life. A crossing names one route, so a squad leaving Cordon does not wait for a squad on Garbage. Saves freeze only the map that writes them.
 
-**A squad that travels together** is several players granted at the same time. Everybody asks at the exit separately. Those who left for the same map move in one `Crossing`. The coordinator waits up to three seconds for members who are still packing, then moves the rest and brings the latecomers in the next one. A full destination returns only the players who did not fit.
+**A squad that travels together** is several players granted at the same time. Everybody asks at the exit separately. Those who left for the same map move in one `Crossing`. The coordinator waits up to three seconds for squadmates who are still packing, then moves the rest and brings the latecomers in the next one. Strangers do not wait for each other. A full destination returns only the players who did not fit.
 
 **On the same map** two squads share A-Life, enemies and loot. That is the point of a common world. They also share things they should not, because the engine has one host:
 
 | Shared now | Should be |
 |---|---|
 | Story progress and active tasks of the host actor | Per squad. World facts, such as a dead quest NPC, stay per world. |
-| PDA markers and friendly indicators for every peer | Per squad |
+| Quest items. A turn-in collects them from everybody on the map | Per squad, together with tasks |
+| Chat | A squad channel besides the common one |
 | Party-wide level change of ordinary co-op | Already replaced by individual travel under `-s3_ingame` |
 | Time and surges, separate on each map | One world clock that every map follows |
 | Traders and stashes, separate on each map | Fine as it is. Each map is one process and one owner. |
 
-Suggested order: a `squad` table with membership in the store, squad ID in the peer list, then markers and tasks filtered by it. The coordinator keeps moving individuals. A squad is a reason to wait for each other, never a unit of ownership, so one disconnected member cannot hold the others.
+### How a squad works
+
+A player types `/squad invite NAME` in chat, the other one answers `/squad join`. `/squad` lists the members, `/squad leave` leaves. Up to five players, one squad each, and a squad of one is dissolved.
+
+1. The client sends the request. The server takes the sender's identity from the connection and checks the invitation.
+2. The map reports the agreed change to the coordinator, which writes it to `s3.squad_member`.
+3. The coordinator sends the full membership to every running map, and to each map that starts later. Every map tells its own players who their squadmates are.
+
+Membership survives a crossing, a disconnect and a map restart. It names accounts, not characters in a world, so members can be on different maps or offline. The coordinator still moves individuals. A squad is a reason to wait for each other, never a unit of ownership, so one disconnected member cannot hold the others.
+
+| Filtered by squad | Where |
+|---|---|
+| Map marks, including editing and removal | Server. Strangers never receive them. |
+| Pings and the followed target | Server |
+| Name above the head, position on the map, party panel | Client. The server has to send the pose of everybody nearby, so this is presentation, not protection. |
+
+Marks stay on the map where they were placed, also while their author is elsewhere. They belong to the author, so they leave the squad together. Without `-s3_ingame` nothing is filtered and ordinary co-op behaves as upstream has it.
+
+Next: tasks. They belong to the host actor, and a turn-in does not say whose it is. Until that changes, two squads on one map share story progress and quest items.
 
 ## Taking upstream changes
 
