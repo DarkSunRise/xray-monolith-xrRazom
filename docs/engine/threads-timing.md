@@ -202,13 +202,21 @@ only while `GameThread` is the one worker that crows.
 
 **Vanilla: `CalculateBonesThread` writes bones while the render and `GameThread` read them.**
 `CKinematics::CalculateBones` (`SkeletonRigid.cpp`) takes the skeleton's `UCalc_Mutex`, so two callers
-never compute the same skeleton at once. A non-exact caller that arrives after the frame's recompute
-(nameplates and tags from `CLevel::OnRender`) returns without recomputing. The `_safed` readers
+never compute the same skeleton at once. Since 2026.12.21 it takes the mutex before the "already computed
+this frame" test, so a caller that arrives mid-recompute (nameplates and tags from `CLevel::OnRender`)
+waits for the finished pose, then returns without recomputing. The `_safed` readers
 (`LL_GetTransform_safed`, `LL_GetBoneWorldPosition`, `Bone_GetAnimPos`, …) take the mutex too, but plain
 `LL_GetTransform` reads do not: AI code on `GameThread` can read a skeleton mid-update.
 `CCF_Skeleton::BuildState` (`xr_collide_form.cpp`) only try-locks a neighbour skeleton, because it runs
 inside an IK callback that already holds its own. Which objects the pass covers is in
 [Bones on the host](mirror-npcs.md#bones-on-the-host).
+
+**Vanilla, since 2026.12.21: the process is pinned to one core class.** `CPU::ApplyAffinity`
+(`xrCore/cpu_topology.cpp`, called from `xrCore::_initialize`) sets a process affinity mask: the P-cores
+on a hybrid Intel CPU, the larger-L3 CCD on an asymmetric AMD X3D, no change elsewhere. It only narrows a
+mask the process already has, and leaves it alone when none of the allowed cores is preferred. Every
+thread inherits the mask, ours and Steam's included, so a host and a peer on one PC share the same
+cores †. `-no_cpu_affinity` turns it off; the log's `* CPU affinity:` line says what was applied.
 
 The network threads (the link's poll thread and the transport pump) are in
 [networking.md](networking.md#network-threads).

@@ -6,8 +6,8 @@ Zone: their avatars, the host's NPCs and monsters, items, stashes, quests,
 weather and vehicles are kept in sync. It runs on base Anomaly and on GAMMA.
 
 xrRazom is built on the **Modded Exes** engine (`themrdemonized/xray-monolith`,
-the multi-threaded line `all-in-one-vs2022-wpo-mt`, currently release
-**2026.10.11**). The co-op layer is a C++ subsystem inside `xrGame` plus a set of
+the multi-threaded line `main`, currently release
+**2026.12.21**). The co-op layer is a C++ subsystem inside `xrGame` plus a set of
 Lua scripts. Engine edits that matter only in co-op are gated, so a solo game
 runs the upstream path.
 
