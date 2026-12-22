@@ -101,7 +101,7 @@ python -B tools\squad_server\test\live.py start ROOT      # stays in this window
 python -B tools\squad_server\test\live.py run ROOT (Get-ChildItem tools\squad_server\test\checks\*.py)   # all of them
 python -B tools\squad_server\test\live.py run ROOT tools\squad_server\test\checks\magazine.py   # seconds
 python -B tools\squad_server\test\live.py run ROOT -c "print(first.lua('db.actor:money()'), lab.lua('XrrPlayers():GetPeerCount()'))"
-python -B tools\squad_server\test\live.py reload ROOT     # changed scripts, Python and server build, about 47 s
+python -B tools\squad_server\test\live.py reload ROOT     # changed scripts, Python and server build, about 36 s
 python -B tools\squad_server\test\live.py reload ROOT --new       # and new characters
 python -B tools\squad_server\test\live.py reload ROOT --clients   # and the current build for the clients
 python -B tools\squad_server\test\live.py stop ROOT
