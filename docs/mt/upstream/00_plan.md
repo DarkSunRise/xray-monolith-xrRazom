@@ -1,7 +1,7 @@
 # Upstream Modded Exes MT — release-by-release merge procedure
 
 How `develop-mt` takes an upstream MT release. Used for every merge since 2026.7.6; the latest is
-2026.10.11 ([`08_2026.10.11.md`](08_2026.10.11.md)). Defects still open:
+2026.12.21 ([`11_2026.12.21.md`](11_2026.12.21.md)). Defects still open:
 [`known_defects.md`](known_defects.md).
 
 Goal: bring `develop-mt` to the newest MT release by merging, not cherry-picking, so "based on
@@ -15,11 +15,10 @@ release's doc and in `known_defects.md`; what to do with them is the user's call
 
 ## 1. Rules that hold for every merge
 
-- Upstream: `themrdemonized/xray-monolith`, branch `all-in-one-vs2022-wpo-mt` (remote
-  `themrdemonized`).
-- **Release tags live on the ST branch** (`all-in-one-vs2022-wpo`). Each MT release is the same-day
-  `Merge branch 'all-in-one-vs2022-wpo' into …-mt` commit whose second parent is the tag. Merging
-  the tag misses the MT-only commits. **Always merge the MT commit.**
+- Upstream: `themrdemonized/xray-monolith`, branch `main` (remote `themrdemonized`). Since 2026.12.19
+  it is the MT line and the release tag sits on its head, so the tag's commit is the merge target.
+  The single-threaded line is `main-legacy`; never merge it. Before 2026.12.19 the MT line was
+  `all-in-one-vs2022-wpo-mt` and the tags sat on the ST branch.
 - **Review the net diff.** An upstream range can carry pull-merges that a later commit reverts; read
   `git diff <prev MT target> <MT target>`, not the commit list alone.
 - "No GAMMA mod uses X" in a release doc means the local GAMMA install (`D:\GAMMA`), which may
@@ -30,8 +29,9 @@ release's doc and in `known_defects.md`; what to do with them is the user's call
 
 2026.7.6 → 9.12 ran as seven batches on one branch, `upstream/modded-exes-2026.9.12` (B6 paired
 8.16 with 8.17, whose `b07fff623` reverts 8.16's slaxml change), docs `01`–`07`. 2026.10.11 followed
-as one merge, doc `08`. 2026.11.9 → 11.27 (five releases) is one merge recorded as 11.27, doc `09`. `git bisect --first-parent` walks the merge commits if a regression needs
-locating.
+as one merge, doc `08`. 2026.11.9 → 11.27 (five releases) is one merge recorded as 11.27, doc `09`.
+2026.12.19 and 2026.12.21 are one merge each, docs `10` and `11`. `git bisect --first-parent` walks the
+merge commits if a regression needs locating.
 
 ## 3. Mechanics per merge
 
@@ -44,7 +44,7 @@ untested commit.
 ```
 git fetch themrdemonized --tags
 git switch upstream/modded-exes-<release>
-git merge --no-ff <MT target> -m "merge(upstream): all-in-one-vs2022-wpo-mt <sha> = release <release>"
+git merge --no-ff <MT target> -m "merge(upstream): main <sha> = release <release>"
 # resolve (§4), check (§5), commit; user builds + tests
 git merge-base --is-ancestor <tag> HEAD && git merge-base --is-ancestor <MT target> HEAD
 # after the user's test:
