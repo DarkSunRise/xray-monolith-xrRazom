@@ -21,6 +21,3 @@ void xrr_item_intent_gift_section(XrrHost& host, u64 target_netid, pcstr section
 
 // The local actor fired weapon_id; its magazine is reported at the next FireEnd.
 void xrr_note_own_weapon_shot(u16 weapon_id);
-
-// Final reliable deltas before a dedicated peer releases its connection.
-void xrr_flush_peer_magazines(XrrPeer& peer);

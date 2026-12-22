@@ -1801,8 +1801,6 @@ void XrrNetManager::end_session()
 
     const bool orderly_leave = !m_is_host && m_link.is_lan() && m_link.is_peer_connected() &&
         is_join_complete() && !xrr_proxy_host_avatar_host_id(this);
-    if (orderly_leave)
-        xrr_flush_peer_magazines(m_peer_ctx);
     send_final_peer_reports(L);
     notify_and_close_peer_links(L, orderly_leave);
     reset_session_flags();

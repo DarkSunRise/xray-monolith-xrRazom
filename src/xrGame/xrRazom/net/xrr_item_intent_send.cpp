@@ -24,7 +24,6 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "inventory_item.h"
-#include "Inventory.h"
 #include "InventoryOwner.h"
 #include "PhysicsShellHolder.h"
 #include "ai_object_location.h"
@@ -510,21 +509,6 @@ static void peer_on_weapon_reload(XrrPeer& peer, u16 weapon_id, u16 new_ammo_ela
         send_inv_item_mutate_count(peer, static_cast<u32>(box_id), box_count);
 }
 
-void xrr_flush_peer_magazines(XrrPeer& peer)
-{
-    // Scripted magazine edits can bypass both ReloadMagazine and FireEnd.
-    // Send only mutations of existing owned weapons, never replace the roster.
-    if (!g_pGameLevel || !g_pGameLevel->bReady || peer.net.pending_restore().has_pending()) return;
-    CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
-    if (!actor || !actor->g_Alive()) return;
-    for (CInventoryItem* item : actor->inventory().m_all)
-    {
-        CWeaponMagazined* gun = item ? smart_cast<CWeaponMagazined*>(&item->object()) : nullptr;
-        if (gun && !gun->getDestroy())
-            peer_on_weapon_reload(peer, gun->ID(), u16(gun->GetAmmoElapsed()), gun->GetAmmoType(), 0, 0);
-    }
-}
-
 void xrr_on_weapon_reload(u16 weapon_id, u16 new_ammo_elapsed, u8 ammo_type,
                           u16 box_id, u16 box_count)
 {
@@ -859,8 +843,20 @@ void xrr_on_item_condition_set(u16 item_id, float new_condition, bool discrete)
 
 // Not the host's own items: player state rides the player channel, and reload
 // scripts write it once per round.
+// GAMMA loads a weapon from the inventory this way: rounds leave the box and enter
+// the magazine, and no reload follows.
+static void peer_on_item_ammo_set(XrrPeer& peer, u16 item_id)
+{
+    CObject* obj = Level().Objects.net_Find(item_id);
+    if (CWeapon* weapon = smart_cast<CWeapon*>(obj))
+        peer_on_weapon_reload(peer, item_id, u16(weapon->GetAmmoElapsed()), weapon->GetAmmoType(), 0, 0);
+    else if (CWeaponAmmo* box = smart_cast<CWeaponAmmo*>(obj); box && peer_own_item_to_voice(peer, item_id))
+        send_inv_item_mutate_count(peer, item_id, box->m_boxCurr);
+}
+
 void xrr_on_item_ammo_set(u16 item_id)
 {
+    if (XrrPeer* peer = xrr_peer()) peer_on_item_ammo_set(*peer, item_id);
     if (!xrr_host()) return;
 
     CObject* obj = Level().Objects.net_Find(item_id);
