@@ -10,12 +10,15 @@ local journal = s3_journal_host
 local KEY = "s3_tasks"
 local LIMIT = 4096  -- of a variable in the record
 
+-- Code of the main story that also asks for nothing but progress, items and places.
+local STORY = { special_steps_for_lostzone_tasks = true, task_targets_lostzone_all = true, target_condlist = true }
+
 local plain = {}  -- task -> whether its description needs nothing of this map
 local function is_plain(id)
     if plain[id] == nil then
         local ini = task_manager.task_ini
-        plain[id] = not ini:r_string_ex(id, "status_functor") and
-                    (ini:r_string_ex(id, "target_functor") or "target_condlist") == "target_condlist" and
+        plain[id] = STORY[ini:r_string_ex(id, "status_functor") or "target_condlist"] and
+                    STORY[ini:r_string_ex(id, "target_functor") or "target_condlist"] and
                     not ini:line_exist(id, "repeat_timeout") and not journal.has_module(id)
     end
     return plain[id]

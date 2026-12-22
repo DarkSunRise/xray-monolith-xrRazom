@@ -16,7 +16,7 @@ own_scripts = {'modxml_squad_server.script', 'modxml_xrr_test.script', 'modxml_s
                'modxml_s3_travel.script', 's3_travel_host.script', 's3_routes.script', 's3_roads.script', 's3_unlocks_host.script',
                'modxml_s3_online.script', 's3_login_host.script', 's3_clock_host.script', 's3_start_host.script',
                'modxml_s3_squad.script', 's3_squad_host.script',
-               'modxml_s3_quest.script', 's3_player_host.script', 's3_news_host.script', 's3_journal_host.script', 's3_items_host.script', 's3_quest_host.script', 's3_task_travel_host.script', 's3_errand_host.script',
+               'modxml_s3_quest.script', 's3_player_host.script', 's3_news_host.script', 's3_journal_host.script', 's3_items_host.script', 's3_quest_host.script', 's3_task_travel_host.script', 's3_errand_host.script', 's3_story_squads_host.script',
                's3_tasks_host.script', 's3_world_host.script', 's3_test_host.script', 's3_net_host.script', 's3_qa.script'}
 immutable = {'.dds', '.ogf', '.omf', '.ogg', '.wav', '.thm', '.geom', '.geomx', '.cform', '.avi', '.ogm'}
 
@@ -80,7 +80,7 @@ def deploy(game, server, qa, interactive=False):
 
 def deploy_travel(game, server, play):
     half = (('s3_travel_host.script', 's3_login_host.script', 's3_clock_host.script', 's3_start_host.script',
-             's3_squad_host.script', 's3_player_host.script', 's3_news_host.script', 's3_journal_host.script', 's3_items_host.script', 's3_quest_host.script', 's3_task_travel_host.script', 's3_errand_host.script',
+             's3_squad_host.script', 's3_player_host.script', 's3_news_host.script', 's3_journal_host.script', 's3_items_host.script', 's3_quest_host.script', 's3_task_travel_host.script', 's3_errand_host.script', 's3_story_squads_host.script',
              's3_tasks_host.script', 's3_unlocks_host.script', 's3_world_host.script') if server else
             ('modxml_s3_travel.script', 'modxml_s3_squad.script', 'modxml_s3_quest.script'))
     for name in ('s3_routes.script', 's3_roads.script', 'modxml_s3_online.script', *half):

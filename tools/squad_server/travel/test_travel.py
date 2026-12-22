@@ -138,10 +138,10 @@ class HostTests(unittest.TestCase):
             app = Path(folder)
             host = Host(app, None, "l01_escape", 1)
             (app / "s3-news-1.txt").write_text("7 want\n8 goodwill dolg -50 more\n8 road a'b c\n0 want\n8 road agr agr_u\n"
-                                              "@l02_garbage create_squad a b\n@l01_escape want 5\n@A x y\n")
+                                              "@l02_garbage create_squad a b\n@labx8 spawn_x8_documents 7\n@l01_escape want 5\n@A x y\n")
             (app / "s3-status.txt").write_text("news told 1\nnews told 2\n")
             self.assertEqual(host.news(), [(7, "want"), (8, "goodwill dolg -50 more"), (8, "road agr agr_u"),
-                                           ("@l02_garbage", "create_squad a b"), ("@l01_escape", "want 5")])
+                                           ("@l02_garbage", "create_squad a b"), ("@labx8", "spawn_x8_documents 7"), ("@l01_escape", "want 5")])
             self.assertEqual(host.news(), [])
 
     def test_bad_request_of_one_player_does_not_stop_the_others(self):

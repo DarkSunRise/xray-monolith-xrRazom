@@ -23,6 +23,7 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Squad news](s3_news_host.script) | That members on other maps, or offline, hear of a road, an achievement, an article and a new standing with a faction, once each | How each of them is earned |
 | [Travelling tasks](s3_task_travel_host.script) | Which tasks mean the same on every map, and that they go there with their player | Stages, rewards |
 | [Errands](s3_errand_host.script) | That a squad or an item of a task appears on the map of its place, once | Why it is needed |
+| [Story squads](s3_story_squads_host.script) | Whose story a created squad is part of, who gets its death as a step, and who may hurt those who must live | Where and when a squad is created |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
 | [Coordinator](travel/coordinator.py) | Which character may enter which map, and when. Passes squad changes to every map | Record format, SQL |
@@ -57,7 +58,8 @@ Places where the server does not do what the game means, and what would replace 
 | The goodwill of the server's actor is the sum of what all players earned | Radio packages of the factions come as if for one very popular player, and anybody may find them | Packages by the goodwill of each player |
 | Traders stock by the goodwill of the server's actor | The same goods for everybody | Stock by the player who trades |
 | Tasks choose targets on their own map, and deliveries to other maps are not offered | Fewer tasks | Tasks whose target the other map chooses |
-| `remove_squad` of a story only looks on its own map | A squad that an errand put on another map stays there after its story | An errand for it as well, once a squad's map is known by name |
+| A squad that code of a story creates, and not the description of a task, is found only on its own map when the story removes it | It may stay on another map after its story | The errand host keeps where each named squad was put |
+| A story squad that no task created, such as people of a base, belongs to the world | Its death still counts for everybody, and can fail a task of others | Ownership for each player who talks to them |
 | Only the client checks that the road through an exit is known, and it writes the list itself | A changed client can use every exit of its map | The server carries out the sale of a road, then checks it at the exit |
 | An anomaly that throws a player hours ahead only stuns them | The clock stays where it was | None: the clock belongs to everybody |
 | An underground or the generators may draw the next emission only an hour after it was due | None known | A schedule drawn by the coordinator |
@@ -126,7 +128,17 @@ A road, an achievement, an article, a step of a story and standing with a factio
 
 It goes there with the player who took it, in the character's record, and leaves the journal of the old map in the same moment. So it is in one place at a time and pays once. The squad on the new map gets it, the squad on the old map loses it until the player is back. This works for tasks whose stages only ask for progress and items, and whose places and giver have a name. Tasks that one of GAMMA's modules runs with somebody of this map stay where they are.
 
-What a task creates belongs to the place. When it puts a squad, an item or a body on another map, or clears a camp there, the map sends an *errand* the same way as news. It waits in `s3.errand`, also until that map runs. The number of the last errand lies in the save of the map that did it, so it is done once.
+Story tasks whose steps are code go as well, when that code asks for nothing else: `STORY` in the module lists them.
+
+What a task creates belongs to the place. When it puts a squad, an item or a body on another map, or clears a camp there, the map sends an *errand* the same way as news. It waits in `s3.errand`, also until that map runs. The number of the last errand lies in the save of the map that did it, so it is done once. The errand names its player.
+
+### Squads of a story
+
+GAMMA has one player, so there is one guide and one boss, and a death is a fact for everybody. On the server a squad that a task creates belongs to that player.
+
+- Its death is a step for its owners and their squads, whoever killed it and wherever they are. Strangers who did it get nothing of the story.
+- Two squads on the same step share a squad that has a name. Both get its death, and it leaves when the last of them is done. Enemies without a name come for each squad.
+- If its death fails a task, only its owner and their squad can hurt it, and nobody can while another squad has a share in it. This adds to GAMMA's own rule, which lets a player do 1 to 10% of the damage to such people.
 
 ### When a map stops
 

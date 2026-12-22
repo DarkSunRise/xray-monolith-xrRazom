@@ -1,0 +1,123 @@
+-- Squads that a story puts into the world: the attackers to beat, the guide to meet.
+-- GAMMA has one player, so there is one of each, and its death is a fact for
+-- everybody. Here such a squad belongs to the players whose task created it. Its
+-- death is their step of the story, whoever killed it and wherever they are now.
+-- A squad with a name exists once. Players on the same step share it, and it
+-- leaves when the last of them is done with it.
+--
+-- Some of them must live, or the task fails. A player's bullet only hurts those
+-- when it is the shooter's own story and no other squad's as well.
+local KEY = "s3_story_squads"
+local owners = {}    -- squad id -> { section, players = { identity -> true } }
+local precious = {}  -- info portion of a death -> true when it fails a task
+local creating       -- the player whose task is creating a squad right now
+
+local function record(squad)
+    local one = owners[squad.id]
+    return one and one.section == squad:section_name() and one or nil  -- numbers are used again
+end
+
+local function add(squad, player)
+    local one = record(squad) or { section = squad:section_name(), players = {} }
+    one.players[player] = true
+    owners[squad.id] = one
+end
+
+function create(player, params, original)
+    if player == s3_player_host.NOBODY then return original(db.actor, db.actor, params) end
+    local name = ini_sys:r_string_ex(params[1], "story_id")
+    local squad = name and get_story_squad(name)
+    if squad then return add(squad, player) end
+    creating = player
+    local ok, why = pcall(original, db.actor, db.actor, params)
+    creating = nil
+    if not ok then error(why, 0) end
+end
+
+function remove(player, params, original)
+    local squad = get_story_squad(params[1])
+    local one = squad and record(squad)
+    if one and player ~= s3_player_host.NOBODY then
+        one.players[player] = nil
+        for _, mate in ipairs(s3_squad_host.mates(player)) do one.players[mate] = nil end
+        if next(one.players) then return end
+        owners[squad.id] = nil
+    end
+    original(db.actor, db.actor, params)
+end
+
+local function player_of(id)
+    local players = XrrPlayers()
+    for i = 1, players:GetPeerCount() do
+        if players:GetPeerLocalIdAt(i) == id then return players:GetPeerNetidAt(i) end
+    end
+end
+
+-- Whether nobody outside the player's squad has a share in it.
+local function is_own(one, player)
+    local squad = { [player] = true }
+    for _, mate in ipairs(s3_squad_host.mates(player)) do squad[mate] = true end
+    for owner in pairs(one.players) do
+        if not squad[owner] then return false end
+    end
+    return true
+end
+
+function may_hurt(player, squad)
+    local one = record(squad)
+    local death = one and ini_sys:r_string_ex(one.section, "on_death") or ""
+    return not precious[death:match("%+([%w_]+)") or ""] or is_own(one, player)
+end
+
+local function on_before_hit(npc, hit, _, flags)
+    local squad = next(owners) and get_object_squad(npc)
+    local shooter = squad and hit.draftsman and player_of(hit.draftsman:id())
+    if shooter and not may_hurt(shooter, squad) then flags.ret_value = false end
+end
+
+local function find_precious()
+    local ini = task_manager.task_ini
+    ini:section_for_each(function(id)
+        for i = 0, 9 do
+            for info in (ini:r_string_ex(id, "condlist_" .. i) or ""):gmatch("{%+([%w_]+)[^}]*}%s*fail") do
+                precious[info] = true
+            end
+        end
+    end)
+end
+
+function install()
+    find_precious()
+    local class = sim_squad_scripted.sim_squad_scripted
+    local remove_npc = class.remove_npc
+    function class:remove_npc(id, ...)
+        local one = self:npc_count() == 1 and record(self)
+        if one then
+            owners[self.id] = nil
+            local credit = self.death_condlist
+            self.death_condlist = nil
+            for player in pairs(credit and one.players or {}) do
+                s3_player_host.within(player, xr_logic.pick_section_from_condlist, db.actor, self, credit)
+            end
+        end
+        return remove_npc(self, id, ...)
+    end
+end
+
+function ready()
+    owners = alife_storage_manager.get_state()[KEY] or {}
+end
+
+function start()
+    RegisterScriptCallback("squad_on_npc_creation", function(squad)
+        if creating then add(squad, creating) end
+    end)
+    RegisterScriptCallback("npc_on_before_hit", on_before_hit)
+    RegisterScriptCallback("save_state", function(m_data)
+        for id in pairs(owners) do
+            local squad = alife_object(id)
+            if not (squad and squad:clsid() == clsid.online_offline_group_s and record(squad)) then owners[id] = nil end
+        end
+        m_data[KEY] = owners
+    end)
+end

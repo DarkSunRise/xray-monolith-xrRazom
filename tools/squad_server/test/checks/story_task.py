@@ -2,10 +2,12 @@
 
 Needs new characters: the story step that finishes the task stays with them."""
 TASK, DONE, PAID = "lttz_ll_finish_dolg", "voronin_living_legend_finish", 30000
+CODED = "lttz_ll_call_north"  # its steps are code of the story
 
 
 def on_map(level):
-    return lab.lua(f"s3_journal_host.taken_by('{player}')['{TASK}'] ~= nil", level) == "true"
+    return lab.lua(f"(function() local all = s3_journal_host.taken_by('{player}') "
+                   f"return all['{TASK}'] ~= nil and all['{CODED}'] ~= nil end)()", level) == "true"
 
 
 def shown():
@@ -16,7 +18,8 @@ def shown():
 lab.gather()
 player = lab.lua(f"(function() local p = XrrPlayers() for i = 1, p:GetPeerCount() do "
                  f"if p:GetPeerNicknameAt(i) == '{TRAVELLER}' then return p:GetPeerNetidAt(i) end end end)()")
-lab.lua(f"s3_player_host.within('{player}', function() task_manager.get_task_manager():give_task('{TASK}') end)")
+for task in (TASK, CODED):
+    lab.lua(f"s3_player_host.within('{player}', function() task_manager.get_task_manager():give_task('{task}') end)")
 wait_for(shown, "a new task", 20)
 require(on_map(CORDON), "nobody took the task")
 first.send("cross", GARBAGE)

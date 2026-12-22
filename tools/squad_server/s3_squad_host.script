@@ -52,12 +52,21 @@ function somebody(key)
     return result
 end
 
--- The squadmates of one player who are on other maps or offline.
-function elsewhere(id)
+-- The others of a player's squad.
+function mates(id)
     local list, own = {}, members[id]
     for other, member in pairs(own and members or {}) do
-        if other ~= id and member.squad == own.squad and (XrrPlayers():PeerNickByNetid(other) or "") == "" then
-            list[#list + 1] = other
+        if other ~= id and member.squad == own.squad then list[#list + 1] = other end
+    end
+    return list
+end
+
+-- The player and the squadmates, whoever of them is on another map or offline.
+function elsewhere(id)
+    local list = {}
+    for _, one in ipairs({ id, unpack(mates(id)) }) do
+        if one ~= s3_player_host.NOBODY and (XrrPlayers():PeerNickByNetid(one) or "") == "" then
+            list[#list + 1] = one
         end
     end
     return list

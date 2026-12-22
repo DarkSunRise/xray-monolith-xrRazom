@@ -127,7 +127,7 @@ class OnlineLab(Lab):
 
         def answered():
             self.all_alive()
-            lines = answer.read_text("cp1251").splitlines() if answer.exists() else []
+            lines = answer.read_text("cp1251", "replace").splitlines() if answer.exists() else []
             return len(lines) == 4 and lines[0] == str(self.questions) and lines
         try:
             _, verdict, result, _ = wait_for(answered, level + " to answer", 30, 0.05)

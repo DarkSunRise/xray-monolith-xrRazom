@@ -2,7 +2,7 @@
 -- Every map has a simulation of its own, so a squad or an item that somebody should
 -- find on Garbage has to appear in Garbage's process. When an effect of the game
 -- names a place on another map, this module passes it on through the coordinator,
--- with the news of squads.
+-- with the news of squads, and says for which player it is.
 --
 -- The number of the last errand lies in this world's save, together with what the
 -- errand created. So it is done once, whichever map fails in between.
@@ -28,20 +28,60 @@ local function at_path(i)
     end
 end
 
--- Effect -> the map that its parameters name.
-local PLACES = {
-    create_squad = at_smart(2), clear_smart_terrain = at_smart(1),
-    spawn_object = at_path(2), spawn_corpse = at_path(2),
+local function at_vertex(vertex)
+    return function() return level_of(vertex) end
+end
+
+-- The game gives places to these items in a table of its own, by name.
+local ITEMS = {
+    drx_x8_documents = 5090, drx_x16_documents = 3792, drx_x18_documents = 3760, drx_x19_documents = 3842,
+    drx_agr_u_documents = 3630, drx_jup_u_documents = 4861, lx8_history_documents = 5079,
+    lx8_history_2_documents = 5090, lx8_history_3_documents = 5094, wpn_gauss_quest = 4140,
 }
+
+local stories = {}  -- name of a squad -> the map where a task creates it
+local function find_stories()
+    local ini = task_manager.task_ini
+    ini:section_for_each(function(id)
+        for _, key in ipairs({ "on_init", "on_complete", "on_fail" }) do
+            for squad, smart in (ini:r_string_ex(id, key) or ""):gmatch("=create_squad%(([%w_]+):([%w_]+)") do
+                local name = ini_sys:section_exist(squad) and ini_sys:r_string_ex(squad, "story_id")
+                if name then stories[name] = at_smart(1)({ smart }) end
+            end
+        end
+    end)
+end
+
+-- Here if it is here: two stories place the same people on different maps.
+local function at_story(params)
+    return not get_story_squad(params[1]) and stories[params[1]]
+end
+
+-- Effect -> the map that it is about.
+local PLACES = {
+    create_squad = at_smart(2), clear_smart_terrain = at_smart(1), remove_squad = at_story,
+    spawn_object = at_path(2), spawn_corpse = at_path(2),
+    spawn_item_at_pos = function(params) return ITEMS[params[1]] and level_of(ITEMS[params[1]]) end,
+    spawn_strelok_notes = at_vertex(3630), spawn_x8_documents = at_vertex(5077),
+    spawn_monolith_shard = at_vertex(4055), spawn_stitch_decoder = at_vertex(5248),
+    spawn_contact_lost_pda = at_vertex(2458), spawn_jupiter_documents = at_vertex(4517),
+}
+
+local function act(name, player, params)
+    if name == "create_squad" then return s3_story_squads_host.create(player, params, original[name]) end
+    if name == "remove_squad" then return s3_story_squads_host.remove(player, params, original[name]) end
+    return original[name](db.actor, db.actor, params)
+end
 
 function install()
     here = level.name()
+    find_stories()
     for name, place in pairs(PLACES) do
         original[name] = xr_effects[name]
-        xr_effects[name] = function(actor, npc, params)
-            local map = place(params)
-            if not map or map == here then return original[name](actor, npc, params) end
-            s3_news_host.send(map, name .. " " .. table.concat(params, " "))
+        xr_effects[name] = function(_, _, params)
+            local map, player = place(params or {}), s3_player_host.id()
+            if not map or map == here then return act(name, player, params) end
+            s3_news_host.send(map, table.concat({ name, player, unpack(params or {}) }, " "))
         end
     end
 end
@@ -55,10 +95,9 @@ end
 -- From s3_news_host: a line for some map.
 function hear(map, number, words)
     if map ~= here or number <= done then return end
-    local name = table.remove(words, 1)
+    log("[s3server] errand " .. number .. ": " .. table.concat(words, " "))
     done = number
-    log("[s3server] errand " .. number .. ": " .. name .. " " .. table.concat(words, " "))
-    original[name](db.actor, db.actor, words)
+    act(table.remove(words, 1), table.remove(words, 1), words)
 end
 
 function start()

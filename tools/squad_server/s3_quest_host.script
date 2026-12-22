@@ -13,6 +13,7 @@ local function install()
     s3_items_host.install()
     s3_tasks_host.install()
     s3_errand_host.install()
+    s3_story_squads_host.install()
     local manager = task_manager.CRandomTask
     local give = manager.give_task
     -- Named before the journal announces the task.
@@ -48,6 +49,7 @@ end
 
 function ready()
     journal.ready()
+    s3_story_squads_host.ready()
     s3_errand_host.ready()
 end
 
@@ -55,5 +57,6 @@ function start()
     journal.start()
     s3_items_host.start()
     s3_errand_host.start()
+    s3_story_squads_host.start()
     RegisterScriptCallback("actor_on_first_update", install)
 end

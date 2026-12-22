@@ -3,6 +3,7 @@ SURFACE, BELOW = "l03_agroprom", "l03u_agr_underground"
 lab.gather()
 require(not knows_road(first, "agr", "agr_u"), "needs new characters, new ones do not know the way down")
 first.do("road", "agr", "agr_u")  # on Cordon, for another map
+lab.lua("xr_effects.spawn_strelok_notes()")  # a story puts its item there, while that map sleeps
 for client in (first, second):
     client.send("guide", SURFACE, -146.0, 0.0, -140.0)
 for client in (first, second):
@@ -13,6 +14,14 @@ a = first.do("observe")
 first.send("cross", BELOW, "agr_space_restrictor_to_agr_ug_1")
 seen = first.result()
 require(seen["map"] == BELOW, "not in the underground")
+wait_for(lambda: lab.lua("""(function()
+    local n = 0
+    for i = 1, 65534 do
+        local one = alife():object(i)
+        if one and one:section_name() == 'strelok_notes' then n = n + 1 end
+    end
+    return n
+end)()""", BELOW) == "1", "the item of the story in the underground", 20)
 same_character(a, seen)
 require(second.do("observe")["map"] == SURFACE, "the other one was taken along")
 first.send("step", 83.4, -20.4, -186.7)  # agru_level_changer_to_agroprom_2
