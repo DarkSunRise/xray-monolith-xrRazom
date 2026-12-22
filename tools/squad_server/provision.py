@@ -50,6 +50,8 @@ def deploy_scripts(game, server, qa, interactive=False):
     scripts = game/'gamedata/scripts'
     shutil.copyfile(tools/'modxml_squad_server.script',scripts/'modxml_squad_server.script')
     shutil.copyfile(repo/'xrRazom/gamedata/scripts/xrr_patch_pda.script',scripts/'xrr_patch_pda.script')
+    # Newer than in GAMMA, see X44 in docs/engine/upstream-divergence.md.
+    shutil.copyfile(repo/'gamedata/scripts/dxml_core.script', scripts/'dxml_core.script')
     if qa and not interactive:
         test = (tools.parent/'xrr_test/modxml_xrr_test.script').read_bytes()
         for hook, added in (

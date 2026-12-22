@@ -116,6 +116,7 @@ Correct with no co-op at all; each is portable to upstream as-is.
 | X41 | The EFX flag `m_is_supported` was never initialised and kept `true` when EFX init failed in a context `switch_device` built, so the update kept setting the old context's dead aux slot on targets. It is now `false` by default and on that failure † | `CSoundRender_CoreA::LoadEffect` (`xrSound/SoundRender_CoreA.cpp`), `CSoundRender_Core` (`xrSound/SoundRender_Core.h`) |
 | X42 | The log thread and the main thread both print the queue at exit. Each looked whether it was empty and took a record in two steps, so one could take from an empty queue and crash after everything was saved, and could write to the file that the other had closed. | `xrLogger::InternalPrintRecord`, `InternalCloseLog` (`xrCore/log.cpp`) |
 | X43 | Every `ini_file("system.ltx")` and the DLTX cache held a full copy of the merged file, 130 MB each in GAMMA, which opens it twice from scripts. Instances of one file now share the data, and a writer takes its own copy first | `CInifile::own_data` / `data` (`xrCore/xr_ini.h`, `Xr_ini.cpp`), `section_for_each` (`script_ini_file_script.cpp`) |
+| X44 | A DXML search took the attributes of every element apart, twice, before it looked at the name. The 112 searches of one GAMMA mod made `ui\map_spots_16.xml` take 1.7 s at every load of scripts. The name is now compared first | `findElement`, `checkElement` (`gamedata/scripts/dxml_core.script`) |
 
 ## Owed
 
