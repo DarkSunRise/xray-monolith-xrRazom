@@ -3,6 +3,8 @@
 -- its sections once, and then it is used up. Here every squad goes through it on its
 -- own: what one squad has done there stays ahead of the others.
 --
+-- So does a switch that a player presses, as those of X16 and of the Brain Scorcher.
+--
 -- Only zones that are nothing but conditions and effects. Those that also are a
 -- light, a particle, a timer on the screen or a cutscene exist once, like the place
 -- itself, and so does the arena with its one fight.
@@ -34,7 +36,15 @@ local HOLDS = {
     on_actor_outside = function(_, zone) return not inside(zone) end,
     on_actor_in_zone = function(condition) return inside(db.zone_by_name[condition.v1]) end,
     on_actor_not_in_zone = function(condition) return not inside(db.zone_by_name[condition.v1]) end,
+    on_press = function() return false end,  -- only when somebody does, see press()
 }
+
+-- How far a squad is with these.
+local function kind_of(st)
+    if st.stype == modules.stype_restrictor then return "zone" end
+    return st.stype == modules.stype_item and st.ini:section_exist("logic")
+        and st.ini:r_string_ex("logic", "active", ""):find("^ph_button") and "button"
+end
 
 local function is_story(zone, ini)
     if zone:name():find("^bar_arena") then return false end
@@ -56,9 +66,10 @@ end
 local function adopt(zone)
     local st = db.storage[zone:id()]
     zones[zone:id()] = nil
-    if st.stype ~= modules.stype_restrictor or st.xrr_local ~= false or not is_story(zone, st.ini) then return end
+    local kind = kind_of(st)
+    if not kind or kind == "zone" and st.xrr_local ~= false or not is_story(zone, st.ini) then return end
     zones[zone:id()] = { sections = {}, active = xr_logic.cfg_get_condlist(st.ini, "logic", "active", zone).condlist }
-    if not st.active_scheme then
+    if kind == "zone" and not st.active_scheme then
         -- An older save has used it up for everybody.
         for _, name in ipairs({ "sr_idle@wait", "sr_idle" }) do
             if st.ini:section_exist(name) then
@@ -91,6 +102,17 @@ local function state_of(zone, id, everybody)
     return known[everybody[1]], known
 end
 
+-- Does what the conditions say, and whether the squad is in another section now.
+local function move(zone, state, known, everybody, condlist)
+    local section = xr_logic.pick_section_from_condlist(db.actor, zone, condlist)
+    if not section or section == "" or section == state.section then return false end
+    log("[s3server] zone " .. zone:name() .. ": " .. section .. " for " .. s3_player_host.id())
+    local new = begin(section)
+    new.moved = true
+    for _, player in ipairs(everybody) do known[player] = new end
+    return true
+end
+
 local function step(zone, id, st, everybody)
     local state, known = state_of(zone, id, everybody)
     local sections = zones[id].sections
@@ -99,24 +121,23 @@ local function step(zone, id, st, everybody)
     local signals = st[st.active_scheme] and st[st.active_scheme].signals
     for _, condition in ipairs(sections[state.section]) do
         if HOLDS[condition.name](condition, zone, signals, state) then
-            local section = xr_logic.pick_section_from_condlist(db.actor, zone, condition.condlist)
-            if section and section ~= "" and section ~= state.section then
-                log("[s3server] zone " .. zone:name() .. ": " .. section .. " for " .. s3_player_host.id())
-                local new = begin(section)
-                new.moved = true
-                for _, player in ipairs(everybody) do known[player] = new end
-                return
-            end
+            if move(zone, state, known, everybody, condition.condlist) then return end
         end
     end
 end
 
+local function pressed(zone, id, st, everybody)
+    local state, known = state_of(zone, id, everybody)
+    if not st.ini:line_exist(state.section, "on_press") then return end
+    move(zone, state, known, everybody, xr_logic.cfg_get_condlist(st.ini, state.section, "on_press", zone).condlist)
+end
+
 -- Sounds, hints and the like go to this squad alone, see audience() of the co-op.
-local function work(squad)
+local function work(squad, step, only)
     local audience, everybody = {}, { squad.player, unpack(s3_squad_host.mates(squad.player)) }
     for _, avatar in ipairs(squad) do audience[avatar:id()] = true end
     party = squad
-    for id in pairs(zones) do
+    for id in pairs(only or zones) do
         local st = db.storage[id]
         if st and st.object then
             local before, scene = st.xrr_audience, st.xrr_scene
@@ -134,9 +155,8 @@ local function work(squad)
     party = nil
 end
 
-local function look()
-    if time_global() < next_look or not next(zones) then return end
-    next_look = time_global() + PERIOD
+-- Living players of this map by squad.
+local function present()
     local players, squads = XrrPlayers(), {}
     for i = 1, players:GetPeerCount() do
         local id, avatar = players:GetPeerNetidAt(i), level.object_by_id(players:GetPeerLocalIdAt(i))
@@ -146,12 +166,24 @@ local function look()
             table.insert(squads[key], avatar)
         end
     end
-    for _, squad in pairs(squads) do s3_player_host.within(squad.player, work, squad) end
+    return squads
+end
+
+local function look()
+    if time_global() < next_look or not next(zones) then return end
+    next_look = time_global() + PERIOD
+    for _, squad in pairs(present()) do s3_player_host.within(squad.player, work, squad, step) end
     for id in pairs(zones) do
         local st = db.storage[id]
         local scheme = st and st[st.active_scheme]
         if scheme then scheme.signals = {} end  -- heard by whoever waited for it
     end
+end
+
+-- The engine works for the player who pressed it.
+local function press(id)
+    local squad = present()[s3_player_host.squad()]
+    if squad then work(squad, pressed, { [id] = true }) end
 end
 
 -- Conditions about places ask for this squad, and distances for its first player.
@@ -186,6 +218,11 @@ end
 
 function install()
     scope_conditions()
+    local press_for_all = _G.OnPlayerSwitchButton
+    _G.OnPlayerSwitchButton = function(player, id, state)
+        if zones[id] then return press(id) end
+        press_for_all(player, id, state)
+    end
     local try_switch, initialize = xr_logic.try_switch_to_another_section, xr_logic.initialize_obj
     xr_logic.try_switch_to_another_section = function(npc, st, actor)
         if zones[npc:id()] then return false end
@@ -193,10 +230,10 @@ function install()
     end
     xr_logic.initialize_obj = function(obj, st, loaded, actor, stype)
         initialize(obj, st, loaded, actor, stype)
-        if stype == modules.stype_restrictor then adopt(obj) end
+        adopt(obj)
     end
     for _, st in pairs(db.storage) do
-        if st.object and st.stype == modules.stype_restrictor and st.ini then adopt(st.object) end
+        if st.object and st.ini then adopt(st.object) end
     end
 end
 

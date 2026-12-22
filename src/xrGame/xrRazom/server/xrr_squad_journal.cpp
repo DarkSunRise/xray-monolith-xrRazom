@@ -46,6 +46,7 @@ bool for_journal(XrrMsgType type)
     case XrrMsgType::ACHIEVEMENT_EARNED:
     case XrrMsgType::ENCYCLOPEDIA_UNLOCKED:
     case XrrMsgType::ROUTE_OPENED:
+    case XrrMsgType::INTERACT:  // a button of the story
         return true;
     default:
         return false;

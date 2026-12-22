@@ -271,7 +271,8 @@ void xrr_world_apply_campfire(u16 obj_id, bool on)
     else    cf->turn_off_script();
 }
 
-static void apply_interact(lua_State* L, XrrReader& rd)
+// Whether it was a button.
+static bool apply_interact(lua_State* L, XrrReader& rd)
 {
     u32  obj_id = rd.r_u32();
     u8   kind   = rd.r_u8();
@@ -286,12 +287,14 @@ static void apply_interact(lua_State* L, XrrReader& rd)
     }
     else if (kind == 0)
         xrr_world_apply_campfire(static_cast<u16>(obj_id), state);
+    return kind == 2;
 }
 
 static void handle_interact(XrrUp& up)
 {
-    apply_interact(up.L, up.rd);
-    xrr_relay(up.host, up.conn, up.raw);
+    // What a button of the story does is the squad's. A flame is everybody's.
+    if (apply_interact(up.L, up.rd)) xrr_squad_relay(up);
+    else xrr_relay(up.host, up.conn, up.raw);
 }
 
 static void handle_interact(XrrDown& down)
