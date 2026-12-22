@@ -75,7 +75,8 @@ def deploy(game, server, qa, interactive=False):
 
 def deploy_travel(game, server, play):
     half = ([path.name for path in tools.glob('s3_*_host.script')] if server else
-            ('modxml_s3_travel.script', 'modxml_s3_squad.script', 'modxml_s3_quest.script'))
+            ('modxml_s3_travel.script', 'modxml_s3_squad.script', 'modxml_s3_quest.script',
+             'modxml_s3_zones.script'))
     for name in ('s3_routes.script', 's3_roads.script', 'modxml_s3_online.script', *half):
         shutil.copyfile(tools/name, game/'gamedata/scripts'/name)
     for text in (tools/'text').glob('*/*.xml'):

@@ -1,0 +1,27 @@
+-- Client half of zones. A zone that only looks at its own player, such as the field of
+-- the Brain Scorcher, runs in every game by itself. It comes with the state in which the
+-- server has saved it, and that is about whoever was first: the field is gone for
+-- everybody once one player has switched it off. So it begins anew, for this player.
+local args = " " .. command_line() .. " "
+local enabled = args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
+
+local function begin_own()
+    local initialize = xr_logic.initialize_obj
+    xr_logic.initialize_obj = function(obj, st, loaded, actor, stype)
+        initialize(obj, st, loaded, actor, stype)
+        if not loaded or stype ~= modules.stype_restrictor or not st.xrr_local or not st.ini then return end
+        if not st.ini:line_exist("logic", "active") then return end
+        local section = xr_logic.determine_section_to_activate(obj, st.ini, "logic", actor)
+        if section ~= st.active_section then xr_logic.activate_by_section(obj, st.ini, section, "", true) end
+    end
+end
+
+function on_game_start()
+    if not enabled then return end
+    -- It decides which zones these are, so it has to be asked first.
+    local apply = xrr_patch_restrictor_logic.apply
+    xrr_patch_restrictor_logic.apply = function(...)
+        apply(...)
+        begin_own()
+    end
+end
