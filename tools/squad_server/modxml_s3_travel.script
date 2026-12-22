@@ -1,8 +1,8 @@
--- One opt-in LAN route. Only the source host can supply a destination port.
+-- Client half of character travel. Only the current host can supply a destination port.
 local args = " " .. command_line() .. " "
 local run = args:match("%s%-s3_run%s+(%x+)%s")
 local enabled = run and args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
-local exits = {esc_space_restrictor_to_garbage_1 = true, esc_space_restrictor_to_garbage_2 = true}
+local exits = {}  -- of the current level, restrictor name -> destination level
 local status, nonce, target, deadline = "idle"
 local entered, triggered, automatic, poll_at = false, false, nil, 0
 local menu_checked = false
@@ -70,7 +70,7 @@ end
 -- a player identity or a client-selected map.
 function request()
     if not enabled or not XrrPeering or not XrrNet():IsConnected() or
-       level.name() ~= "l01_escape" or status == "requested" or status == "approved" then return false end
+       not next(exits) or status == "requested" or status == "approved" then return false end
     triggered, automatic = triggered or entered, nil
     local now = time_continual()
     nonce = tostring(math.max(now, (tonumber(nonce) or 0) + 1))
@@ -99,14 +99,13 @@ local function answer(text, sender)
     -- Do not end the session from inside the inbound RPC dispatch.
 end
 
+-- Name of the exit that the player stands in.
 local function inside()
     local pos = db.actor:position()
     for name in pairs(exits) do
-        local id = get_story_object_id(name)
-        local zone = (db.zone_by_name and db.zone_by_name[name]) or (id and level.object_by_id(id))
-        if zone and zone:inside(pos) then return true end
+        local zone = s3_routes.zone(name)
+        if zone and zone:inside(pos) then return name end
     end
-    return false
 end
 
 local function tick()
@@ -130,19 +129,22 @@ local function tick()
     end
     if now < poll_at then return end
     poll_at = now + 200
-    if not inside() then
+    local exit = inside()
+    if not exit then
         if entered then entered, triggered, automatic = false, false, nil end
     elseif not entered then
         entered = true
         local key = ui_mcm.display_key(bind_to_dik(key_bindings.kUSE))
-        actor_menu.set_msg(1, "[" .. key .. "] " .. game.translate_string("l02_garbage"), 6)
+        actor_menu.set_msg(1, "[" .. key .. "] " .. game.translate_string(exits[exit]), 6)
     end
 end
 
 local function first_update()
-    if level.name() ~= "l01_escape" or not XrrPeering then return end
+    if not XrrPeering then return end
+    exits = s3_routes.exits()
+    if not next(exits) then return end
     -- Install outside xrr_patch_common's OnMsgOk wrapper. Calling through for
-    -- these exits would announce a party-wide fade before the host's decision.
+    -- an exit would announce a party-wide fade before the host's decision.
     local cls = ui_sr_teleport.msg_box_ui
     local original = cls.OnMsgOk
     cls.OnMsgOk = function(self)

@@ -1,0 +1,29 @@
+-- Level exits shared by the travel server and client. GAMMA owns the map of
+-- the Zone (txr_routes). This module only resolves it for the current level.
+
+-- Exit restrictor name -> destination level name.
+function exits()
+    local result = {}
+    for map, zones in pairs(txr_routes.routes[txr_routes.get_map(level.name())] or {}) do
+        local destination = txr_routes.get_section(map)
+        if destination ~= "" then
+            for _, name in ipairs(zones) do result[name] = destination end
+        end
+    end
+    return result
+end
+
+-- Object ID of a restrictor, also while it is offline.
+function zone_id(name)
+    local id = get_story_object_id(name)
+    if id then return id end
+    local zone = db.zone_by_name and db.zone_by_name[name]
+    return zone and zone:id()
+end
+
+function zone(name)
+    local online = db.zone_by_name and db.zone_by_name[name]
+    if online then return online end
+    local id = get_story_object_id(name)
+    return id and level.object_by_id(id)
+end

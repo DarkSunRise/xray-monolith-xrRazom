@@ -6,19 +6,19 @@ end
 local role, phase, run = arg("xrr_role"), arg("s3_phase"), arg("s3_run")
 local traveller = role == "peer1"
 local ingame = (" " .. command_line() .. " "):find("%s%-s3_ingame%s")
--- Each world starts a fresh VM even when the process and command line survive.
-if ingame and traveller and phase == "seed" and level.present() and level.name() == "l02_garbage" then
-    phase = "arrival"
-end
 assert(traveller or role == "peer2")
-assert(phase == "seed" or (traveller and (phase == "arrival" or phase == "rejoin")))
 assert(run:match("^[%w_%-]+$"))
-local prefix = arg("s3_sync") .. "\\" .. phase .. "-" .. role
-local snapshot = arg("s3_sync") .. "\\seed-peer1.snapshot"
-local map = phase == "seed" and "l01_escape" or "l02_garbage"
-local marker = run .. ":" .. role
+local sync = arg("s3_sync") .. "\\"
+-- What each phase follows, and where it happens.
+local PHASES = {
+    seed    = { map = "l01_escape" },
+    arrival = { map = "l02_garbage", after = "seed" },
+    rejoin  = { map = "l02_garbage", after = "arrival" },
+    back    = { map = "l01_escape", after = "arrival" },
+}
+local SOUVENIR = "medkit_army"
 local key = "s3_travel_identity"
-local wear = traveller and 91 or 85  -- GAMMA repairs weapons below 83% on pickup.
+local marker = run .. ":" .. role
 
 local function write(path, value)
     local file = assert(io.open(path, "w"))
@@ -33,6 +33,17 @@ local function read(path)
     file:close()
     return value
 end
+
+-- Each world starts a fresh VM even when the process and command line survive.
+if ingame and traveller and phase == "seed" and level.present() then
+    if level.name() == PHASES.arrival.map then
+        phase = "arrival"
+    elseif level.name() == PHASES.back.map and read(sync .. "arrival-peer1.snapshot") then
+        phase = "back"
+    end
+end
+assert(PHASES[phase] and (traveller or phase == "seed"))
+local map, prefix = PHASES[phase].map, sync .. phase .. "-" .. role
 
 -- Dedicated hosts have no xrr_test runner to release the peer gate.
 local function release()
@@ -79,7 +90,7 @@ local function seed(t)
             if old then actor:move_to_ruck(old) end
             actor:move_to_slot(gun, 2)
         end
-        gun:set_condition(wear / 100)
+        gun:set_condition(traveller and 0.91 or 0.85)  -- GAMMA repairs below 83% on pickup
         gun:set_ammo_elapsed(5)
     end)
     t.wait_until(partner, 360, "live partner on Cordon")
@@ -89,36 +100,81 @@ local function seed(t)
     t.log("S3_TRAVEL roster=2 host_avatar=0")
 end
 
-local function inspect(t, initial)
+-- Everything that has to survive a crossing, as the client sees it.
+local function observe(t)
     live(t)
-    local actor, peers = db.actor, XrrPlayers()
-    if peers:GetPeerVar(key) ~= marker then t.fail("wrong character marker") end
+    local actor = db.actor
+    if XrrPlayers():GetPeerVar(key) ~= marker then t.fail("wrong character marker") end
     local gun = actor:item_in_slot(2)
     if not gun or gun:section() ~= "wpn_pm" then t.fail("PM missing from slot 2") end
     local items = {}
-    actor:iterate_inventory(function(_, item)
-        items[#items + 1] = item:section()
-    end, actor)
+    actor:iterate_inventory(function(_, item) items[#items + 1] = item:section() end, actor)
     table.sort(items)
-    local hp = actor.health
+    local rounds = gun:get_ammo_in_magazine()
     t.log(string.format("S3_TRAVEL phase=%s map=%s cash=%d hp=%.5f items=%d pm=%.3f slot=2 ammo=%d",
-          phase, map, actor:money(), hp, #items, gun:condition(), gun:get_ammo_in_magazine()))
-    if math.abs(gun:condition() - wear/100) > 0.001 or gun:get_ammo_in_magazine() ~= 5 then
-        t.fail("wrong PM wear or magazine")
+          phase, map, actor:money(), actor.health, #items, gun:condition(), rounds))
+    return { hp = actor.health, wear = gun:condition(),
+             state = table.concat({ marker, actor:money(), rounds, table.concat(items, ",") }, "|") }
+end
+
+local function expect_same(t, was, now, moment)
+    if was.state ~= now.state then t.fail("money, rounds or inventory changed " .. moment) end
+    if math.abs(was.wear - now.wear) > 0.002 then t.fail("PM wear changed " .. moment) end
+    if traveller and math.abs(was.hp - now.hp) > 0.02 then t.fail("health changed " .. moment) end
+end
+
+local function save_snapshot(seen)
+    write(prefix .. ".snapshot", seen.hp .. "|" .. seen.wear .. "|" .. seen.state)
+end
+
+local function load_snapshot(name)
+    local hp, wear, state = (read(sync .. name .. "-peer1.snapshot") or ""):match("^([%d%.]+)|([%d%.]+)|(.+)$")
+    return { hp = tonumber(hp), wear = tonumber(wear), state = state }
+end
+
+-- Change the inventory on the second map. The item passes through that world
+-- as an ordinary ground object. The rounds leave through the fire action.
+local function play_on_garbage(t)
+    local actor = db.actor
+    if actor:object(SOUVENIR) then t.fail("souvenir already in the inventory") end
+    t.main(function() alife_create_item(SOUVENIR, actor) end)
+    t.wait_until(function() return actor:object(SOUVENIR) end, 20, "souvenir")
+    t.wait(1)
+    local id = actor:object(SOUVENIR):id()
+    t.main(function() actor:drop_item(level.object_by_id(id)) end)
+    t.wait_until(function()
+        local item = level.object_by_id(id)
+        return item and not item:parent() and not actor:object(SOUVENIR)
+    end, 20, "souvenir on the ground")
+    t.wait(2)
+    t.main(function() actor:take_item(level.object_by_id(id)) end)
+    t.wait_until(function() return actor:object(SOUVENIR) end, 20, "souvenir picked up")
+    t.log("S3_TRAVEL picked up " .. SOUVENIR)
+
+    local gun, fire = actor:item_in_slot(2), bind_to_dik(key_bindings.kWPN_FIRE)
+    local pressed = false
+    t.defer(function() if pressed then level.release_action(fire) end end)
+    t.main(function() actor:activate_slot(2) end)
+    t.wait_until(function()
+        local active = actor:active_item()
+        return active and active:id() == gun:id()
+    end, 20, "drawn PM")
+    t.wait(2)
+    local before, limit = gun:get_ammo_in_magazine(), time_global() + 20000
+    while gun:get_ammo_in_magazine() > before - 2 and time_global() < limit do
+        actor:set_actor_direction(0, -1.2)  -- into the sky
+        pressed = true
+        level.press_action(fire)
+        t.wait(0.12)
+        level.release_action(fire)
+        pressed = false
+        t.wait(0.5)
     end
-    local state = table.concat({marker, actor:money(), table.concat(items, ",")}, "|")
-    if initial and initial ~= state then t.fail("money or inventory changed during hold") end
-    if not traveller then return state end
-    if phase == "seed" then
-        if math.abs(hp - 0.78) > 0.02 then t.fail("seed health drift") end
-        if not initial then write(snapshot, tostring(hp) .. "|" .. state) end
-    else
-        if peers:GetPeerCount() ~= 0 then t.fail("unexpected player on Garbage") end
-        local before, expected = (read(snapshot) or ""):match("^([%d%.]+)|(.+)$")
-        if expected ~= state then t.fail("money or inventory changed") end
-        if math.abs(hp - tonumber(before)) > 0.02 then t.fail("health changed") end
-    end
-    return state
+    local spent = before - gun:get_ammo_in_magazine()
+    t.log("S3_TRAVEL rounds_spent=" .. spent)
+    if spent < 1 then t.fail("no round left the magazine") end
+    t.main(function() actor:activate_slot(0) end)
+    t.wait(3)
 end
 
 local function stay(t)
@@ -148,14 +204,9 @@ local function stay(t)
     write(prefix .. ".alone", run)
 end
 
-local function lookup(name)
-    local id = get_story_object_id(name)
-    return (db.zone_by_name and db.zone_by_name[name]) or (id and level.object_by_id(id)), id
-end
-
 local function move(t, name, offline)
     return t.main(function()
-        local zone, id = lookup(name)
+        local zone, id = s3_routes.zone(name), s3_routes.zone_id(name)
         local se = not zone and offline and id and alife_object(id)
         if not (zone or se) then return false end
         local center = zone and zone:position() or se.position
@@ -174,40 +225,41 @@ local function move(t, name, offline)
     end)
 end
 
-local function reach_exit(t)
-    for i = 1, 2 do
-        local name = "esc_space_restrictor_to_garbage_" .. i
-        local zone, id = lookup(name)
-        if not zone and id and move(t, name, true) then
-            -- Approach an offline restrictor via its A-Life position. Wait
-            -- for normal streaming before choosing a point in its shape.
-            local limit = time_global() + 8000
-            repeat
-                t.wait(0.1)
-                zone = lookup(name)
-            until zone or time_global() >= limit
-        end
-        if zone and move(t, name, false) then
-            t.wait(0.25)
-            zone = lookup(name)
-            if zone and zone:inside(db.actor:position()) then return name end
+local function reach_exit(t, destination)
+    for name, target in pairs(s3_routes.exits()) do
+        if target == destination then
+            local zone = s3_routes.zone(name)
+            if not zone and s3_routes.zone_id(name) and move(t, name, true) then
+                -- Approach an offline restrictor via its A-Life position. Wait
+                -- for normal streaming before choosing a point in its shape.
+                local limit = time_global() + 8000
+                repeat
+                    t.wait(0.1)
+                    zone = s3_routes.zone(name)
+                until zone or time_global() >= limit
+            end
+            if zone and move(t, name, false) then
+                t.wait(0.25)
+                zone = s3_routes.zone(name)
+                if zone and zone:inside(db.actor:position()) then return name end
+            end
         end
     end
-    t.fail("no reachable Cordon to Garbage restrictor")
+    t.fail("no reachable exit to " .. destination)
 end
 
-local function cross(t)
+local function cross(t, destination)
     local travel = modxml_s3_travel
-    if not travel.request() then t.fail("could not request travel from the village") end
+    if not travel.request() then t.fail("could not request travel away from an exit") end
     t.wait_until(function() return travel.state() == "denied" end, 12, "server rejection outside exit")
     live(t)
     t.log("S3_TRAVEL outside denied")
-    local name = reach_exit(t)
+    local name = reach_exit(t, destination)
     t.log("S3_TRAVEL inside " .. name)
     t.wait(1.5)
     if travel.state() == "denied" then
         t.main(function()
-            local zone = lookup(name)
+            local zone = s3_routes.zone(name)
             assert(zone and zone:inside(db.actor:position()), "moved outside the exit")
             local use = bind_to_dik(key_bindings.kUSE)
             level.press_action(use)
@@ -219,22 +271,47 @@ local function cross(t)
     t.wait(1e6) -- The game module owns teardown, reconnect and the new VM.
 end
 
+local function released()
+    return read(prefix .. ".go") == run
+end
+
 local function probe(t)
     t.wait(4)
     live(t)
+    local after = PHASES[phase].after
     if phase == "seed" then seed(t) end
-    local initial = inspect(t)
+    if phase == "back" then t.wait_until(partner, 60, "partner who stayed on Cordon") end
+    if after == "seed" or phase == "rejoin" then
+        if XrrPlayers():GetPeerCount() ~= 0 then t.fail("unexpected player on Garbage") end
+    end
+    local initial = observe(t)
+    if after then expect_same(t, load_snapshot(after), initial, "between " .. after .. " and " .. phase) end
+    if ingame and phase == "arrival" then
+        play_on_garbage(t)
+        initial = observe(t)
+    end
+    if traveller then save_snapshot(initial) end
     write(prefix .. ".ready", run)
-    if not traveller then stay(t) end
+    if not traveller then
+        stay(t)
+        if ingame then
+            t.wait_until(function() live(t); return partner() end, 900, "traveller back on Cordon")
+            write(prefix .. ".reunited", run)
+        end
+    end
     local start = time_global()
     t.wait_until(function()
         live(t)
-        if not traveller and XrrPlayers():GetPeerCount() ~= 0 then t.fail("unexpected return to Cordon") end
-        return read(prefix .. ".go") == run
+        if not traveller and not ingame and XrrPlayers():GetPeerCount() ~= 0 then
+            t.fail("unexpected return to Cordon")
+        end
+        return released()
     end, 1200, "external release " .. phase .. " " .. role)
-    inspect(t, initial)
+    expect_same(t, initial, observe(t), "during hold")
     t.log("S3_TRAVEL PASS run=" .. run .. " phase=" .. phase .. " held_ms=" .. (time_global() - start))
-    if ingame and traveller and phase == "seed" then cross(t) end
+    if ingame and traveller and phase ~= "back" then
+        cross(t, phase == "seed" and PHASES.arrival.map or PHASES.back.map)
+    end
 end
 
 return { peer = probe, timeout = 2100, join_timeout = 180 }

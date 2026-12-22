@@ -1,0 +1,128 @@
+-- Server half of character travel. modxml_squad_server starts it on travel
+-- hosts. Validates exits, then follows the coordinator's local commands.
+local event, file_path, accepting
+local ingame = false
+local crossing  -- one departure at a time
+
+local function report(state, trip)
+    event("travel " .. state .. " " .. trip.nick .. " " .. trip.nonce)
+end
+
+local function connected(trip)
+    return XrrPlayers():TravelConnection(trip.id) == trip.conn
+end
+
+local function deny(trip)
+    if trip == crossing then crossing = nil end
+    if connected(trip) then
+        xrr_script_event.send("s3_route", trip.id, trip.nonce .. " denied")
+    end
+    report("denied", trip)
+end
+
+-- Only the request nonce crosses from the client. The event dispatcher supplies
+-- the sender, and this server owns the exits and their destinations.
+local function on_exit(nonce, sender)
+    if not nonce:match("^%d+$") or #nonce > 12 or sender == "host" then return end
+    local players = XrrPlayers()
+    local nick, conn = players:PeerNickByNetid(sender), players:TravelConnection(sender)
+    if conn == "" or not nick:match("^[%w_]+$") then return end
+    if crossing and crossing.id == sender and crossing.conn == conn and crossing.nonce == nonce then return end
+    local trip = { id = sender, nick = nick, nonce = nonce, conn = conn }
+    if crossing or not accepting() then return deny(trip) end
+    -- Let the avatar catch up with the incoming pose stream at the boundary.
+    trip.check_at = time_continual() + 1250
+    crossing = trip
+end
+
+local function find_exit(trip)
+    for name, destination in pairs(s3_routes.exits()) do
+        local id = s3_routes.zone_id(name)
+        if id and XrrPlayers():TravelAllowed(trip.id, trip.conn, id) then
+            return name, id, destination
+        end
+    end
+end
+
+-- The coordinator reads this private file after the status event.
+local function publish(trip)
+    local file = io.open(file_path("s3-exit.txt"), "w")
+    if not file then return false end
+    local ok = file:write(table.concat({ trip.nick, trip.id, trip.nonce, trip.level }, " ") .. "\n")
+    return file:close() and ok
+end
+
+function poll(now)
+    local trip = crossing
+    if not trip then return end
+    if not connected(trip) then return deny(trip) end
+    if trip.deadline then
+        if now >= trip.deadline then deny(trip) end
+        return
+    end
+    if now < trip.check_at then return end
+    trip.name, trip.zone, trip.level = find_exit(trip)
+    if not trip.zone or not publish(trip) then return deny(trip) end
+    trip.deadline = now + 60000
+    report("requested", trip)
+end
+
+local function pending(nick, id)
+    local trip = crossing
+    if trip and trip.zone and not trip.granted and trip.nick == nick and trip.id == id then return trip end
+end
+
+local commands = {}
+
+function commands.grant(nick, id, port)
+    local trip = pending(nick, id)
+    if not trip or port == "" then return false end
+    if time_continual() >= trip.deadline or s3_routes.zone_id(trip.name) ~= trip.zone or
+       XrrPlayers():PeerNickByNetid(id) ~= nick or not XrrPlayers():TravelAllowed(id, trip.conn, trip.zone) or
+       not xrr_script_event.send("s3_route", id, trip.nonce .. " " .. port) then
+        deny(trip)
+        return false
+    end
+    trip.granted, trip.deadline = true, time_continual() + 30000
+    return true
+end
+
+function commands.deny(nick, id)
+    local trip = pending(nick, id)
+    if not trip then return false end
+    deny(trip)
+    return true
+end
+
+-- Returns the operation and its result, or nil for any other line. The rest of
+-- the operations belong to the engine's admission gate. Never echo the identity.
+function command(line)
+    local op, nick, id, port = line:match("^travel (%a+) ([%w_]+) (%d+) ?(%d*)$")
+    if not op or #nick > 20 or #id > 20 or #port > 5 then return end
+    local ok
+    if ingame and commands[op] then
+        ok = commands[op](nick, id, port)
+    else
+        ok = port == "" and XrrPlayers():Travel(op, nick, id)
+    end
+    event("travel " .. op .. (ok and " ok" or " refused"))
+    return op, ok
+end
+
+-- Runs synchronously after unregister_peer, only on the reliable GOODBYE path.
+local function on_goodbye(id, conn)
+    local trip = crossing
+    if not trip or trip.id ~= id or trip.conn ~= conn then return end
+    crossing = nil
+    local left = trip.granted and time_continual() < trip.deadline and XrrPlayers():Travel("freeze", trip.nick, id)
+    report(left and "departed" or "denied", trip)
+end
+
+-- options: event(line), path(name), accepting(), ingame
+function start(options)
+    event, file_path, accepting, ingame = options.event, options.path, options.accepting, options.ingame
+    if ingame then
+        xrr_script_event.register("s3_exit", on_exit)
+        _G.OnS3TravelGoodbye = on_goodbye
+    end
+end

@@ -339,7 +339,7 @@ static pcstr lua_players_travel_connection(XrrPlayersFacade*, pcstr sender)
 static bool lua_players_travel_allowed(XrrPlayersFacade*, pcstr sender, pcstr connection, u32 zone_id)
 {
     if (!xrr_server_ingame() || !xrr_host() || !g_pGameLevel || !xrr_host_transition().settled() ||
-        xr_strcmp(Level().name().c_str(), "l01_escape") || zone_id >= 0xFFFFu) return false;
+        zone_id >= 0xFFFFu) return false;
     auto* mgr = manager();
     auto* players = mgr->get_player_manager();
     const u64 id = xrr_str_to_u64(sender);
