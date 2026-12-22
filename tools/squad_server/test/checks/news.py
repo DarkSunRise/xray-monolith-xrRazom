@@ -1,21 +1,23 @@
-"""A squadmate on another map hears what the squad has learned, once. Needs new characters."""
-first.meet(PARTNER)
-second.meet(TRAVELLER)
-first.do("squad", "invite", PARTNER)
-second.do("squad", "join")
-first.until("in a squad", mates=PARTNER)
+"""A squadmate on another map hears what the squad has learned, once."""
+NEWS = {"well_dressed", "encyclopedia__notes_letter_letter_to_outside"}
+lab.gather(squad=True)
 second.send("cross", GARBAGE)
 before = second.result()
-require(before["map"] == GARBAGE and before["known"] == "" and before["manholes"] == "false", f"started with {before}")
+require(before["map"] == GARBAGE and not learned(second) & NEWS and not knows_road(second, "jup", "zat"),
+        "needs new characters")
+respect = float(before["respect"]) - float(first.do("observe")["respect"])
 
-first.do("earn", "geologist", NOTES[0])
-first.lua("txr_routes.open_route('agr', 'agr_u', true)")
-own = first.do("observe")
-second.until("told on another map", known=own["known"], manholes="true", respect=own["respect"])
+first.do("earn", "well_dressed", "encyclopedia__notes_letter_letter_to_outside")
+first.lua("txr_routes.open_route('jup', 'zat', true)")
 
-heard = lab.lua(f"XrrPlayers():GetPeerVarOf('{PARTNER}', 's3_news')", GARBAGE)
-require(int(heard) >= 4, f"the record says {heard}")
+
+def heard(value):
+    return float(value) - respect == float(first.do("observe")["respect"])
+
+
+second.until("told on another map", known=lambda known: NEWS <= set(known.split("+")), respect=heard)
+require(knows_road(second, "jup", "zat"), "did not hear of a road")
 first.lua("relation_registry.change_community_goodwill('dolg', db.actor:id(), 7)")
-second.until("told again", respect=first.do("observe")["respect"])
+second.until("told again", respect=heard)
 time.sleep(12)
-require(second.do("observe")["respect"] == first.do("observe")["respect"], "counted twice")
+require(heard(second.do("observe")["respect"]), "counted twice")

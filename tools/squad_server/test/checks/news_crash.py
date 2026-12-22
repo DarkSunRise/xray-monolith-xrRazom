@@ -1,4 +1,6 @@
-"""News survives a crash of the map that has just told it, and still counts once. Run after news.py."""
+"""News survives a crash of the map that has just told it, and still counts once."""
+NOTE = "encyclopedia__notes_letter_mercenary"
+NEWS = {"patriarch", NOTE}
 
 
 def kept(words):
@@ -10,25 +12,36 @@ def kept(words):
 
 def standing(points):
     first.lua(f"relation_registry.change_community_goodwill('dolg', db.actor:id(), {points})")
-    return first.do("observe")["respect"]
 
 
-first.do("earn", "infopreneur", NOTES[1])
+def heard(value):
+    return float(value) - respect == float(first.do("observe")["respect"])
+
+
+def complete(known):
+    return NEWS <= set(known.split("+"))
+
+
+lab.gather(squad=True)
+since = len(lab.lines())
+second.send("cross", GARBAGE)
+before = second.result()
+require(before["map"] == GARBAGE and not learned(second) & NEWS, "needs new characters")
+lab.said(GARBAGE + " saved", since)  # the next one is far enough away
+respect = float(before["respect"]) - float(first.do("observe")["respect"])
+first.do("earn", "patriarch", NOTE)
 first.lua("txr_routes.open_route('mil', 'rad', true)")
-respect = standing(11)
-known = first.do("observe")["known"]
-second.until("told before the crash", known=known, respect=respect)
-require(kept("%infopreneur") != "",
-        "the map has saved already, so this proves nothing. Run it again with new characters")
+standing(11)
+second.until("told before the crash", known=complete, respect=heard)
+require(kept("%patriarch") != "", "the map has saved already, so this proves nothing")
 second.send("outage")
 lab.server(GARBAGE).kill()
-respect = standing(13)  # and while the player is nowhere
-back = second.result()
-require(back["map"] == GARBAGE, f"came back to {back['map']}")
-second.until("told after the crash", known=known, respect=respect)
-require(second.lua("txr_routes.is_route_discovered('mil', 'rad')") == "true", "forgot the road")
+standing(13)  # and while the player is nowhere
+require(second.result()["map"] == GARBAGE, "came back elsewhere")
+second.until("told after the crash", known=complete, respect=heard)
+require(knows_road(second, "mil", "rad"), "forgot the road")
 
 time.sleep(lab.config["autosave_seconds"] + 10)
 seen = second.do("observe")
-require((seen["known"], seen["respect"]) == (known, respect), f"counted twice: {seen}")
-require(kept("goodwill dolg%") == "", "news that was heard and saved is still kept")
+require(complete(seen["known"]) and heard(seen["respect"]), f"counted twice: {seen}")
+require(kept("%patriarch") == "", "news that was heard and saved is still kept")

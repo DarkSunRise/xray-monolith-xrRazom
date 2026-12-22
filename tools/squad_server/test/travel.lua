@@ -39,7 +39,8 @@ local function learned()
     for name, entry in pairs(game_statistics.actor_achievements) do
         if entry.unlocked then names[#names + 1] = name end
     end
-    for _, note in ipairs({ "encyclopedia__notes_letter_rf_tip_controller", "encyclopedia__notes_letter_rf_tip_burer" }) do
+    for _, note in ipairs({ "encyclopedia__notes_letter_rf_tip_controller", "encyclopedia__notes_letter_rf_tip_burer",
+                            "encyclopedia__notes_letter_letter_to_outside", "encyclopedia__notes_letter_mercenary" }) do
         if ui_pda_encyclopedia_tab.is_unlocked_note(note) then names[#names + 1] = note end
     end
     table.sort(names)

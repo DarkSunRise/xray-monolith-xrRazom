@@ -9,7 +9,6 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import threading
 import time
 from uuid import uuid4
 
@@ -18,9 +17,6 @@ from run_travel import (CORDON, GARBAGE, HERE, PARTNER, TRAVELLER, Client, Lab, 
 from travel.database import Database
 from travel.host import publish
 from travel.mapserver import RunningProcess
-
-
-GREETING = "Сегодня вечером общий рейд"
 
 
 class OnlineLab(Lab):
@@ -196,81 +192,6 @@ def camps(lab):
                 camp_on_another_map=True, guide_to_another_map=True)
 
 
-NOTES = "encyclopedia__notes_letter_rf_tip_controller", "encyclopedia__notes_letter_rf_tip_burer"
-
-
-def pvp(lab):
-    """Where the owner allows it players can fight each other, but not their own squad."""
-    began = time.monotonic()
-    settings = lab.root / "maps" / CORDON / "appdata/user.ltx"
-    before = settings.read_bytes()
-    require(b"xrr_friendly_fire off" in before, "QA worlds are peaceful")
-    try:
-        for allowed in (False, True):
-            settings.write_bytes(before.replace(b"xrr_friendly_fire off", b"xrr_friendly_fire " +
-                                                (b"on" if allowed else b"off")))
-            lab.serve()
-            lab.said(CORDON + " running", len(lab.lines()))
-            first, second = lab.client("peer1"), lab.client("peer2")
-            for client, cash in ((first, 1301), (second, 2702)):
-                client.result(fresh=not allowed)
-                if not allowed:
-                    client.do("seed", cash, 0.9, 1)
-            first.meet(PARTNER)
-            second.meet(TRAVELLER)
-            first.do("shoot")
-            require(second.do("observe")["wounds"] == int(allowed), f"pvp={allowed} was not respected")
-            if not allowed:
-                stranger = second.do("observe")["respect"]
-                own = first.do("earn", "geologist", NOTES[0])
-                require(own["known"] == "+".join((NOTES[0], "geologist")), f"earned {own['known']}")
-                seen = second.do("observe")
-                require(seen["known"] == "" and seen["respect"] == stranger, f"a stranger got {seen}")
-            if allowed:
-                first.do("squad", "invite", PARTNER)
-                second.do("squad", "join")
-                first.until("in a squad", mates=PARTNER)
-                before_quest = second.do("observe")["respect"]
-                own = first.do("earn", "infopreneur", NOTES[1])
-                require(own["known"] == "+".join((NOTES[1], NOTES[0], "geologist", "infopreneur")),
-                        f"the character knows {own['known']}")
-                seen = second.do("observe")
-                require(seen["known"] == "+".join((NOTES[1], "infopreneur")) and
-                        float(seen["respect"]) == float(before_quest) + 50, f"the squad got {seen}")
-                first.do("shoot")
-                require(second.do("observe")["wounds"] == 1, "hurt by a squadmate")
-                first.do("road", "agr", "agr_u")
-                require(second.do("observe")["manholes"] == "true", "the squad did not hear of a road")
-                lab.owner("say", GREETING)
-                first.send("outage")
-                second.send("outage")
-                since = len(lab.lines())
-                lab.owner("restart", "--minutes", "1")
-                lab.said("st_s3_restarting 1", since)
-                require({first.result()["map"], second.result()["map"]} == {CORDON}, "not back after the restart")
-                goodbye = threading.Thread(target=lab.stop, args=("--minutes", "1"))
-                goodbye.start()
-                lab.said("st_s3_closing 1")
-                time.sleep(5)
-            for client in (first, second):
-                client.release(sessions=1)
-            if not allowed:
-                lab.stop()
-                continue
-            goodbye.join()
-            for role in ("peer1", "peer2"):
-                heard = max(lab.sync.glob(role + "-until-*.log"), key=lambda one: one.stat().st_mtime).read_bytes()
-                heard = [line.split("the owner says: ")[1].strip() for line in heard.decode("cp1251").splitlines()
-                         if "the owner says: " in line]
-                require(len(heard) == 3 and heard[0] == GREETING and
-                        all("1" in one and "st_s3" not in one for one in heard[1:]),
-                        f"{role} heard {heard}")
-    finally:
-        settings.write_bytes(before)
-    return dict(full_clients=2, seconds=round(time.monotonic() - began), peace=True, war=True, squad_is_spared=True,
-                owner_heard=True, back_after_restart=True)
-
-
 def emission(lab):
     """One emission passes over two maps at the same time, and both agree on the next one."""
     began = time.monotonic()
@@ -303,43 +224,6 @@ def emission(lab):
     lab.stop()
     return dict(full_clients=2, seconds=round(time.monotonic() - began), one_emission_on_two_maps=True,
                 one_next_emission=True)
-
-
-def underground(lab):
-    """Down through a manhole of Agroprom and up again, while somebody stays there."""
-    began = time.monotonic()
-    surface, below = "l03_agroprom", "l03u_agr_underground"
-    lab.serve()
-    lab.said(CORDON + " running")
-    first, second = lab.client("peer1"), lab.client("peer2")
-    for client, cash in ((first, 1301), (second, 2702)):
-        client.result(fresh=True)
-        client.do("seed", cash, 0.9, 1)
-    require(first.do("observe")["manholes"] == "false", "a new character knows the way down")
-    first.do("road", "agr", "agr_u")  # on Cordon, for another map
-    for client in (first, second):
-        client.send("guide", surface, -146.0, 0.0, -140.0)
-    for client in (first, second):
-        require(client.result()["map"] == surface, "the guide led elsewhere")
-    a = first.do("observe")
-    require(a["manholes"] == "true", "the road was forgotten on the way")
-    require(second.do("observe")["manholes"] == "false", "a stranger learnt the road")
-    print("== One goes down.", flush=True)
-    first.send("cross", below, "agr_space_restrictor_to_agr_ug_1")
-    seen = first.result()
-    require(seen["map"] == below, "not in the underground")
-    same_character(a, seen)
-    require(second.do("observe")["map"] == surface, "the other one was taken along")
-    print("== And up again.", flush=True)
-    first.send("step", 83.4, -20.4, -186.7)  # agru_level_changer_to_agroprom_2
-    up = first.result()
-    require(up["map"] == surface and distance(up, (70.4, -2.4, -261.3)) < 5, "not at the way out")
-    same_character(seen, up)
-    first.release(sessions=4)
-    second.release(sessions=2)
-    lab.stop()
-    return dict(full_clients=2, seconds=round(time.monotonic() - began), down=True, up=True, the_other_stayed=True,
-                road_goes_with_the_character=True)
 
 
 def online(lab):
@@ -460,9 +344,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--camps", action="store_true", help="only where new characters begin, and guides")
-    parser.add_argument("--pvp", action="store_true", help="only whether players can hurt each other")
     parser.add_argument("--emission", action="store_true", help="only one emission on two maps")
-    parser.add_argument("--underground", action="store_true", help="only down to an underground and back")
     parser.add_argument("--net", metavar="LAG,LOSS,REORDER", help="ms each way and percents, such as 40,1,1")
     parser.add_argument("--new", action="store_true", help="create the maps again, for a changed save format")
     parser.add_argument("--gpu", action="store_true", help="clients that draw")
@@ -474,7 +356,7 @@ if __name__ == "__main__":
         lab.prepare(a.new)
         if a.net:
             lab.internet(a.net)
-        summary = (camps if a.camps else underground if a.underground else emission if a.emission else pvp if a.pvp else online)(lab)
+        summary = (camps if a.camps else emission if a.emission else online)(lab)
         (lab.sync / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
         print("PASS", json.dumps(summary))
     finally:

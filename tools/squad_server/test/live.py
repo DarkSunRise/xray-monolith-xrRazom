@@ -1,7 +1,8 @@
 """A QA world that stays up between checks, with two full clients in it.
 
   python live.py start ROOT             opens it and serves until "stop"
-  python live.py run ROOT check.py      runs a file that uses lab, first, second and what run_online.py knows
+  python live.py run ROOT a.py b.py     runs files that use lab, first, second and what run_online.py knows,
+                                        until one fails. Each file works after any other, once per character.
   python live.py run ROOT -c "print(first.lua('db.actor:money()'))"
   python live.py reload ROOT            installs changed scripts (and the server's build), all games read them again
   python live.py reload ROOT --new      the same with a new world and new characters
@@ -20,10 +21,12 @@ import time
 import traceback
 
 import run_online
-from run_online import CORDON, HERE, OnlineLab, publish, require
+from run_online import CORDON, HERE, PARTNER, TRAVELLER, OnlineLab, publish, require, wait_for
 
 sys.path.insert(0, str(HERE.parent))
 from provision import redeploy
+
+CAMP = -221.0, -19.9, -168.2  # where a loner begins on Cordon
 
 
 class Live(OnlineLab):
@@ -63,6 +66,35 @@ class Live(OnlineLab):
         self.enter(new)
 
 
+    def gather(self, squad=False):
+        """Both players on Cordon, in one squad or strangers, whatever the last check left behind."""
+        players = self.first, self.second
+        for player in players:
+            seen = player.do("observe")
+            if seen["mates"]:
+                player.do("squad", "leave")
+            if seen["map"] != CORDON:
+                player.send("guide", CORDON, *CAMP)
+                player.result()
+        self.first.meet(PARTNER)
+        self.second.meet(TRAVELLER)
+        for player in players:
+            player.until("without a squad", mates="")
+        if squad:
+            self.first.do("squad", "invite", PARTNER)
+            self.second.do("squad", "join")
+            self.first.until("in a squad", mates=PARTNER)
+
+
+def learned(client):
+    """Achievements and articles that a character has."""
+    return set(client.do("observe")["known"].split("+")) - {""}
+
+
+def knows_road(client, one, other):
+    return client.lua(f"txr_routes.is_route_discovered('{one}', '{other}')") == "true"
+
+
 class Remote:
     """Text for the terminal that asked."""
     def __init__(self, connection):
@@ -80,7 +112,8 @@ def obey(lab, action, text, name):
         lab.reload("new" in text, "clients" in text)
     elif action == "run":
         lab.all_alive()
-        space = {**vars(run_online), "lab": lab, "first": lab.first, "second": lab.second, "__name__": "check"}
+        space = {**vars(run_online), "lab": lab, "first": lab.first, "second": lab.second,
+                 "learned": learned, "knows_road": knows_road, "__name__": "check"}
         exec(compile(text, name, "exec"), space)
 
 
@@ -112,8 +145,8 @@ def start(root, gpu):
                     connection.send(good)
         lab.stop()
     finally:
-        (root / "live.json").unlink(missing_ok=True)
         lab.close()
+        (root / "live.json").unlink(missing_ok=True)
 
 
 def ask(root, *request):
@@ -122,6 +155,8 @@ def ask(root, *request):
         connection.send(request)
         while isinstance(answer := connection.recv(), str):
             print(answer, end="", flush=True)
+    if request[0] == "stop":
+        wait_for(lambda: not (root / "live.json").exists(), "the world to close", 90)
     return answer
 
 
@@ -129,7 +164,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=["start", "run", "reload", "stop"])
     parser.add_argument("root", type=Path)
-    parser.add_argument("file", type=Path, nargs="?")
+    parser.add_argument("files", type=Path, nargs="*")
     parser.add_argument("-c", dest="code", help="run this text and not a file")
     parser.add_argument("--new", action="store_true", help="reload into a new world")
     parser.add_argument("--clients", action="store_true", help="reload with new processes of the clients")
@@ -140,6 +175,11 @@ if __name__ == "__main__":
         start(root, a.gpu)
     else:
         text = "new " * a.new + "clients" * a.clients
-        if a.action == "run":
-            text = a.code or a.file.read_text("utf-8")
-        sys.exit(not ask(root, a.action, text, str(a.file or "-c")))
+        tasks = [(a.code or text, "-c")]
+        if a.action == "run" and a.files:
+            tasks = [(one.read_text("utf-8"), str(one)) for one in a.files]
+        for text, name in tasks:
+            if len(tasks) > 1:
+                print("==", Path(name).stem, flush=True)
+            if not ask(root, a.action, text, name):
+                sys.exit(1)

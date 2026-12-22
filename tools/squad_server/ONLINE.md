@@ -88,8 +88,6 @@ A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in 
 ```powershell
 python -B tools\squad_server\test\run_online.py ROOT              # two full clients, everything above
 python -B tools\squad_server\test\run_online.py ROOT --camps      # factions, guides
-python -B tools\squad_server\test\run_online.py ROOT --underground  # a learnt road, a door down and one up
-python -B tools\squad_server\test\run_online.py ROOT --pvp
 python -B tools\squad_server\test\run_online.py ROOT --emission
 python -B tools\squad_server\test\run_online.py ROOT --net 40,1,1  # the same over a delayed and lossy network
 python -B tools\squad_server\test\run_crowd.py ROOT --players 60 --walk  # squads run around the maps
@@ -100,6 +98,7 @@ While developing, keep a world open with two clients in it and send it short che
 
 ```powershell
 python -B tools\squad_server\test\live.py start ROOT      # stays in this window until "stop"
+python -B tools\squad_server\test\live.py run ROOT (Get-ChildItem tools\squad_server\test\checks\*.py)   # all of them
 python -B tools\squad_server\test\live.py run ROOT tools\squad_server\test\checks\magazine.py   # seconds
 python -B tools\squad_server\test\live.py run ROOT -c "print(first.lua('db.actor:money()'), lab.lua('XrrPlayers():GetPeerCount()'))"
 python -B tools\squad_server\test\live.py reload ROOT     # changed scripts, Python and server build, about 47 s
@@ -109,5 +108,14 @@ python -B tools\squad_server\test\live.py stop ROOT
 ```
 
 `first.lua` and `lab.lua` run Lua in a client and in the process of a map. These clients are complete GAMMA games that draw nothing (`-s3_headless`). Each takes about 2 GiB and a third of a core. Task Manager lists them under "GPU": that is Microsoft Basic Render Driver, a device made of software. `--gpu` starts clients that draw.
+
+| Check | What it asks |
+|---|---|
+| `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves |
+| `unlocks`, `news`, `news_crash` | What the squad learns together, across maps, and across a crash |
+| `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
+| `underground` | A learnt road, a door down and one up |
+
+A check brings both players back to Cordon by itself, so the order does not matter. The ones about learning work once per character, then need `reload ROOT --new`.
 
 They all need a world whose database name ends in `-qa`, prepared with `--clients 2` and `"server_flags": ["-s3_loopback"]`. They erase its characters.
