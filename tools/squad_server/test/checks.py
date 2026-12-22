@@ -1,0 +1,104 @@
+"""One command for the short checks: Lua first, then the worlds, then a table.
+
+  python checks.py                  all of them, half in each of two worlds at the same time
+  python checks.py zones story      only these
+  python checks.py --keep           leaves the worlds open for live.py
+
+Opens each QA world with the current scripts and builds and with new characters, or reloads
+one that is open. The answers of each world are in its checks.out.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import lua_check
+
+BUILD = HERE.parents[3] / "build"
+# Neighbours leave the players where the next one needs them. The first world saves every
+# 20 seconds, and "errand", "news_crash" and "owner" wait for that. "zones" shows both players
+# the road that "underground" wants to be unknown.
+WORLDS = {
+    "lab-online": ["errand", "story", "news", "news_crash", "scopes", "magazine", "unlocks", "owner"],
+    "lab-full": ["story_task", "story_squads", "pvp", "underground", "zones"],
+}
+BAD = re.compile(r"LUA error|FATAL ERROR|!\[s3server\]|stack trace")
+
+
+def live(*args, out):
+    with out.open("a", encoding="utf-8") as text:
+        return subprocess.run([sys.executable, "-B", "-u", HERE / "live.py", *args],
+                              stdout=text, stderr=subprocess.STDOUT).returncode == 0
+
+
+def open_world(root, out):
+    if (root / "live.json").exists():
+        return live("reload", root, "--new", "--clients", out=out)
+    with (root / "live.out").open("w", encoding="utf-8") as text:
+        world = subprocess.Popen([sys.executable, "-B", "-u", HERE / "live.py", "start", root],
+                                 stdout=text, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+    while world.poll() is None:
+        if (root / "live.json").exists():
+            return True
+        time.sleep(0.5)
+    out.write_text((root / "live.out").read_text("utf-8"), "utf-8")
+    return False
+
+
+def run(world, names, keep):
+    root, out, table = BUILD / world, BUILD / world / "checks.out", []
+    was_open = (root / "live.json").exists()
+    out.write_text("", "utf-8")
+    began = time.monotonic()
+    good = open_world(root, out)
+    table.append((world, "opened" if good else "FAILED to open", time.monotonic() - began))
+    for name in names if good else []:
+        began = time.monotonic()
+        good = live("run", root, HERE / f"checks/{name}.py", out=out)
+        table.append((name, "ok" if good else "FAILED", time.monotonic() - began))
+        print(f"{table[-1][1]:7}{name} {table[-1][2]:.0f} s", flush=True)
+        if not good:
+            break  # the players may be anywhere now
+    bad = {line.split("] ", 1)[-1].strip()[:200] for log in root.glob("maps/*/appdata/logs/xray_*.log")
+           for line in log.read_text("cp1251", "replace").splitlines() if BAD.search(line)}
+    if (root / "live.json").exists() and not (keep or was_open):
+        live("stop", root, out=out)
+    return good, table, sorted(bad)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("names", nargs="*")
+    parser.add_argument("--keep", action="store_true")
+    args = parser.parse_args()
+    known = [name for names in WORLDS.values() for name in names]
+    if wrong := set(args.names) - set(known):
+        parser.error(f"no such check: {', '.join(sorted(wrong))}. There are {', '.join(known)}")
+    count, problems = lua_check.check([])
+    if problems:
+        sys.exit("\n".join(problems))
+    print(f"ok     Lua, {count} files", flush=True)
+    plan = {world: [name for name in names if not args.names or name in args.names]
+            for world, names in WORLDS.items()}
+    plan = {world: names for world, names in plan.items() if names}
+    began = time.monotonic()
+    with ThreadPoolExecutor() as pool:
+        results = dict(zip(plan, pool.map(lambda one: run(*one, args.keep), plan.items())))
+    for world, (good, table, bad) in results.items():
+        print(f"\n{world}: " + ", ".join(f"{name} {state} {seconds:.0f} s" for name, state, seconds in table))
+        for line in bad:
+            print("  log:", line)
+        if not good:
+            print(*(BUILD / world / "checks.out").read_text("utf-8").splitlines()[-12:], sep="\n")
+    good = all(result[0] for result in results.values())
+    print(f"\n{'PASS' if good else 'FAILED'} in {time.monotonic() - began:.0f} s")
+    sys.exit(not good)
+
+
+if __name__ == "__main__":
+    main()

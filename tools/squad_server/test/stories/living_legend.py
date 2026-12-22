@@ -1,0 +1,20 @@
+"""The Living Legend, from Sidorovich to the guide at the Army Warehouses. Needs the world of 33 maps
+and new characters. The rest of the line has not been walked."""
+lab.gather()
+walk = Walk(lab, first)
+walk.talk("esc_m_trader", ("living_legend", "living_legend_st", "living_legend_stalker"),
+          ("dialogs_lostzone.give_task_lttz_ll_find_doctor()",))
+walk.task("lttz_ll_find_doctor", "k00_marsh")
+walk.go("mar_smart_terrain_doc_doctor")
+walk.talk("mar_smart_terrain_doc_doctor", ("living_legend_doctor",))
+walk.task("lttz_ll_visit_agro_ug")
+walk.visit("l03u_agr_underground", 26.4, -8.3, 76.2)
+walk.pick_up("strelok_notes")
+walk.task("lttz_ll_visit_barkeep", "l05_bar")
+walk.go("bar_visitors_barman_stalker_trader")
+walk.talk("bar_visitors_barman_stalker_trader", ("living_legend_barkeep",))
+walk.task("lttz_ll_call_north", "l08_yantar")
+walk.give("bad_psy_helmet")
+walk.task("lttz_ll_call_north", "l07_military")
+walk.go("mil_smart_terrain_4_8")
+walk.task("lttz_ll_call_north", "stalker_gatekeeper")

@@ -1,6 +1,6 @@
 """A QA world that stays up between checks, with two full clients in it.
 
-  python live.py start ROOT             opens it and serves until "stop"
+  python live.py start ROOT             opens it with the current scripts and builds, serves until "stop"
   python live.py run ROOT a.py b.py     runs files that use lab, first, second and what run_online.py knows,
                                         until one fails. Each file works after any other, once per character.
   python live.py run ROOT -c "print(first.lua('db.actor:money()'))"
@@ -23,6 +23,7 @@ import traceback
 
 import run_online
 from run_online import CORDON, HERE, PARTNER, TRAVELLER, OnlineLab, publish, require, wait_for
+from walk import Walk
 
 sys.path.insert(0, str(HERE.parent))
 import provision
@@ -125,7 +126,7 @@ def obey(lab, action, text, name):
     elif action == "run":
         lab.all_alive()
         space = {**vars(run_online), "lab": lab, "first": lab.first, "second": lab.second,
-                 "learned": learned, "knows_road": knows_road, "__name__": "check"}
+                 "Walk": Walk, "learned": learned, "knows_road": knows_road, "__name__": "check"}
         exec(compile(text, name, "exec"), space)
 
 
@@ -136,6 +137,7 @@ def start(root, gpu):
     lab.client_flags += ["-s3_idle", "100000"]
     try:
         lab.prepare(False)
+        provision.redeploy(root, True)
         lab.open()
         lab.enter(True)
         with Listener(("127.0.0.1", 0), authkey=lab.run.encode()) as door:
