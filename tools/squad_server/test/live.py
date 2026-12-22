@@ -12,7 +12,7 @@
 Changes of travel.lua and of a check need no reload.
 """
 import argparse
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout, suppress
 import importlib
 import json
 from multiprocessing.connection import Client as Connect, Listener
@@ -111,12 +111,13 @@ def knows_road(client, one, other):
 
 
 class Remote:
-    """Text for the terminal that asked."""
+    """Text for the terminal that asked. The world stays open if nobody listens any more."""
     def __init__(self, connection):
         self.connection = connection
 
     def write(self, text):
-        self.connection.send(text)
+        with suppress(OSError):
+            self.connection.send(text)
 
     def flush(self):
         pass
@@ -159,7 +160,8 @@ def start(root, gpu):
                             good = False
                             traceback.print_exc()
                         print(f"{'OK' if good else 'FAILED'} in {time.monotonic() - began:.1f} s")
-                    connection.send(good)
+                    with suppress(OSError):
+                        connection.send(good)
         lab.stop()
     finally:
         lab.close()

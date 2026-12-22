@@ -28,9 +28,14 @@ def first_alone(name, info):
     require(not knows(second, info), f"{name} did it for a stranger too")
 
 
+def carried(client):
+    return len(client.do("observe")["items"].split(","))
+
+
 lab.gather()
 for client in (first, second):
-    protect(client)
+    Walk(lab, client).give("good_psy_helmet")  # whoever enters the depth of X16 without it dies at once
+had = [carried(client) for client in (first, second)]
 both_to(BUNKER)
 first_alone(SCORCHER, "bar_deactivate_radar_done")
 press(second, SCORCHER)
@@ -49,8 +54,10 @@ for client in (first, second):
 press(second, MAIN)  # not before the other three
 first_alone(MAIN, "yan_labx16_switcher_primary_off")
 print("The machine of X16 is off for the one who has done it", flush=True)
+require([carried(client) for client in (first, second)] == had, "somebody has died and left a backpack behind")
 lab.gather()
 for client in (first, second):  # as new characters again
     for info in ("bar_deactivate_radar_done", "yan_labx16_switcher_primary_off"):
         client.lua(f"db.actor:disable_info_portion('{info}')")
+    client.lua("alife_release(db.actor:object('good_psy_helmet'))")
     protect(client, False)
