@@ -16,8 +16,8 @@ own_scripts = {'modxml_squad_server.script', 'modxml_xrr_test.script', 'modxml_s
                'modxml_s3_travel.script', 's3_travel_host.script', 's3_routes.script', 's3_roads.script', 's3_unlocks_host.script',
                'modxml_s3_online.script', 's3_login_host.script', 's3_clock_host.script', 's3_start_host.script',
                'modxml_s3_squad.script', 's3_squad_host.script',
-               'modxml_s3_quest.script', 's3_journal_host.script', 's3_items_host.script', 's3_quest_host.script',
-               's3_tasks_host.script', 's3_world_host.script', 's3_test_host.script', 's3_net_host.script'}
+               'modxml_s3_quest.script', 's3_player_host.script', 's3_news_host.script', 's3_journal_host.script', 's3_items_host.script', 's3_quest_host.script',
+               's3_tasks_host.script', 's3_world_host.script', 's3_test_host.script', 's3_net_host.script', 's3_qa.script'}
 immutable = {'.dds', '.ogf', '.omf', '.ogg', '.wav', '.thm', '.geom', '.geomx', '.cform', '.avi', '.ogm'}
 
 
@@ -38,7 +38,7 @@ def write_settings(base, app, server, qa, port, nick, max_players, interactive):
         settings.update(renderer='renderer_r4',rs_screenmode='windowed',vid_mode='1280x720',
             g_always_active='on',r_screenshot_mode='png',r3_msaa='st_opt_off',
             keypress_on_start='off',log_timestamps='1',snd_volume_eff='0',snd_volume_music='0',
-            texture_lod=3,r__detail_radius=50,snd_cache_size=64,r__no_ram_textures='on',
+            texture_lod=3,r__detail_radius=50,snd_cache_size=8,r__no_ram_textures='on',
             r__framelimit=40, xrr_voice_enable='off')
     for k, v in settings.items():
         cfg = re.sub(rb'(?m)^'+k.encode()+rb' [^\r\n]*\r?\n?',b'',cfg)
@@ -46,8 +46,7 @@ def write_settings(base, app, server, qa, port, nick, max_players, interactive):
     (app/'user.ltx').write_bytes(cfg)
 
 
-def deploy(game, server, qa, interactive=False):
-    """The files that change during development: executable and own scripts."""
+def deploy_scripts(game, server, qa, interactive=False):
     scripts = game/'gamedata/scripts'
     shutil.copyfile(tools/'modxml_squad_server.script',scripts/'modxml_squad_server.script')
     shutil.copyfile(repo/'xrRazom/gamedata/scripts/xrr_patch_pda.script',scripts/'xrr_patch_pda.script')
@@ -61,13 +60,25 @@ def deploy(game, server, qa, interactive=False):
             assert test.count(hook) == 1
             test = test.replace(hook, hook + b'\n    ' + added)
         (scripts/'modxml_xrr_test.script').write_bytes(test)
+        shutil.copyfile(tools/'test/s3_qa.script',scripts/'s3_qa.script')
+
+
+def deploy(game, server, qa, interactive=False):
+    """The files that change during development: executable and own scripts."""
+    deploy_scripts(game, server, qa, interactive)
     exe = 'Squad3Server.exe' if server else 'AnomalyDX11AVX.exe'
     shutil.copyfile(output,game/'bin'/exe)
+    if server:
+        # Nobody listens. GAMMA's own file asks for periods of 20 samples, and
+        # OpenAL's mixer without a sound card then never sleeps.
+        sound = game/'bin/alsoft.ini'
+        sound.unlink(missing_ok=True)  # it may be a hard link to the donor's
+        sound.write_text('[general]\nfrequency = 8000\nperiod_size = 800\nperiods = 3\nresampler = point\n', 'ascii')
 
 
 def deploy_travel(game, server, play):
     half = (('s3_travel_host.script', 's3_login_host.script', 's3_clock_host.script', 's3_start_host.script',
-             's3_squad_host.script', 's3_journal_host.script', 's3_items_host.script', 's3_quest_host.script',
+             's3_squad_host.script', 's3_player_host.script', 's3_news_host.script', 's3_journal_host.script', 's3_items_host.script', 's3_quest_host.script',
              's3_tasks_host.script', 's3_unlocks_host.script', 's3_world_host.script') if server else
             ('modxml_s3_travel.script', 'modxml_s3_squad.script', 'modxml_s3_quest.script'))
     for name in ('s3_routes.script', 's3_roads.script', 'modxml_s3_online.script', *half):
@@ -165,6 +176,22 @@ def install(base, dest, role, qa, port, nick, max_players, interactive=False):
         print('Provisioned',dest,flush=True)
 
 
+def deploy_server_qa(game):
+    for name in ('s3_net_host.script', 's3_qa.script'):
+        shutil.copyfile(tools/'test'/name, game/'gamedata/scripts'/name)
+
+
+def redeploy(root, clients):
+    """Put changes into a QA world whose maps are stopped. Clients that still run keep the build they have."""
+    for game in root.glob('maps/*'):
+        deploy(game, True, True, interactive=True)
+        deploy_travel(game, True, play=True)
+        deploy_server_qa(game)
+    for game in root.glob('peer*'):
+        (deploy if clients else deploy_scripts)(game, False, True)
+        deploy_travel(game, False, play=True)
+
+
 def prepare_world(base, root, config, clients):
     """An online world: one installation per map, and QA clients on request.
 
@@ -195,7 +222,7 @@ def prepare_world(base, root, config, clients):
             allow_pvp(game/'appdata', world['pvp'])
         deploy_travel(game, server, play=True)
         if server and clients:
-            shutil.copyfile(tools/'test/s3_net_host.script', game/'gamedata/scripts/s3_net_host.script')
+            deploy_server_qa(game)
         (game/'s3-instance.txt').write_text(f'{role}\nonline\n', 'ascii')
         print('Ready', game, flush=True)
 

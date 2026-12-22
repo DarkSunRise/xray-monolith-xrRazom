@@ -52,6 +52,17 @@ function somebody(key)
     return result
 end
 
+-- The squadmates of one player who are on other maps or offline.
+function elsewhere(id)
+    local list, own = {}, members[id]
+    for other, member in pairs(own and members or {}) do
+        if other ~= id and member.squad == own.squad and (XrrPlayers():PeerNickByNetid(other) or "") == "" then
+            list[#list + 1] = other
+        end
+    end
+    return list
+end
+
 -- The squadmates of one player, without the player.
 local function roster(id)
     local list, own = {}, members[id]

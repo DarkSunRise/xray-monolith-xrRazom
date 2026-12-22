@@ -13,6 +13,7 @@
 #include "../net/xrr_send.h"
 #include "../player/xrr_player_manager.h"
 #include "../sync/xrr_map_mark_sync.h"
+#include "../sync/xrr_relation_sync.h"
 #include "GameTaskManager.h"
 #include "Level.h"
 #include "map_location.h"
@@ -192,6 +193,14 @@ static pcstr squad_save_progress(XrrSquadFacade*)
 }
 static void squad_load_progress(XrrSquadFacade*, pcstr text) { xrr_squad_load_progress(text); }
 
+// Server: what a squadmate earned for this player on another map.
+static bool squad_change_goodwill(XrrSquadFacade*, pcstr netid, pcstr community, s32 value, bool is_delta)
+{
+    XrrHost* host = xrr_host();
+    return xrr_server_ingame() && host && netid && community &&
+           xrr_change_player_goodwill(*host, xrr_str_to_u64(netid), community, value, is_delta);
+}
+
 // Client: is another player's ping or followed target on this player's map.
 static bool has_point(pcstr netid, u8 kind)
 {
@@ -212,6 +221,7 @@ void xrr_squad_script_register(lua_State* L)
             .def("UpdateTasks",  &squad_update_tasks)
             .def("SaveProgress", &squad_save_progress)
             .def("LoadProgress", &squad_load_progress)
+            .def("ChangeGoodwill", &squad_change_goodwill)
             .def("ShowsPing",    &squad_shows_ping)
             .def("ShowsTarget",  &squad_shows_target),
         def("XrrSquad", &lua_XrrSquad)

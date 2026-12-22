@@ -109,7 +109,7 @@ local function read_command()
     if cmd == "save" or cmd == "stop" then return cmd end
     if online and cmd == "say" then return say() end
     if online and (s3_login_host.command(line) or s3_clock_host.command(line)) then return end
-    if ingame and s3_squad_host.command(line) then return end
+    if ingame and (s3_squad_host.command(line) or s3_news_host.command(line)) then return end
     if travel then
         local op, ok = s3_travel_host.command(line)
         if ok and op == "stage" then has_characters = true end
@@ -178,7 +178,10 @@ local function tick()
         end
         save_after = now + 4000
     end
-    if ingame then s3_travel_host.poll(now) end
+    if ingame then
+        s3_travel_host.poll(now)
+        s3_news_host.poll(now)
+    end
     if online then s3_clock_host.poll(now) end
     if pending then
         if complete(pending.before) then
@@ -239,6 +242,7 @@ function on_game_start()
     end
     if ingame then
         s3_squad_host.start({ event = event, path = path })
+        s3_news_host.start({ event = event, path = path })
         s3_quest_host.start()
         s3_world_host.start()
     end

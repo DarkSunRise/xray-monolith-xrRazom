@@ -1,0 +1,116 @@
+-- News for squadmates who are not on this map. A road, an achievement, an article
+-- or a new standing with a faction belongs to the whole squad. Whoever is here
+-- hears of it at once. For the others the coordinator keeps it, and hands it to
+-- the map where they play next.
+--
+-- The number of the last news lies in the character's own record, saved together
+-- with what the news brought. So it counts once, whichever map fails in between.
+local LAST = "s3_news"
+local FLUSH = 5000    -- standing changes often, so it is summed up for a moment
+local SETTLE = 10000  -- a player who has just entered still loads
+
+local event, path
+local nonce, next_poll, flush_at = 0, 0, nil
+local standing = {}   -- identity -> faction -> { value, delta }
+local arrived = {}    -- identity -> when this map first saw the player
+local waiting = {}    -- identity -> list of { number, words }
+
+local function submit(lines)
+    nonce = nonce + 1
+    local file = assert(io.open(path("s3-news-" .. nonce .. ".txt"), "w"))
+    file:write(table.concat(lines, "\n"), "\n")
+    file:close()
+    event("news told " .. nonce)
+end
+
+-- From work for a player, see s3_player_host.
+function tell(text)
+    local lines = {}
+    for _, id in ipairs(s3_squad_host.elsewhere(s3_player_host.id())) do lines[#lines + 1] = id .. " " .. text end
+    if #lines > 0 then submit(lines) end
+end
+
+function goodwill(community, value, is_delta)
+    for _, id in ipairs(s3_squad_host.elsewhere(s3_player_host.id())) do
+        local all = standing[id] or {}
+        local before = all[community]
+        all[community] = is_delta and before and { before[1] + value, before[2] } or { value, is_delta }
+        standing[id] = all
+        flush_at = flush_at or time_continual() + FLUSH
+    end
+end
+
+local function flush()
+    local lines = {}
+    for id, all in pairs(standing) do
+        for community, change in pairs(all) do
+            lines[#lines + 1] = string.format("%s goodwill %s %d %s", id, community, change[1], change[2] and "more" or "now")
+        end
+    end
+    standing, flush_at = {}, nil
+    submit(lines)
+end
+
+local hear = {}
+
+function hear.road(_, from, to)
+    XrrPda():SendRouteOpened(from, to, false)
+end
+
+function hear.achievement(_, name)
+    if s3_unlocks_host.achievement(name) then XrrPda():SendAchievementEarned(name) end
+end
+
+function hear.article(_, name)
+    if s3_unlocks_host.article(name) then XrrPda():SendEncyclopediaUnlocked(name) end
+end
+
+function hear.goodwill(id, community, value, how)
+    XrrSquad():ChangeGoodwill(id, community, tonumber(value), how == "more")
+end
+
+local function deliver(id, nick)
+    local last = tonumber(XrrPlayers():GetPeerVarOf(nick, LAST)) or 0
+    table.sort(waiting[id], function(a, b) return a[1] < b[1] end)
+    for _, news in ipairs(waiting[id]) do
+        if news[1] > last then
+            last = news[1]
+            XrrPlayers():SetPeerVarOf(nick, LAST, tostring(last))
+            s3_player_host.within(id, hear[news[2][1]], id, unpack(news[2], 2))
+        end
+    end
+    waiting[id] = nil
+end
+
+function poll(now)
+    if now < next_poll then return end
+    next_poll = now + 1000
+    if flush_at and now >= flush_at then flush() end
+    local here, asking = {}, {}
+    for i = 1, XrrPlayers():GetPeerCount() do
+        local id = XrrPlayers():GetPeerNetidAt(i)
+        here[id] = arrived[id] or now
+        if not arrived[id] then asking[#asking + 1] = id .. " want" end
+        if waiting[id] and now - here[id] >= SETTLE then deliver(id, XrrPlayers():GetPeerNicknameAt(i)) end
+    end
+    arrived = here
+    if #asking > 0 then submit(asking) end
+end
+
+-- Returns true for its own command line. The file names players of all maps.
+function command(line)
+    if not line:match("^news%s*$") then return false end
+    for text in io.lines(path("s3-news.txt")) do
+        local number, id, words = text:match("^(%d+) (%d+) (.+)$")
+        if arrived[id] then
+            waiting[id] = waiting[id] or {}
+            table.insert(waiting[id], { tonumber(number), str_explode(words, " ") })
+        end
+    end
+    event("news ok")
+    return true
+end
+
+function start(options)
+    event, path = options.event, options.path
+end

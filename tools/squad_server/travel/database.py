@@ -12,11 +12,10 @@ import time
 from uuid import uuid4
 
 from .common import require, wait_for
-from .store import SCHEMA
+from .store import SCHEMAS
 
 IMAGE = "postgres:17-alpine"
 PSQL = ["psql", "-XqAt", "-U", "postgres", "-d", "postgres"]
-VERSION = "1"
 LOCK = 0x5333  # one coordinator per database
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -65,9 +64,11 @@ class Database:
         # A coordinator that was just killed can hold the lock until its session ends.
         wait_for(lambda: self.sql(f"SELECT pg_try_advisory_lock({LOCK});") == "t",
                  "the other coordinator of this world to stop", 20)
-        if self.sql("SELECT to_regnamespace('s3') IS NULL;") == "t":
-            self.sql(SCHEMA.read_text(encoding="utf-8"))
-        require(self.sql("SELECT number FROM s3.version;") == VERSION, "this database has another schema version")
+        new = self.sql("SELECT to_regnamespace('s3') IS NULL;") == "t"
+        version = 0 if new else int(self.sql("SELECT number FROM s3.version;"))
+        require(version <= len(SCHEMAS), "this database belongs to a newer version of the server")
+        for step in SCHEMAS[version:]:
+            self.sql(step.read_text(encoding="utf-8"))
 
     @staticmethod
     def _pump(session, answers):

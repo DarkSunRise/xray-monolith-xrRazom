@@ -121,12 +121,12 @@ static void apply_opened(XrrReader& rd, lua_State* L, u16 count, xr_vector<Opene
 
 void handle_opened(XrrUp& up)
 {
-    if (xrr_server_ingame()) return xrr_squad_relay(up);  // the road belongs to the player's squad
     const u16 count = up.rd.r_u16();
     if (count == 0) return;
 
     xr_vector<OpenedPair> pairs;
     apply_opened(up.rd, up.L, count, pairs);
+    if (xrr_server_ingame()) return xrr_squad_relay(up);  // the road belongs to the player's squad
 
     for (const auto& pr : pairs)
     {

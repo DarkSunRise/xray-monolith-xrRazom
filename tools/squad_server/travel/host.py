@@ -205,6 +205,34 @@ class Host:
         finally:
             path.unlink(missing_ok=True)
 
+    def news(self):
+        """What squadmates elsewhere should hear, as (netid, words), each once.
+        "want" comes from a player who has just arrived here."""
+        found = []
+        for line in self._fresh("news"):
+            match = re.fullmatch(r"news told ([0-9]{1,9})", line)
+            path = match and self.app / f"s3-news-{match[1]}.txt"
+            if not path or not path.exists():
+                continue
+            text = path.read_text("ascii")
+            path.unlink()
+            for one in text.splitlines():
+                told = re.fullmatch(r"([0-9]{1,20}) (want|[a-z]+(?: [A-Za-z0-9_.-]{1,64}){1,3})", one)
+                if told and 0 < int(told[1]) < 2**64:
+                    found.append((int(told[1]), told[2]))
+                else:
+                    self._skip("news")
+        return found
+
+    def share_news(self, news):
+        """The server keeps what is for its own players and ignores the rest."""
+        path = self.app / "s3-news.txt"
+        publish(path, "".join(f"{one.number} {one.netid} {one.words}\n" for one in news).encode("ascii"))
+        try:
+            self.send("news", "news ok")
+        finally:
+            path.unlink(missing_ok=True)
+
     def departures(self):
         """Exits that this server has validated and not yet denied, each once."""
         fresh, found = self._fresh("departures"), []

@@ -7,17 +7,15 @@
 -- above and below stay as they are. Outside of such work the world's own journal
 -- is in place, with the tasks that nobody took.
 --
--- Everything that works for a player goes through enter/leave or within(). The
--- engine does the same for a player's requests, see xrr_squad_journal.cpp.
-local WORLD = "0"
+-- Whose journal is in place follows s3_player_host: whoever the server works for.
+local player = s3_player_host
+local WORLD = player.NOBODY
 local KEY = "s3_journals"  -- in the world's save
 local PERIOD = 200         -- ms between two looks at the tasks
 
 local journals = {}        -- key -> journal
 local count = 0            -- the last engine list given out
 local world, current
-local scope = WORLD        -- the player whose work this is
-local stack = {}
 local marks = {}           -- file-locals of other scripts that are kept per journal
 local states = {}          -- save function of a task module -> its state before any task
 local functor_module = {}  -- name of a condition, effect or functor -> its task module
@@ -120,12 +118,7 @@ local function new(key, index)
     return journal
 end
 
-function key_of(player)
-    return player == WORLD and WORLD or s3_squad_host.journal_key(player)
-end
-
-local function journal_of(player)
-    local key = key_of(player)
+local function journal_of(key)
     if journals[key] then return journals[key] end
     count = count + 1
     return new(key, count)
@@ -177,47 +170,13 @@ local function switch(to)
     end
 end
 
-local function open(journal, player)
-    stack[#stack + 1] = { scope = scope, journal = current }
-    scope = player
-    if current then
-        switch(journal)
-        XrrSquad():SetScope(player, current.index)
-    end
+local function follow(id, squad)
+    switch(journal_of(squad))
+    XrrSquad():SetScope(id, current.index)
 end
 
-function enter(player)
-    open(current and journal_of(player), player)
-end
-
-function leave()
-    local before = table.remove(stack)
-    scope = before.scope
-    if current then
-        switch(before.journal or world)
-        XrrSquad():SetScope(scope, current.index)
-    end
-end
-
-local function finish(ok, result)
-    leave()
-    if not ok then error(result, 0) end
-    return result
-end
-
-function within(player, fn, ...)
-    if player == scope then return fn(...) end
-    enter(player)
-    return finish(pcall(fn, ...))
-end
-
-local function work(journal, player, fn, ...)
-    open(journal, player)
-    return finish(pcall(fn, ...))
-end
-
-function player()
-    return scope
+local function work(journal, who, fn, ...)
+    return player.serve(who, journal.key, fn, ...)
 end
 
 -- Somebody that the journal's news and rewards can be addressed to.
@@ -254,7 +213,7 @@ function gathering(section)
 end
 
 function set_owner(id)
-    current.owners[id] = scope ~= WORLD and scope or nil
+    current.owners[id] = player.id() ~= WORLD and player.id() or nil
 end
 
 -- What the world does to tasks
@@ -314,8 +273,8 @@ local function keep_scope_in_timers()
     end
     _G.CreateTimeEvent = function(event, action, delay, fn, ...)
         if current == world then return create(event, action, delay, fn, ...) end
-        local who = scope
-        return create(event, own(action), delay, function(...) return within(who, fn, ...) end, ...)
+        local who = player.id()
+        return create(event, own(action), delay, function(...) return player.within(who, fn, ...) end, ...)
     end
     _G.RemoveTimeEvent = function(event, action)
         remove(event, own(action))
@@ -409,7 +368,7 @@ function install()
     local update = manager.update
     function manager:update()
         local now = time_global()
-        if now < next_update or #stack > 0 then return end
+        if now < next_update or player.busy() then return end
         next_update, union = now + PERIOD, nil
         each(function(journal) return journal == world or next(journal.tasks) ~= nil end, function()
             update(self)
@@ -423,6 +382,7 @@ function install()
     world = new(WORLD, 0)
     world.tasks = task_manager.get_task_manager().task_info
     current = world
+    player.on_change(follow)
     local modules_with_state = 0
     for _ in pairs(states) do modules_with_state = modules_with_state + 1 end
     log(string.format("[s3server] journals: %d callbacks, %d modules with a state", callbacks, modules_with_state))
@@ -519,13 +479,13 @@ function regroup()
     local moves, changed, merged = {}, {}, {}
     for _, journal in pairs(journals) do
         for id, owner in pairs(journal.owners) do
-            if rawget(journal.tasks, id) and key_of(owner) ~= journal.key then
+            if rawget(journal.tasks, id) and player.squad_of(owner) ~= journal.key then
                 moves[#moves + 1] = { id = id, from = journal, owner = owner }
             end
         end
     end
     for _, item in ipairs(moves) do
-        local to = journal_of(item.owner)
+        local to = journal_of(player.squad_of(item.owner))
         local own, theirs = item.from.tasks[item.id], rawget(to.tasks, item.id)
         if theirs and own.stage ~= 255 and theirs.stage == 255 then
             -- They only wait for the giver to offer it again.
@@ -547,7 +507,7 @@ end
 
 local function save(m_data)
     if not world then return end
-    within(WORLD, function()
+    player.within(WORLD, function()
         local names = {}
         for fn in pairs(states) do names[fn] = task_module(fn) end
         local list = {}

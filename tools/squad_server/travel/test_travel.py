@@ -15,7 +15,7 @@ from travel.coordinator import Coordinator
 from travel.database import Database, DatabaseLost
 from travel.host import Departure, Host, Refused, SquadRequest, publish
 from travel.roster import InvalidProfiles, Profile, compare, gear_mappings, parse_roster
-from travel.store import CharacterStore, DestinationFull, Member, StaleOwner
+from travel.store import CharacterStore, DestinationFull, Member, News, StaleOwner
 
 
 def item(section=b"bandage", count=1, condition=1.0, rounds=0, modes=b"\0\0\0\0", blob=None):
@@ -24,11 +24,12 @@ def item(section=b"bandage", count=1, condition=1.0, rounds=0, modes=b"\0\0\0\0"
     return data + modes + b"\0"
 
 
-def record(name=b"Alice", netid=7, items=((40, item()),), health=0.8, cash=500):
+def record(name=b"Alice", netid=7, items=((40, item()),), health=0.8, cash=500, heard=0):
+    variables = b"s3_news\0%d\0" % heard if heard else b""
     return (name + b"\0" + struct.pack("<Q", netid) + bytes(6) + bytes(2) + b"l01_escape\0" +
             struct.pack("<3f8xf4xI", 1, 2, 3, health, cash) + bytes(4) + b"\1" + struct.pack("<H", len(items)) +
             b"".join(struct.pack("<I", identity) + data for identity, data in items) +
-            bytes(8 + 2 + 2 + 3 + 2 + 2 + 2 + 18))
+            bytes(8 + 2 + 2 + 3) + struct.pack("<H", bool(heard)) + variables + bytes(2 + 2 + 18))
 
 
 def roster(*records):
@@ -52,6 +53,10 @@ class RosterTests(unittest.TestCase):
         self.assertEqual((source.level, source.position), ("l01_escape", (1, 2, 3)))
         self.assertEqual((sent.cash, sent.health, list(sent.items.values())),
                          (source.cash, source.health, list(source.items.values())))
+
+    def test_record_tells_the_last_news(self):
+        self.assertEqual([Profile(record(heard=number)).heard for number in (0, 12)], [0, 12])
+        self.assertEqual(parse_roster(Profile(record(heard=12)).for_transfer())["Alice"].heard, 12)
 
     def test_account_keeps_all_64_bits(self):
         self.assertEqual(Profile(record(netid=2**64 - 1)).account, -1)
@@ -128,6 +133,15 @@ class HostTests(unittest.TestCase):
             self.assertEqual(host.squad_requests(), [])
             self.assertFalse(list(app.glob("s3-squad-*")))
 
+    def test_news_is_read_once_and_only_as_words(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch("builtins.print"):
+            app = Path(folder)
+            host = Host(app, None, "l01_escape", 1)
+            (app / "s3-news-1.txt").write_text("7 want\n8 goodwill dolg -50 more\n8 road a'b c\n0 want\n8 road agr agr_u\n")
+            (app / "s3-status.txt").write_text("news told 1\nnews told 2\n")
+            self.assertEqual(host.news(), [(7, "want"), (8, "goodwill dolg -50 more"), (8, "road agr agr_u")])
+            self.assertEqual(host.news(), [])
+
     def test_bad_request_of_one_player_does_not_stop_the_others(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch("builtins.print"):
             app = Path(folder)
@@ -199,6 +213,7 @@ class FakeHost:
         self.expected, self.slow, self.dead = set(), set(), False
         self.lines, self.trips, self.log, self.refuse = [], [], [], set()
         self.squad_changes, self.squads = [], None
+        self.told, self.heard = [], []
 
     def ready(self): pass
     def alive(self): return not self.dead
@@ -214,6 +229,13 @@ class FakeHost:
     def squad_requests(self):
         changes, self.squad_changes = self.squad_changes, []
         return changes
+
+    def news(self):
+        told, self.told = self.told, []
+        return told
+
+    def share_news(self, news):
+        self.heard += news
 
     def share_squads(self, members):
         self.squads = {one.nickname: one.squad for one in members}
@@ -252,6 +274,7 @@ class FakeStore(CharacterStore):
         self.owners, self.full = {}, False
         self.levels, self.unsettled = {}, set()
         self.members = {}
+        self.rows = []
 
     def register(self, boot, level, capacity):
         self.levels[boot] = level
@@ -286,6 +309,13 @@ class FakeStore(CharacterStore):
         if self.owners.setdefault(profile.netid, [boot, None])[0] != boot:
             raise StaleOwner()
         self.owners[profile.netid][1] = profile
+        self.rows = [one for one in self.rows if one.netid != profile.netid or one.number > profile.heard]
+
+    def add_news(self, netid, words):
+        self.rows.append(News(len(self.rows) + 1, netid, words))
+        return self.rows[-1]
+
+    def news(self, netid): return [one for one in self.rows if one.netid == netid]
 
     def prepare(self, ticket, netid, source, target):
         if self.full:
@@ -366,6 +396,22 @@ class CoordinatorTests(unittest.TestCase):
         self.coordinator.poll()
         self.assertEqual(self.cordon.squads, {"Bob": 7})
         self.assertEqual(self.where(), ({"Bob"}, {"Alice", "Carol"}))
+
+    def test_news_waits_until_a_saved_character_has_heard_it(self):
+        self.cordon.told.append((9, "road agr agr_u"))
+        self.coordinator.poll()
+        news = [News(1, 9, "road agr agr_u")]
+        self.assertEqual(self.garbage.heard, news)
+        # The map fails before it saved the character. It asks again when the player is back.
+        self.garbage.heard.clear()
+        self.garbage.told.append((9, "want"))
+        self.coordinator.poll()
+        self.assertEqual(self.garbage.heard, news)
+        self.store.checkpoint(2, Profile(record(b"Carol", 9, heard=1)))
+        self.garbage.heard.clear()
+        self.garbage.told.append((9, "want"))
+        self.coordinator.poll()
+        self.assertEqual(self.garbage.heard, [])
 
     def test_strangers_do_not_wait_for_each_other(self):
         self.cordon.slow = {"Alice"}

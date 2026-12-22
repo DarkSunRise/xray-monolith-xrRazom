@@ -26,17 +26,17 @@ function before_squads()
     local players, seen = XrrPlayers(), {}
     for i = 1, players:GetPeerCount() do
         local player = players:GetPeerNetidAt(i)
-        seen[player] = journal.tasks_of(journal.key_of(player))
+        seen[player] = journal.tasks_of(s3_player_host.squad_of(player))
     end
     return function()
         local changed, merged = journal.regroup()
         for player, before in pairs(seen) do
-            local now = journal.tasks_of(journal.key_of(player))
+            local now = journal.tasks_of(s3_player_host.squad_of(player))
             for id in pairs(before) do
                 if not now[id] then tell(player, id, "drop") end
             end
             for id in pairs(now) do
-                if not before[id] then changed[journal.key_of(player)] = true end
+                if not before[id] then changed[s3_player_host.squad_of(player)] = true end
             end
         end
         for _, item in ipairs(merged) do tell(item.owner, item.id, "same") end

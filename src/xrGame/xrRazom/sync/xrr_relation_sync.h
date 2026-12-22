@@ -54,6 +54,9 @@ void xrr_own_goodwill_leave();
 // host actor (and from there to every peer); own goes to the sender alone.
 void xrr_handle_peer_goodwill(XrrUp& up);
 
+// Host: one player's own standing with a faction. False when nobody has that id here.
+bool xrr_change_player_goodwill(XrrHost& host, u64 netid, pcstr community, s32 value, bool is_delta);
+
 // The peer's crosshair colour comes from mirror->actor data on the PEER, while
 // the attack decision is the HOST's npc->proxy attitude; this logs the host half.
 void xrr_debug_log_npc_attitude(u16 npc_id, u16 proxy_id);

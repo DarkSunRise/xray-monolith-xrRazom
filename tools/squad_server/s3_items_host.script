@@ -61,7 +61,7 @@ function install()
     local create = _G.alife_create_item
     _G.alife_create_item = function(section, owner, params)
         local item = create(section, owner, params)
-        local player = s3_journal_host.player()
+        local player = s3_player_host.id()
         if item and is_mine(owner) then
             track(item.id, not is_copy() and player ~= "0" and player or nil)
         end

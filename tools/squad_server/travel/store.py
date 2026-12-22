@@ -13,7 +13,9 @@ from uuid import UUID
 from .common import require
 from .roster import Profile, account
 
-SCHEMA = Path(__file__).with_name("schema.sql")
+# By version. A new database goes through all of them, so there is one way to each.
+SCHEMAS = [Path(__file__).with_name("schema.sql"),
+           *sorted(Path(__file__).with_name("migrations").glob("*.sql"))]
 
 
 class DestinationFull(RuntimeError):
@@ -28,6 +30,12 @@ class Lease(NamedTuple):
     character: int
     epoch: int
     revision: int
+
+
+class News(NamedTuple):
+    number: int
+    netid: int
+    words: str
 
 
 class Member(NamedTuple):
@@ -51,6 +59,7 @@ class CharacterStore:
         self._execute = execute
         self._leases = {}
         self._stored = {}  # netid -> the lease and record of the last checkpoint
+        self._heard = {}  # netid -> the last news in that record
 
     def _sql(self, statement):
         try:
@@ -114,6 +123,9 @@ class CharacterStore:
             lease = lease._replace(revision=int(revision))
         self._leases[profile.netid] = lease
         self._stored[profile.netid] = lease, profile.record
+        if profile.heard > self._heard.get(profile.netid, 0):
+            self._sql(f"DELETE FROM s3.news WHERE account_id={account(profile.netid)} AND news_id<={profile.heard};")
+            self._heard[profile.netid] = profile.heard
 
     def prepare(self, ticket: UUID, netid: int, source: int, target: int) -> Profile:
         lease = self._leases[netid]
@@ -156,3 +168,14 @@ class CharacterStore:
         rows = self._sql("SELECT account_id,nickname,squad_id FROM s3.squad_member ORDER BY squad_id,account_id;")
         return [Member(int(netid) % 2**64, nickname, int(squad))
                 for netid, nickname, squad in (row.split("|") for row in rows.splitlines())]
+
+    # News for squadmates who were not there. checkpoint forgets what they have heard.
+    def add_news(self, netid, words) -> News:
+        require(re.fullmatch(r"[A-Za-z0-9_. -]+", words), "invalid news")
+        number = self._sql(f"INSERT INTO s3.news (account_id,words) VALUES ({account(netid)},'{words}') "
+                           "RETURNING news_id;")
+        return News(int(number), netid, words)
+
+    def news(self, netid) -> list[News]:
+        rows = self._sql(f"SELECT news_id,words FROM s3.news WHERE account_id={account(netid)} ORDER BY news_id;")
+        return [News(int(number), netid, words) for number, words in (row.split("|") for row in rows.splitlines())]

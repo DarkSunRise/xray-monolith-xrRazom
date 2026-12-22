@@ -2,9 +2,7 @@
 -- On the server that is only the engine's own actor, which nobody plays. Here
 -- they look at the players on the map instead.
 
-local function distance(position)
-    return math.sqrt(XrrPlayers():NearestPlayerDistSqr(position.x, position.y, position.z))
-end
+local distance, near = s3_player_host.distance, s3_player_host.near
 
 -- Squads appear away from every player.
 local function respawns()
@@ -21,11 +19,7 @@ local function respawns()
     local check = squad.check_online_status
     function squad:check_online_status()
         if self.online then return check(self) end
-        local actor = db.actor
-        db.actor = xrr_patch_common.nearest_player_obj(self.position)
-        local ok, why = pcall(check, self)
-        db.actor = actor
-        if not ok then error(why) end
+        near(self.position, check, self)
     end
 end
 
@@ -53,12 +47,12 @@ end
 
 -- NPCs leave alone what lies next to a player.
 local function loot()
-    local function near(object)
+    local function beside(object)
         local reach = tonumber(ui_options.get("gameplay/general/npc_loot_distance"))
         return reach and reach > 0 and distance(object:position()) < reach or false
     end
-    xr_corpse_detection.near_actor = near
-    xr_gather_items.near_actor = near
+    xr_corpse_detection.near_actor = beside
+    xr_gather_items.near_actor = beside
 
     -- What armour an NPC drops depends on the rank of the player who is there.
     local dress = death_manager.spawn_cosmetics

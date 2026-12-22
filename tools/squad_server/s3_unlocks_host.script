@@ -1,7 +1,7 @@
 -- Achievements and articles of the PDA, which belong to the character. The co-op
 -- keeps one list in the world of the host and gives it to whoever joins. Here the
--- server writes them into the character's profile, and only the squadmates on
--- this map get them too, as the co-op's party does.
+-- server writes them into the character's profile, and only the squad gets them
+-- too, as the co-op's party does. Members elsewhere hear of it from s3_news_host.
 local ACHIEVEMENTS, ARTICLES = "s3_achievements", "s3_articles"
 local PARTS, FULL = 6, 4000  -- one variable holds 4096 bytes
 
@@ -34,16 +34,25 @@ end
 
 -- The player whom the server works for now, and the squadmates on this map.
 local function remember(key, name)
-    local players, own = XrrPlayers(), s3_squad_host.journal_key(s3_journal_host.player())
+    local players, own = XrrPlayers(), s3_player_host.squad()
     for i = 1, players:GetPeerCount() do
-        if s3_squad_host.journal_key(players:GetPeerNetidAt(i)) == own then
+        if s3_player_host.squad_of(players:GetPeerNetidAt(i)) == own then
             write(players:GetPeerNicknameAt(i), key, name)
         end
     end
 end
 
+-- From a squadmate on another map. False when the player knows it.
+local function hear(key, name)
+    if has(s3_player_host.nick(), key, name) then return false end
+    remember(key, name)
+    return true
+end
+function achievement(name) return hear(ACHIEVEMENTS, name) end
+function article(name) return hear(ARTICLES, name) end
+
 local function own(key)
-    local nick = XrrPlayers():PeerNickByNetid(s3_journal_host.player()) or ""
+    local nick = s3_player_host.nick()
     return nick, nick ~= "" and read(nick, key) or {}
 end
 
@@ -55,6 +64,7 @@ function start()
         reward(name)
         game_statistics.actor_achievements[name].unlocked = false
         remember(ACHIEVEMENTS, name)
+        s3_news_host.tell("achievement " .. name)
     end
     game_achievements.can_unlock = function() return false end
     game_achievements.has_achievement = function(name)
@@ -65,15 +75,19 @@ function start()
 
     -- What a script finds out for a player goes to that player's squad. What the
     -- server's own actor finds out is nobody's.
+    local function learned(section)
+        remember(ARTICLES, section)
+        s3_news_host.tell("article " .. section)
+    end
     local function unlock(section)
-        if (XrrPlayers():PeerNickByNetid(s3_journal_host.player()) or "") ~= "" then
+        if s3_player_host.nick() ~= "" then
             XrrPda():SendEncyclopediaUnlocked(section)
-            remember(ARTICLES, section)
+            learned(section)
         end
         return true
     end
     ui_pda_encyclopedia_tab.unlock_note = unlock
     ui_pda_encyclopedia_tab.unlock_article = unlock
-    _G.OnEncyclopediaUnlocked = function(section) remember(ARTICLES, section) end
+    _G.OnEncyclopediaUnlocked = learned
     _G.xrr_collect_encyclopedia = function() return (select(2, own(ARTICLES))) end
 end

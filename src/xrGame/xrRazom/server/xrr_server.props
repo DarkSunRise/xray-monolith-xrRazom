@@ -6,6 +6,7 @@
     <ClCompile Include="server\xrr_server_admission.cpp" />
     <ClCompile Include="server\xrr_server_host.cpp" />
     <ClCompile Include="server\xrr_squad_journal.cpp" />
+    <ClCompile Include="server\xrr_squad_news.cpp" />
     <ClCompile Include="server\xrr_squad_progress.cpp" />
     <ClCompile Include="server\xrr_squads.cpp" />
     <ClCompile Include="server\xrr_travel_gates.cpp" />

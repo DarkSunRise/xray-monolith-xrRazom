@@ -15,7 +15,7 @@ from .roster import parse_roster
 
 SAVE = [WORLD + extension for extension in (".scop", ".scoc", ".xrr_peers")]
 EXE = "Squad3Server.exe"
-MAIL = "s3-login-*.txt", "s3-exit-*.txt", "s3-squad-*.txt", "s3-squads.txt"
+MAIL = "s3-login-*.txt", "s3-exit-*.txt", "s3-squad-*.txt", "s3-squads.txt", "s3-news*.txt"
 
 
 class RunningProcess:

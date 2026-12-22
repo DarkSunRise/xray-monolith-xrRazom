@@ -1,0 +1,72 @@
+-- Whom the server works for. GAMMA's scripts are made for one player, db.actor.
+-- On the server that is only the engine's own actor, which nobody plays. This
+-- module is the one place that answers in its stead:
+--
+--   within(player, fn, ...)  work for a player: a request, a reward, a timer
+--   id(), nick(), squad()    who that is now
+--   near(position, fn, ...)  work for whoever is nearest: db.actor is that player
+--   distance(position)       how far the nearest player is
+--
+-- The engine opens the same scope for a player's requests, see xrr_squad_journal.cpp.
+NOBODY = "0"
+
+local current = { id = NOBODY, squad = NOBODY }
+local stack = {}
+local changed = function() end
+
+function id() return current.id end
+function squad() return current.squad end
+function busy() return #stack > 0 end
+
+-- "" when nobody is served, or the player is not on this map.
+function nick()
+    return XrrPlayers():PeerNickByNetid(current.id) or ""
+end
+
+function squad_of(player)
+    return player == NOBODY and NOBODY or s3_squad_host.journal_key(player)
+end
+
+-- fn(id, squad) whenever the player changes. The journals follow this way.
+function on_change(fn)
+    changed = fn
+end
+
+-- The squad is given when the work is about something that a player's old squad had.
+function enter(player, squad)
+    stack[#stack + 1] = current
+    current = { id = player, squad = squad or squad_of(player) }
+    changed(current.id, current.squad)
+end
+
+function leave()
+    current = table.remove(stack)
+    changed(current.id, current.squad)
+end
+
+function serve(player, squad, fn, ...)
+    enter(player, squad)
+    local ok, result = pcall(fn, ...)
+    leave()
+    if not ok then error(result, 0) end
+    return result
+end
+
+function within(player, fn, ...)
+    if player == current.id then return fn(...) end
+    return serve(player, nil, fn, ...)
+end
+
+function distance(position)
+    return math.sqrt(XrrPlayers():NearestPlayerDistSqr(position.x, position.y, position.z))
+end
+
+-- Without a living player on the map db.actor is nil, as before the actor spawns.
+function near(position, fn, ...)
+    local actor = db.actor
+    db.actor = xrr_patch_common.nearest_player_obj(position)
+    local ok, result = pcall(fn, ...)
+    db.actor = actor
+    if not ok then error(result, 0) end
+    return result
+end

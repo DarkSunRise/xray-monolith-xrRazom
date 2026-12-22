@@ -1,7 +1,7 @@
 -- Roads between maps, which GAMMA opens one by one: guides sell them, tasks show
 -- them. The co-op keeps them in the world of the host, but here the next map is
--- another world. So they belong to the character and travel with it. Whoever is
--- on the same map and in the same squad hears of a new one.
+-- another world. So they belong to the character and travel with it. The squad
+-- hears of a new one, also on other maps.
 local KEY = "s3_roads"  -- "map map,map map"
 local known = {}
 
@@ -45,7 +45,12 @@ end
 
 -- The world itself knows no roads. What a task opens here goes to its squad.
 function start_host()
-    txr_routes.open_route = function(from, to, silent) XrrPda():SendRouteOpened(from, to, silent == true) end
+    local function elsewhere(from, to) s3_news_host.tell("road " .. from .. " " .. to) end
+    txr_routes.open_route = function(from, to, silent)
+        XrrPda():SendRouteOpened(from, to, silent == true)
+        elsewhere(from, to)
+    end
+    _G.OnRouteOpened = elsewhere
     _G.xrr_collect_open_routes = function() return { opened_routes = false, routes = {} } end
 end
 

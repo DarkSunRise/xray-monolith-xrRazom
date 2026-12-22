@@ -13,7 +13,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from travel.common import require, wait_for
-from travel.store import SCHEMA
+from travel.store import SCHEMAS
 
 IMAGE = "postgres:17-alpine"
 PSQL = ["psql", "-XqAt", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"]
@@ -61,7 +61,8 @@ class PostgresLab:
             wait_for(ready, "PostgreSQL", 60)
             self.expect("SHOW transaction_isolation;", "read committed")
             self.expect("SELECT current_setting('server_version_num')::int/10000;", "17")
-            self.sql(SCHEMA.read_text(encoding="utf-8"))
+            for step in SCHEMAS:
+                self.sql(step.read_text(encoding="utf-8"))
             yield self
         finally:
             self.run("stop", "--time", "10", cid)

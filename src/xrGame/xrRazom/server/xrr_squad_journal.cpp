@@ -15,7 +15,8 @@
 #include "script_engine.h"
 
 // Every squad has its own journal of tasks. s3_journal_host.script keeps the
-// journals and puts one of them in place while the scripts work for its player.
+// journals and puts one of them in place while the scripts work for its player,
+// which s3_player_host.script decides.
 // Here are the engine's list of tasks, which is one per journal too, and the
 // requests of players, which are such work.
 namespace {
@@ -44,6 +45,7 @@ bool for_journal(XrrMsgType type)
     case XrrMsgType::PEER_GOODWILL:
     case XrrMsgType::ACHIEVEMENT_EARNED:
     case XrrMsgType::ENCYCLOPEDIA_UNLOCKED:
+    case XrrMsgType::ROUTE_OPENED:
         return true;
     default:
         return false;
@@ -55,7 +57,7 @@ XrrSquadScope::XrrSquadScope(u64 netid)
 {
     if (!xrr_server_ingame() || !netid) return;
     luabind::functor<void> enter;
-    R_ASSERT(ai().script_engine().functor("s3_journal_host.enter", enter));
+    R_ASSERT(ai().script_engine().functor("s3_player_host.enter", enter));
     string32 player;
     xr_sprintf(player, "%llu", static_cast<unsigned long long>(netid));
     enter(static_cast<pcstr>(player));
@@ -68,7 +70,7 @@ XrrSquadScope::~XrrSquadScope()
 {
     if (!m_open) return;
     luabind::functor<void> leave;
-    R_ASSERT(ai().script_engine().functor("s3_journal_host.leave", leave));
+    R_ASSERT(ai().script_engine().functor("s3_player_host.leave", leave));
     leave();
 }
 

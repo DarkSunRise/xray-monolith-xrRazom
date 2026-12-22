@@ -174,6 +174,7 @@ class Coordinator:
     def poll(self):
         """Do whatever is due now. A stopped map only affects its own routes."""
         self._change_squads()
+        self._pass_news()
         # Until there are no more. A squadmate can ask while the first one is
         # being granted, and must be known before anybody moves.
         for _ in range(3):  # nor keep the others waiting
@@ -204,6 +205,20 @@ class Coordinator:
         for host in self.hosts.values():
             if host.alive():
                 host.share_squads(members)
+
+    def _pass_news(self):
+        """Nobody has to know who is where: a map asks for whoever arrives, and
+        gets what is new. The rows stay until a saved character has heard them."""
+        running = [host for host in self.hosts.values() if host.alive()]
+        fresh = []
+        for host in running:
+            for netid, words in host.news():
+                if words != "want":
+                    fresh.append(self.store.add_news(netid, words))
+                elif waiting := self.store.news(netid):
+                    host.share_news(waiting)
+        for host in running if fresh else ():
+            host.share_news(fresh)
 
     def _together(self, one, other):
         squad = self.squads.get(one.trip.netid)

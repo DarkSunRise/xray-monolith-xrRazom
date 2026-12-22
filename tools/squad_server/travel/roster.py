@@ -213,6 +213,17 @@ class Profile:
             identity, _ = r.item()
             self._offsets.append(start)
             self.items[identity] = self.record[start + 4:r.pos]
+        r.skip(8)  # as in Reader.profile
+        r.skip(r.u16() * 5)
+        r.skip(r.u16() * 6)
+        r.strings(3)
+        self.vars = {r.text(): r.text() for _ in range(r.u16())}
+
+    @property
+    def heard(self):
+        """The last news of the squad that this record has, see s3_news_host.script."""
+        number = self.vars.get(b"s3_news", b"0")
+        return int(number) if re.fullmatch(rb"[0-9]{1,15}", number) else 0
 
     @property
     def account(self):

@@ -306,7 +306,18 @@ static void host_on_actor_goodwill(XrrHost& host, int community, pcstr comm_id,
     Msg("[xrRazom][goodwill] %s %d %s -> host actor, %s",
         is_delta ? "delta" : "set", value, comm_id, own ? "own" : "shared");
     if (!own)
+    {
         share_with_peers(host, community, value, is_delta);
+        xrr_squad_tell_goodwill(comm_id, value, is_delta);
+    }
+}
+
+bool xrr_change_player_goodwill(XrrHost& host, u64 netid, pcstr community, s32 value, bool is_delta)
+{
+    CHARACTER_COMMUNITY comm;
+    comm.set(community);
+    const xr_string nick = host.net.get_player_manager()->peer_nickname(netid);
+    return apply_to_peer(host, netid, nick.c_str(), comm.index(), value, is_delta) != PeerApplied::NONE;
 }
 
 static void peer_on_actor_goodwill(XrrPeer& peer, int community, pcstr comm_id,

@@ -3,7 +3,7 @@
 -- Trusted coordinator only, READ COMMITTED. The game never connects here.
 BEGIN;
 CREATE SCHEMA s3;
--- Compared at every start of a lasting world. There is no migration yet.
+-- The first version. Later changes are in migrations/, one file for each step.
 CREATE TABLE s3.version AS SELECT 1 AS number;
 
 -- Each process start gets a new identity, even when reusing the same map.
