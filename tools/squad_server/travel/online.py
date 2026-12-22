@@ -116,7 +116,8 @@ class World(Coordinator):
     def _ready(self, one: Map):
         self.hosts.pop(one.level, None)
         self.attach(one.server)
-        one.server.save()  # a new world has none yet
+        if not one.server.known():
+            one.server.save()
         self._running(one)
 
     def _create(self):

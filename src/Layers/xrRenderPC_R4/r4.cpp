@@ -544,7 +544,7 @@ void CRender::create()
         Device.HaltonJittering[iter].y = (Halton_Seq(iter + 1, 3) - 0.5f);
     }
     
-    if (o.ssfx_core && o.dx10_msaa == 0)
+    if (o.ssfx_core && o.dx10_msaa == 0 && !xrr_headless())
     {
         g_SLWrapper.SL_Init();
 
