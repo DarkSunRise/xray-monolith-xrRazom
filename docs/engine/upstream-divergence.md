@@ -117,6 +117,7 @@ Correct with no co-op at all; each is portable to upstream as-is.
 | X42 | The log thread and the main thread both print the queue at exit. Each looked whether it was empty and took a record in two steps, so one could take from an empty queue and crash after everything was saved, and could write to the file that the other had closed. | `xrLogger::InternalPrintRecord`, `InternalCloseLog` (`xrCore/log.cpp`) |
 | X43 | Every `ini_file("system.ltx")` and the DLTX cache held a full copy of the merged file, 130 MB each in GAMMA, which opens it twice from scripts. Instances of one file now share the data, and a writer takes its own copy first | `CInifile::own_data` / `data` (`xrCore/xr_ini.h`, `Xr_ini.cpp`), `section_for_each` (`script_ini_file_script.cpp`) |
 | X44 | A DXML search took the attributes of every element apart, twice, before it looked at the name. The 112 searches of one GAMMA mod made `ui\map_spots_16.xml` take 1.7 s at every load of scripts. The name is now compared first | `findElement`, `checkElement` (`gamedata/scripts/dxml_core.script`) |
+| X45 | Taken early from Modded Exes `dev` (#979, #980), the next release makes both disappear here: `alife():register()` freed an object that was registered already, and a fault inside a script call removed the scripts of an object without a line in the log | `reprocess_spawn` (`xrGame/alife_simulator_script.cpp`), `log_fault` (`xrGame/script_binder.cpp`) |
 
 ## Owed
 
