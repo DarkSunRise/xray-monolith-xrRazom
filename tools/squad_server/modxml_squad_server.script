@@ -167,6 +167,9 @@ local function tick()
     if db.actor:alive() and db.actor.health < 1 then db.actor:set_health_ex(1) end
     local peers = XrrPlayers():GetPeerCount()
     if peers ~= count then
+        -- The first items of a newcomer are on their way. Who has left is in the
+        -- record already, and only the avatar takes a few more ticks to go.
+        save_after = math.max(save_after, now + (peers > count and 4000 or 500))
         count = peers
         idle_at = nil
         event("connected " .. count)
@@ -176,7 +179,6 @@ local function tick()
         elseif not request then
             request = "empty"
         end
-        save_after = now + 4000
     end
     if ingame then
         s3_travel_host.poll(now)
@@ -186,7 +188,7 @@ local function tick()
     if pending then
         if complete(pending.before) then
             event("saved " .. slot)
-            save_after = now + 2000
+            save_after = now + 1100  -- complete() compares whole seconds
             if pending.stop then
                 quitting = true
                 event("stopping")
