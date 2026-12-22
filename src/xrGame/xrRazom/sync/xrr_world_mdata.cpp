@@ -5,6 +5,7 @@
 #include "xrr_peer_mdata.h"
 #include "../net/xrr_net_manager.h"
 #include "../net/xrr_send.h"
+#include "../server/xrr_server_hooks.h"
 #include "../core/xrr_lifetime.h"
 #include "../core/xrr_lua_call.h"
 #include "ai_space.h"
@@ -128,14 +129,16 @@ void push_if_changed(XrrHost& host, lua_State* L, const xr_string& key, pcstr co
     const bool live = read == KeyRead::Value;
     if (live && over_cap(key, bytes.size(), context)) return;
 
+    XrrWriter writer;
+    frame_key(writer, key, live ? &bytes : nullptr);
+    if (xrr_squad_send_mdata(host, key, writer.buf)) return;
+
     XrrPstorByteMap& cache = s_host_session->cache;
     auto it = cache.find(key);
     const bool had_prev = it != cache.end();
     // An absent key with no cache entry stays nothing to say, forced or not.
     if (live ? (!force && had_prev && it->second == bytes) : !had_prev) return;
 
-    XrrWriter writer;
-    frame_key(writer, key, live ? &bytes : nullptr);
     // Connected reach: a Ready one would skip a peer between HELLO and CLIENT_READY;
     // the receiver holds the message until its first update either way.
     if (!xrr_send(host, XrrMsgType::WORLD_MDATA, writer.buf))

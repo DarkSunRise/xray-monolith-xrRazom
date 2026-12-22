@@ -8,16 +8,33 @@
 struct lua_State;
 struct XrrUp;
 struct XrrHost;
+struct XrrReader;
+struct XrrWriter;
 class XrrNetManager;
+class CInventoryOwner;
 
-// Handshake. False when the HELLO was refused, or parked until the character
-// it names has arrived from another map.
+// Handshake. False when the HELLO was refused, or parked until the coordinator
+// has answered or the character it names has arrived from another map.
 bool xrr_server_admit_hello(XrrNetManager& mgr, const XrrRawMessage& hello, u64 peer, const xr_string& nickname,
-                            bool exact_nickname);
+                            bool exact_nickname, const xr_string& account);
+// A player whose lost connection is still being cleared. True when it will be answered later.
+bool xrr_server_hold_returning(const XrrRawMessage& hello, u64 peer);
+// The secret of an account, at the end of the HELLO. Only with -s3_online on both sides.
+void      xrr_client_write_account(XrrWriter& writer);
+xr_string xrr_server_read_account(XrrReader& reader);
 bool xrr_server_take_parked_hello(XrrRawMessage& hello);
 void xrr_server_drop_parked_hello(HSteamNetConnection conn);
 // After the peer's last report was applied and its avatar released.
 void xrr_server_on_goodbye(lua_State* L, u64 netid, HSteamNetConnection conn);
+
+// The game takes one player to another map without an exit: a guide, fast travel, a door.
+void xrr_server_on_level_request(XrrUp& up, u16 gvid, const Fvector& pos);
+
+// Client, after the session has ended. True when the server only sent it to another map.
+bool xrr_client_on_lost(pcstr reason);
+
+// Before the roster is saved. One item belongs to one character.
+void xrr_server_settle_items(XrrNetManager& mgr);
 
 // Host tick.
 void xrr_server_poll_idle(const XrrNetManager& mgr);
@@ -38,17 +55,43 @@ void xrr_server_relay_pose(XrrUp& up, const XrrServerPose& sample, const xr_vect
 
 // Squads. Without -s3_ingame everybody on the map is one party, as upstream has it.
 bool xrr_squad_shares(u64 first, u64 second);  // server: may one see the other's marks, pings and target
+// Whether one cannot hurt the other, wherever players may fight each other.
+inline bool xrr_squad_spares(u64 first, u64 second) { return xrr_server_ingame() && xrr_squad_shares(first, second); }
 bool xrr_squad_mate(u64 netid);                // client: show this player's name and position
 // To the owner's squadmates, except one connection.
 bool xrr_squad_send(XrrHost& host, u64 owner, HSteamNetConnection except, XrrMsgType type, const xr_vector<u8>& payload);
 void xrr_squad_relay(XrrUp& up);
+// xrr_send_any, but the host sends to the squad it works for.
+bool xrr_squad_send_any(XrrMsgType type, const xr_vector<u8>& payload, HSteamNetConnection originator);
 
-// Tasks. One belongs to the player who took it, like a mark. 0 is the world's, for everybody.
-u64  xrr_squad_task_owner(pcstr task);
-bool xrr_squad_may_close_task(const XrrUp& up);  // server: a peer completes, fails or cancels it
-// Whose task the server's scripts work on now. Bounds turn-ins, rewards and news.
-u64  xrr_squad_scope();
+// Journals. While one is in place, the server's scripts work for that player's
+// squad: its tasks, its progress, and only its members hand in items and get news.
+class XrrSquadScope
+{
+public:
+    explicit XrrSquadScope(u64 netid);
+    XrrSquadScope(XrrMsgType type, const XrrUp& up);  // a request of a player
+    ~XrrSquadScope();
+    XrrSquadScope(const XrrSquadScope&) = delete;
+    XrrSquadScope& operator=(const XrrSquadScope&) = delete;
+private:
+    bool m_open = false;
+};
+u64  xrr_squad_scope();  // 0 is the world, for everybody
 bool xrr_squad_in_scope(u64 netid);
+// The joiner's own journal, after the world's.
+void xrr_squad_sync_join(HSteamNetConnection conn, u64 netid, lua_State* L);
+// True when the key is kept by journal, and so not for everybody.
+bool xrr_squad_send_mdata(XrrHost& host, const xr_string& key, const xr_vector<u8>& payload);
+
+// Progress. Story info portions and stash marks belong to the squad that got them.
+void xrr_squad_arrive(XrrHost& host, u64 netid);  // before the joiner's snapshot
+bool xrr_squad_sees_info(u64 netid, pcstr info);
+bool xrr_squad_has_info(u16 owner, pcstr info);   // of the known ones, does it exist in this scope
+bool xrr_squad_transfer_info(const CInventoryOwner& owner, const shared_str& info, bool add);  // true when done here
+bool xrr_squad_sees_spot(u64 netid, u32 id, pcstr spot);
+bool xrr_squad_add_spot(u32 id, pcstr spot, bool exists);  // true when somebody has to hear of it
+
 // Lua: XrrSquad().
 void xrr_squad_script_register(lua_State* L);
 

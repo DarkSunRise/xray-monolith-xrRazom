@@ -3,6 +3,7 @@
 #include "xrr_pda_detail.h"
 #include "xrr_news_i18n.h"
 #include "../net/xrr_net_manager.h"
+#include "../server/xrr_server_hooks.h"
 #include "../net/xrr_send.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_section_placement.h"
@@ -229,7 +230,17 @@ void send_stash_add(XrrHost& host, u32 server_id, pcstr spot_type, pcstr section
     place.gvid = gvid;
     place.write(writer);
     XrrNewsI18n::write_parts(writer, hint_parts);
-    xrr_send(host, XrrMsgType::MAP_SPOT_DELTA, writer.buf);
+    xrr_squad_send(host, xrr_squad_scope(), k_HSteamNetConnection_Invalid, XrrMsgType::MAP_SPOT_DELTA, writer.buf);
+}
+
+void send_stash_hidden(HSteamNetConnection conn, u32 server_id, pcstr spot_type)
+{
+    XrrWriter writer;
+    writer.w_u8(ACT_STASH_REMOVE);
+    writer.w_u32(server_id);
+    writer.w_str(spot_type);
+    writer.w_str("");
+    xrr_send_to_conn(conn, XrrMsgType::MAP_SPOT_DELTA, writer.buf);
 }
 
 void send_stash_remove(XrrHost& host, u32 server_id, pcstr spot_type, pcstr item_section)

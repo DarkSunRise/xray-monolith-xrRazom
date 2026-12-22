@@ -4,6 +4,7 @@
 #include "../sync/xrr_join_sync.h"
 #include "../sync/xrr_world_mdata.h"
 #include "../sync/xrr_squad_sync.h"
+#include "../server/xrr_server_hooks.h"
 #include "../sync/xrr_map_mark_sync.h"
 #include "xrr_player_roster.h"
 #include "../sync/xrr_wounded.h"
@@ -127,6 +128,7 @@ bool XrrPlayerManager::sync_join_all(XrrHost& host, u64 netid, lua_State* L)
     // Sent in Phase A but dispatched only after the peer's first update, so it
     // lands on the m_data the level load leaves behind.
     xrr_world_mdata_send_join(conn, L);
+    xrr_squad_sync_join       (conn, netid, L);
     XrrJoinSync::role_markers (conn, netid);
 
     // Gate-open sentinel: ends Phase A.
@@ -154,6 +156,7 @@ bool XrrPlayerManager::sync_join_all(XrrHost& host, u64 netid, lua_State* L)
     XrrJoinSync::artifact_paths    (conn, netid, L);
     XrrJoinSync::destroyed_objects  (conn, netid);
     XrrJoinSync::telekinesis_objects(conn, netid);
+    XrrSquadScope scope(netid);  // of a dedicated server: what this character knows
     XrrJoinSync::achievements       (conn, netid, L);
     XrrJoinSync::routes             (conn, netid, L);
     XrrJoinSync::encyclopedia       (conn, netid, L);
@@ -328,7 +331,8 @@ static XrrHost* hosting_in_level()
 template <class Visit>
 static bool visit_alive_players(const XrrNetManager* mgr, Visit visit)
 {
-    CActor* actor = Actor();
+    // A dedicated server's own actor plays no part in the world.
+    CActor* actor = xrr_server_mode() ? nullptr : Actor();
     if (actor && actor->g_Alive() && !visit(actor->Position()))
         return false;
 

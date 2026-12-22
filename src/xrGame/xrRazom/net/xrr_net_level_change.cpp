@@ -10,6 +10,7 @@
 #include "xrr_rpc_monster_ability.h"
 #include "xrr_time_authority.h"
 #include "../core/xrr_buf.h"
+#include "../server/xrr_server_hooks.h"
 #include "../core/xrr_engine_bridge.h"
 #include "../core/xrr_id_space.h"
 #include "../core/xrr_lifetime.h"
@@ -197,9 +198,21 @@ void XrrNetManager::clear_level_sync_state(pcstr level_reason)
     xrr_map_focus_end_level();
 }
 
+bool xrr_level_is_kept()
+{
+    // A new world jumps to its map before anybody can join.
+    const XrrHost* host = xrr_server_travel() ? xrr_host() : nullptr;
+    return host && !host->net.dummies().ids().empty();
+}
+
 // Refused, not queued: a scripted change_level_now refused here is lost.
 bool xrr_level_change_refused()
 {
+    if (xrr_level_is_kept())
+    {
+        Msg("! [s3server] refused to change the level");
+        return true;
+    }
     XrrHost* const host = xrr_host();
     xr_string waiting_nick;
     if (!host || !xrr_level_any_peer_in_flight(*host, waiting_nick))
@@ -1009,6 +1022,7 @@ void xrr_on_alife_save(const char* save_name)
     u16 car_id;
     u8  seat;
     xrr_vehicle_note_saved_seat(car_id, seat);
+    xrr_server_settle_items(*mgr);
     mgr->peer_db().save(save_name, car_id, xrr_host() ? seat : u8(0));
 }
 

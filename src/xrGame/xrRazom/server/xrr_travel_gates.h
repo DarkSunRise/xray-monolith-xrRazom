@@ -5,6 +5,7 @@
 class XrrPeerDb;
 class XrrPlayerManager;
 
+bool xrr_travel_valid_name(pcstr nickname);
 bool xrr_server_can_admit_character(const XrrPeerDb& db, pcstr nickname, const XrrPlayerManager& players);
 
 // Which characters may enter this world. Commands come from the coordinator,
@@ -14,6 +15,8 @@ class XrrTravelGates
 public:
     bool command(pcstr op, pcstr nickname, u64 netid, XrrPeerDb& db, const XrrPlayerManager& players, int capacity);
     bool admit(const XrrPeerDb& db, pcstr nickname, u64 netid);
+    // Without a coordinator's crossing: its own character, or a new one.
+    bool open(XrrPeerDb& db, pcstr nickname, u64 netid);
     bool waiting(pcstr nickname, u64 netid) const;
     void clear() { m_gates.clear(); }
 

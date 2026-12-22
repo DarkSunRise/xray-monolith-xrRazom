@@ -94,7 +94,7 @@ static bool stage_traveler(XrrPeerDb& db, pcstr nickname, u64 netid)
     return true;
 }
 
-static bool valid_name(pcstr nickname)
+bool xrr_travel_valid_name(pcstr nickname)
 {
     if (!nickname || !*nickname || std::strlen(nickname) > 20) return false;
     for (pcstr p = nickname; *p; ++p)
@@ -143,10 +143,30 @@ bool XrrTravelGates::admit(const XrrPeerDb& db, pcstr nickname, u64 netid)
     return true;
 }
 
+bool XrrTravelGates::open(XrrPeerDb& db, pcstr nickname, u64 netid)
+{
+    const xr_string key = XrrPeerDb::to_lower(nickname);
+    if (!netid || !xrr_travel_valid_name(nickname)) return false;
+    // Whoever left before choosing a character may come back with another name.
+    xr_vector<xr_string> unused;
+    for (const auto& entry : db)
+        if (entry.second.netid == netid && !entry.second.connected && !entry.second.has_character)
+            unused.push_back(entry.second.nickname);
+    for (const xr_string& name : unused)
+    {
+        db.erase(name.c_str());
+        m_gates.erase(XrrPeerDb::to_lower(name.c_str()));
+    }
+    const PeerPlayerData* pd = db.find(nickname);
+    if ((pd && (pd->netid != netid || pd->nickname != nickname)) || identity_taken(db, key, netid)) return false;
+    m_gates[key] = Gate{ nickname, netid, true };
+    return true;
+}
+
 bool XrrTravelGates::command(pcstr op, pcstr nickname, u64 netid, XrrPeerDb& db,
                              const XrrPlayerManager& players, int capacity)
 {
-    if (!xrr_server_travel() || !g_pGameLevel || !Level().Server || !op || !valid_name(nickname)) return false;
+    if (!xrr_server_travel() || !g_pGameLevel || !Level().Server || !op || !xrr_travel_valid_name(nickname)) return false;
     const xr_string key = XrrPeerDb::to_lower(nickname);
     const auto gate = m_gates.find(key);
     const bool known = gate != m_gates.end();
@@ -198,13 +218,14 @@ bool XrrTravelGates::command(pcstr op, pcstr nickname, u64 netid, XrrPeerDb& db,
         m_gates[key] = Gate{ nickname, netid, true };
         return true;
     }
-    if (is("drop") && known && !gate->second.open && gate->second.netid == netid)
+    // Without a gate it is still shut since the start, and the save was older than a departure.
+    if (is("drop") && (!known || (!gate->second.open && gate->second.netid == netid)))
     {
         // The disconnect path released the avatar and its lease. These marks
         // are the only IDs still allocated by this record in this generator.
         for (u16 id : pd->reserved) Level().Server->FreeID(id, 0);
         db.erase(nickname);
-        m_gates.erase(gate);
+        if (known) m_gates.erase(gate);
         return true;
     }
     return false;

@@ -101,6 +101,8 @@ namespace XrrPdaSync
     void send_stash_add      (XrrHost& host, u32 server_id, pcstr spot_type, pcstr section,
                               float x, float y, float z, u32 lvid, u16 gvid,
                               const xr_vector<XrrNewsPart>& hint_parts);
+    // For one player whose squad no longer shares the mark. The stash itself stays.
+    void send_stash_hidden   (HSteamNetConnection conn, u32 server_id, pcstr spot_type);
     void send_stash_remove   (XrrHost& host, u32 server_id, pcstr spot_type,
                               pcstr item_section = nullptr);
     void send_spot_hint      (XrrHost& host, u32 server_id, pcstr spot_type,

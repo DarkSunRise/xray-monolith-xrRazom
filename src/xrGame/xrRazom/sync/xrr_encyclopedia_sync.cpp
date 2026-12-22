@@ -5,6 +5,7 @@
 #include "../net/xrr_dispatch_ctx.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_lua_call.h"
+#include "../server/xrr_server_hooks.h"
 #include "xrr_lua_string_list.h"
 
 namespace XrrEncyclopediaSync
@@ -32,7 +33,7 @@ void send_unlocked(pcstr section, HSteamNetConnection originator)
     XrrWriter writer;
     writer.w_u16(1);          // count
     writer.w_str(section);
-    xrr_send_any(XrrMsgType::ENCYCLOPEDIA_UNLOCKED, writer.buf, originator);
+    xrr_squad_send_any(XrrMsgType::ENCYCLOPEDIA_UNLOCKED, writer.buf, originator);
 }
 
 static void apply_unlocked(lua_State* L, const XrrStrView& section)

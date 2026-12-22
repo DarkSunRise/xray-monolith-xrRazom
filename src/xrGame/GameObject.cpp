@@ -25,6 +25,7 @@
 #include "script_callback_ex.h"
 #include "xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
 #include "xrRazom/bridge/xrr_bridge_world.h"  // xrRazom
+#include "xrRazom/core/xrr_server_mode.h"
 #include "../xrphysics/MathUtils.h"
 #include "game_cl_base_weapon_usage_statistic.h"
 #include "game_cl_mp.h"
@@ -1402,6 +1403,12 @@ void CGameObject::OnChangeVisual()
 bool CGameObject::shedule_Needed()
 {
 	return (!getDestroy());
+}
+
+float CGameObject::shedule_Scale()
+{
+	const float distance = inherited::shedule_Scale() * 200.f;
+	return (xrr_server_mode() ? xrr_nearest_actor_distance(Position(), distance) : distance) / 200.f;
 }
 
 void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)

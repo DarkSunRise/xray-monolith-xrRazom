@@ -1014,6 +1014,7 @@ bool XrrNetManager::service_session_lifecycle(lua_State* L)
 
         Msg("[xrRazom] session lost — running end_session on main thread (reason: %s)", close_reason.c_str());
         end_session();
+        if (xrr_client_on_lost(close_reason.c_str())) return false;
 
         // m_pending_error is the only channel to a peer still at the menu. Mid-game, a
         // close the host named with a string-table token says why; anything else is

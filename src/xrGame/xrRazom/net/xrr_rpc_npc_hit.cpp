@@ -8,6 +8,7 @@
 #include "../core/xrr_buf.h"
 #include "../core/xrr_hit_wire.h"
 #include "../core/xrr_engine_bridge.h"
+#include "../server/xrr_server_hooks.h"
 #include "../sync/xrr_relation_sync.h"
 #include "Level.h"
 #include "entity_alive.h"
@@ -242,7 +243,7 @@ void xrr_handle_peer_actor_hit_up(XrrUp& up)
     if (!up.rd.good()) return;
 
     // The host sits on every PvP path, so its cvar is the whole friendly-fire rule.
-    if (!xrr_friendly_fire()) return;
+    if (!xrr_friendly_fire() || xrr_squad_spares(up.sender, target_netid)) return;
 
     if (target_netid != up.host.net.get_my_snetid())
     {

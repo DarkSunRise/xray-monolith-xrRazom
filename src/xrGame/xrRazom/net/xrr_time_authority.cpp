@@ -7,6 +7,7 @@
 #include "xrr_time_authority.h"
 #include "../core/xrr_engine_bridge.h"
 #include "../core/xrr_lifetime.h"
+#include "../core/xrr_server_mode.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_time_manager.h"
@@ -185,7 +186,7 @@ bool xrr_device_time_factor_blocked(float requested)
 bool xrr_time_advance_host_apply(u32 sender_conn, u16 minutes, u8 reason)
 {
     XrrHost* host = xrr_host();
-    if (!host)
+    if (!host || xrr_server_online())  // the clock of a lasting world is not one player's
         return false;
     const bool known_reason =
         reason == XRR_TIME_ADV_FAST_TRAVEL || reason == XRR_TIME_ADV_WAIT_ITEM;

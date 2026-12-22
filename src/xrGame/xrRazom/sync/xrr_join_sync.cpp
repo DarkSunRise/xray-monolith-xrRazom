@@ -66,7 +66,7 @@ void info_portions(HSteamNetConnection conn, u64 netid)
     xr_vector<const char*> names;
     names.reserve(portions->size());
     for (const auto& portion : *portions)
-        if (!xrr::infofilter::is_local(portion.c_str()))
+        if (!xrr::infofilter::is_local(portion.c_str()) && xrr_squad_sees_info(netid, portion.c_str()))
             names.push_back(portion.c_str());
     if (names.empty()) return;
 
@@ -198,7 +198,7 @@ void tasks(HSteamNetConnection conn, u64 netid, lua_State* L)
             // The engine task registry, not the Lua entry's .t, which stays nil after a
             // host save-load until the binder's first tick. It also skips repeat-timeout
             // entries, whose Lua record outlives the engine task.
-            if (task_id && !xrr_task_is_local(task_id) && xrr_squad_shares(netid, xrr_squad_task_owner(task_id))
+            if (task_id && !xrr_task_is_local(task_id)
                 && Level().GameTaskManager().HasGameTask(task_id, true))
             {
                 lua_getfield(L, -1, "task_giver_id");

@@ -25,6 +25,7 @@
 #include "game_graph.h"
 #include "level_graph.h"
 #include "game_level_cross_table.h"
+#include "xrRazom/server/xrr_server_hooks.h" // xrRazom
 
 #include <luabind/iterator_policy.hpp>
 #include <luabind/iterator_pair_policy.hpp>
@@ -418,7 +419,7 @@ bool has_info(const CALifeSimulator* self, const ALife::_OBJECT_ID& id, LPCSTR i
 	if (std::find_if(known_info->begin(), known_info->end(), CFindByIDPred(has_info)) == known_info->end())
 		return (false);
 
-	return (true);
+	return (xrr_squad_has_info(id, info_id)); // xrRazom
 }
 
 bool dont_has_info(const CALifeSimulator* self, const ALife::_OBJECT_ID& id, LPCSTR info_id)

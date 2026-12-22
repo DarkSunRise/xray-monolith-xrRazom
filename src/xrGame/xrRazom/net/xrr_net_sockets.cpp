@@ -48,7 +48,7 @@ bool XrrServer::open_listen_socket_ip(u16 port,
     SteamNetworkingIPAddr localAddr;
     localAddr.Clear();
     localAddr.m_port = port;
-    if (xrr_server_benchmark())
+    if (xrr_server_benchmark() || xrr_server_has_flag("-s3_loopback"))
     {
         localAddr.SetIPv4(0x7f000001u, port);
         Msg("[s3bench] loopback 127.0.0.1:%u", unsigned(port));

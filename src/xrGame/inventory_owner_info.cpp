@@ -7,6 +7,7 @@
 #include "InventoryOwner.h"
 #include "Actor.h"
 #include "xrRazom/bridge/xrr_bridge_social.h"  // xrRazom
+#include "xrRazom/server/xrr_server_hooks.h"  // xrRazom
 #include "GameObject.h"
 #include "xrMessages.h"
 #include "ai_space.h"
@@ -104,6 +105,8 @@ void CInventoryOwner::TransferInfo(shared_str info_id, bool add_info) const
 	// xrRazom
 	if (xrr_npc_info_write_blocked(pThisObject->ID(), info_id.c_str()))
 		return;
+	if (xrr_squad_transfer_info(*this, info_id, add_info))
+		return;
 
 	//отправляем от нашему PDA пакет информации с номером
 	NET_Packet P;
@@ -138,7 +141,7 @@ bool CInventoryOwner::HasInfo(shared_str info_id) const
 	if (std::find_if(known_info->begin(), known_info->end(), CFindByIDPred(info_id)) == known_info->end())
 		return false;
 
-	return true;
+	return xrr_squad_has_info(object_id(), info_id.c_str()); // xrRazom
 }
 
 /*

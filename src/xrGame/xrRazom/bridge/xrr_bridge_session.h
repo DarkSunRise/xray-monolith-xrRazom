@@ -40,6 +40,9 @@ void xrr_on_world_pass_end();
 
 void xrr_script_register(lua_State* L);
 
+// A dedicated server of one map, which players leave one by one. With players on it, the level stays.
+bool xrr_level_is_kept();
+
 // Host in a session: true = abort the transition, a peer is still loading. Ahead of the
 // on_before_change_level hook, which would already have moved and broadcast fixtures.
 bool xrr_level_change_refused();

@@ -3,6 +3,7 @@
 #include "xrr_route_sync.h"
 #include "../net/xrr_send.h"
 #include "../net/xrr_dispatch_ctx.h"
+#include "../server/xrr_server_hooks.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_lua_call.h"
 
@@ -93,7 +94,7 @@ void send_opened(pcstr map1, pcstr map2, bool no_msg, HSteamNetConnection origin
     writer.w_str(map1);
     writer.w_str(map2);
     writer.w_bool(no_msg);
-    xrr_send_any(XrrMsgType::ROUTE_OPENED, writer.buf, originator);
+    xrr_squad_send_any(XrrMsgType::ROUTE_OPENED, writer.buf, originator);
 }
 
 // XrrStrView points into the inbound packet: valid for this frame only.
@@ -120,6 +121,7 @@ static void apply_opened(XrrReader& rd, lua_State* L, u16 count, xr_vector<Opene
 
 void handle_opened(XrrUp& up)
 {
+    if (xrr_server_ingame()) return xrr_squad_relay(up);  // the road belongs to the player's squad
     const u16 count = up.rd.r_u16();
     if (count == 0) return;
 

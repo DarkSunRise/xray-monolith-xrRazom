@@ -5,6 +5,7 @@
 #include "../net/xrr_dispatch_ctx.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_lua_call.h"
+#include "../server/xrr_server_hooks.h"
 #include "xrr_lua_string_list.h"
 
 // Set during a remote apply, so the earn hook it fires doesn't re-send.
@@ -51,7 +52,7 @@ void send_earned(pcstr name, HSteamNetConnection originator)
     XrrWriter writer;
     writer.w_u16(1);
     writer.w_str(name);
-    xrr_send_any(XrrMsgType::ACHIEVEMENT_EARNED, writer.buf, originator);
+    xrr_squad_send_any(XrrMsgType::ACHIEVEMENT_EARNED, writer.buf, originator);
 }
 
 static void apply_earned(XrrReader& rd, lua_State* L, u16 count, const char* fn,

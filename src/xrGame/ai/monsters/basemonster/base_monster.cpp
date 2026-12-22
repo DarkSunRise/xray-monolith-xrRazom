@@ -44,6 +44,7 @@
 #include "../anti_aim_ability.h"
 #include "../../../xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
 #include "../../../xrRazom/bridge/xrr_bridge_creatures.h"  // xrRazom
+#include "../../../xrRazom/bridge/xrr_bridge_world.h"  // xrRazom
 
 #include "script_hit.h"
 #include "../../xrServerEntities/script_engine.h"
@@ -634,7 +635,7 @@ void CBaseMonster::set_state_sound(u32 type, bool once)
 			case MonsterSound::eMonsterSoundIdle:
 				// check distance to actor
 
-				if (Actor()->Position().distance_to(Position()) > db().m_fDistantIdleSndRange)
+				if (xrr_nearest_actor_distance(Position(), Actor()->Position().distance_to(Position())) > db().m_fDistantIdleSndRange)
 				{
 					delay = u32(float(db().m_dwDistantIdleSndDelay) * _sqrt(float(objects_count)));
 					type = MonsterSound::eMonsterSoundIdleDistant;

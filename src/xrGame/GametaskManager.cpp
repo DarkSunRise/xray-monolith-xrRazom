@@ -81,12 +81,27 @@ vGameTasks& CGameTaskManager::GetGameTasks()
 	return *m_gametasks;
 }
 
+void CGameTaskManager::SelectJournal(u16 id)
+{
+	m_gametasks_wrapper->registry().init(id);
+	ResetStorage();
+}
+
 CGameTask* CGameTaskManager::HasGameTask(const shared_str& id, bool only_inprocess)
 {
 	FindTaskByID key(id, only_inprocess);
 	vGameTasks_it it = std::find_if(GetGameTasks().begin(), GetGameTasks().end(), key);
 	if (it != GetGameTasks().end())
 		return (*it).game_task;
+
+	// xrRazom: a squad also sees the world's own tasks.
+	vGameTasks& world = m_gametasks_wrapper->registry().objects(0);
+	if (&world != m_gametasks)
+	{
+		it = std::find_if(world.begin(), world.end(), key);
+		if (it != world.end())
+			return (*it).game_task;
+	}
 
 	return 0;
 }

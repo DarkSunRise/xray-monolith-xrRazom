@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "pch_script.h"
 #include "xrr_server_hooks.h"
+#include "xrr_squad_journal.h"
+#include "xrr_squad_progress.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_lifetime.h"
 #include "../core/xrr_lua_call.h"
@@ -11,6 +13,7 @@
 #include "../net/xrr_send.h"
 #include "../player/xrr_player_manager.h"
 #include "../sync/xrr_map_mark_sync.h"
+#include "GameTaskManager.h"
 #include "Level.h"
 #include "map_location.h"
 #include "map_manager.h"
@@ -29,13 +32,6 @@ namespace {
 using Members = std::unordered_map<u64, u32>;  // netid -> squad
 XrrPerSession<Members>                 s_members;
 XrrPerSession<std::unordered_set<u64>> s_mates;
-
-struct Tasks
-{
-    std::unordered_map<std::string, u64> owners;  // the script module saves them with the world
-    u64 scope = 0;
-};
-XrrPerSession<Tasks> s_tasks;
 
 u32 squad_of(const Members& members, u64 netid)
 {
@@ -72,6 +68,16 @@ bool xrr_squad_shares(u64 first, u64 second)
     return !xrr_server_ingame() || !first || !second || same_squad(*s_members, first, second);
 }
 
+xr_vector<u64> xrr_squad_members(u64 netid)
+{
+    xr_vector<u64> result(1, netid);
+    const u32 squad = squad_of(*s_members, netid);
+    if (squad)
+        for (const auto& member : *s_members)
+            if (member.second == squad && member.first != netid) result.push_back(member.first);
+    return result;
+}
+
 bool xrr_squad_mate(u64 netid)
 {
     return !xrr_client_ingame() || s_mates->count(netid);
@@ -90,42 +96,19 @@ bool xrr_squad_send(XrrHost& host, u64 owner, HSteamNetConnection except, XrrMsg
     return ok;
 }
 
+bool xrr_squad_send_any(XrrMsgType type, const xr_vector<u8>& payload, HSteamNetConnection originator)
+{
+    XrrHost* host = xrr_host();
+    return host ? xrr_squad_send(*host, xrr_squad_scope(), originator, type, payload)
+                : xrr_send_any(type, payload, originator);
+}
+
 void xrr_squad_relay(XrrUp& up)
 {
     if (!xrr_server_ingame()) return xrr_relay(up.host, up.conn, up.raw);
     xr_vector<u8> payload;
     payload.assign(up.raw.begin() + 1, up.raw.end());  // after the type byte
     xrr_squad_send(up.host, up.sender, up.conn, static_cast<XrrMsgType>(up.raw[0]), payload);
-}
-
-u64 xrr_squad_task_owner(pcstr task)
-{
-    // Rewards also use names that are no task, such as "restrictor".
-    const auto it = s_tasks->owners.find(task ? task : "");
-    return it == s_tasks->owners.end() ? s_tasks->scope : it->second;
-}
-
-bool xrr_squad_may_close_task(const XrrUp& up)
-{
-    if (!xrr_server_ingame()) return true;
-    XrrReader rd = up.rd;
-    rd.r_u64();  // sender, already known from the connection
-    const XrrStrView task = rd.r_str();
-    if (!rd.good()) return false;
-    const std::string id(task.ptr, task.len);
-    if (xrr_squad_shares(up.sender, xrr_squad_task_owner(id.c_str()))) return true;
-    Msg("[s3server] task %s of another squad, request ignored", id.c_str());
-    return false;
-}
-
-u64 xrr_squad_scope()
-{
-    return s_tasks->scope;
-}
-
-bool xrr_squad_in_scope(u64 netid)
-{
-    return xrr_squad_shares(netid, s_tasks->scope);
 }
 
 // Lua: XrrSquad().
@@ -146,6 +129,7 @@ static bool squad_load(XrrSquadFacade*, pcstr text)
         if (!netid || !squad || !after.emplace(netid, squad).second) return false;
     if (!in.eof()) return false;
 
+    const XrrSquadSeen seen = xrr_squad_seen(*host);
     const Members before = std::move(*s_members);
     *s_members = std::move(after);
     std::set<u32> changed;
@@ -162,6 +146,7 @@ static bool squad_load(XrrSquadFacade*, pcstr text)
         if (!peer.departing && peer.ready() &&
             (changed.count(squad_of(before, peer.netid)) || changed.count(squad_of(*s_members, peer.netid))))
             resync(*host, before, peer);
+    xrr_squad_send_changes(*host, seen);
     return true;
 }
 
@@ -182,16 +167,30 @@ static void squad_set_mates(XrrSquadFacade*, pcstr text)
     }
 }
 
-// Server: a decimal netid, "0" for the world.
-static void squad_set_task_owner(XrrSquadFacade*, pcstr task, pcstr netid)
+// Server: whose journal is in place, a decimal netid and its list of tasks. "0" is the world.
+static void squad_set_scope(XrrSquadFacade*, pcstr netid, u32 journal)
 {
-    if (xrr_server_ingame() && task && netid) s_tasks->owners[task] = xrr_str_to_u64(netid);
+    if (xrr_server_ingame() && netid) xrr_squad_set_scope(xrr_str_to_u64(netid), static_cast<u16>(journal));
 }
 
-static void squad_set_scope(XrrSquadFacade*, pcstr netid)
+static void squad_move_task(XrrSquadFacade*, pcstr task, u32 from, u32 to)
 {
-    if (xrr_server_ingame() && netid) s_tasks->scope = xrr_str_to_u64(netid);
+    if (xrr_server_ingame() && task) xrr_squad_move_task(task, static_cast<u16>(from), static_cast<u16>(to));
 }
+
+// Server: looks at the tasks in place. The engine itself only looks at the world's.
+static void squad_update_tasks(XrrSquadFacade*)
+{
+    if (xrr_server_ingame()) Level().GameTaskManager().UpdateTasks();
+}
+
+static pcstr squad_save_progress(XrrSquadFacade*)
+{
+    static std::string text;  // luabind copies it
+    text = xrr_squad_save_progress();
+    return text.c_str();
+}
+static void squad_load_progress(XrrSquadFacade*, pcstr text) { xrr_squad_load_progress(text); }
 
 // Client: is another player's ping or followed target on this player's map.
 static bool has_point(pcstr netid, u8 kind)
@@ -208,8 +207,11 @@ void xrr_squad_script_register(lua_State* L)
         class_<XrrSquadFacade>("XrrSquadType")
             .def("Load",     &squad_load)
             .def("SetMates", &squad_set_mates)
-            .def("SetTaskOwner", &squad_set_task_owner)
             .def("SetScope",     &squad_set_scope)
+            .def("MoveTask",     &squad_move_task)
+            .def("UpdateTasks",  &squad_update_tasks)
+            .def("SaveProgress", &squad_save_progress)
+            .def("LoadProgress", &squad_load_progress)
             .def("ShowsPing",    &squad_shows_ping)
             .def("ShowsTarget",  &squad_shows_target),
         def("XrrSquad", &lua_XrrSquad)

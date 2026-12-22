@@ -9,6 +9,7 @@
 #include "../core/xrr_engine_bridge.h"
 #include "../core/xrr_id_space.h"
 #include "../core/xrr_server_mode.h"
+#include "../server/xrr_server_hooks.h"
 #include "../sync/xrr_possession.h"
 #include "../sync/xrr_world_seed.h"
 #include "../sync/xrr_world_rows.h"
@@ -159,7 +160,10 @@ bool xrr_level_send_world_create(XrrHost& host, u64 peer_netid, pcstr level_name
     for (const auto& info : host.net.get_player_manager()->peers())
         if (info.netid == peer_netid)
         {
-            xrr_send_actor_snapshot(info.conn, peer_netid, ai().script_engine().lua());
+            const HSteamNetConnection conn = info.conn;  // the next line sends to others, who may drop out
+            xrr_squad_arrive(host, peer_netid);
+            XrrSquadScope scope(peer_netid);
+            xrr_send_actor_snapshot(conn, peer_netid, ai().script_engine().lua());
             break;
         }
 

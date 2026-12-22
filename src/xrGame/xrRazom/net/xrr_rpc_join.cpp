@@ -15,6 +15,7 @@
 #include "../core/xrr_buf.h"
 #include "../core/xrr_engine_bridge.h"
 #include "../core/xrr_server_mode.h"
+#include "../server/xrr_server_hooks.h"
 #include "../player/xrr_peer_data.h"
 #include "../player/xrr_peer_proxy.h"
 #include "../player/xrr_player_manager.h"
@@ -271,7 +272,7 @@ static void send_info_portion(XrrNetManager* mgr, pcstr name,
     XrrWriter writer;
     writer.w_u16(1);
     writer.w_str(name);
-    xrr_send_any(XrrMsgType::JOIN_INFO_PORTIONS, writer.buf, originator);
+    xrr_squad_send_any(XrrMsgType::JOIN_INFO_PORTIONS, writer.buf, originator);
 }
 
 static void send_info_portion_disabled(XrrNetManager* mgr, pcstr name,
@@ -286,7 +287,7 @@ static void send_info_portion_disabled(XrrNetManager* mgr, pcstr name,
     XrrWriter writer;
     writer.w_u16(1);
     writer.w_str(name);
-    xrr_send_any(XrrMsgType::INFO_PORTION_DISABLE, writer.buf, originator);
+    xrr_squad_send_any(XrrMsgType::INFO_PORTION_DISABLE, writer.buf, originator);
 }
 
 static void xrr_on_actor_info_portion(const char* info_id)
@@ -1355,14 +1356,14 @@ static void handle_peer_live(XrrUp& up)
 
 static void handle_peer_level_request(XrrUp& up)
 {
-    // Independent maps never inject a peer's M_CHANGE_LEVEL into the whole world.
-    if (xrr_server_ingame()) return;
     XrrReader& rd = up.rd;
     u16     gvid = rd.r_u16();
     u32     lvid = rd.r_u32();
     const Fvector pos    = rd.r_vec3();
     const Fvector angles = rd.r_vec3();
     if (!rd.good()) return;
+    // Independent maps never inject a peer's M_CHANGE_LEVEL into the whole world.
+    if (xrr_server_ingame()) return xrr_server_on_level_request(up, gvid, pos);
     if (xrr_level_handle_peer_request(up.host, gvid, lvid, pos, angles, up.sender))
     {
         // Not to the requester: its LOAD_LEVEL is already out, so the

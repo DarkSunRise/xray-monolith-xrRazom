@@ -431,6 +431,7 @@ void xrr_send_hello(HSteamNetConnection conn, u64 snetid, pcstr nickname)
     writer.w_u32(XrrPstorEssentials::sections_crc());  // task ltx is outside pSettings
     writer.w_u32(xrr_local_spawn_fingerprint());
     xrr_write_config_manifest(writer);  // ~tens of KB
+    xrr_client_write_account(writer);
     XrrRpcDispatcher::send_reliable(conn, XrrMsgType::HELLO, writer.buf);
 }
 
@@ -513,6 +514,7 @@ static void answer_hello(lua_State* L, HSteamNetConnection conn,
     u32        spawn_hash = rd.r_u32();
     xr_vector<XrrCfgFileEntry> peer_manifest;
     const bool manifest_ok = xrr_read_config_manifest(rd, peer_manifest);
+    const xr_string account = xrr_server_read_account(rd);
     (void)caps;
 
     if (!rd.good() || !manifest_ok)
@@ -614,13 +616,14 @@ static void answer_hello(lua_State* L, HSteamNetConnection conn,
     {
         if (info.netid == peer_id)
         {
+            if (xrr_server_hold_returning(XrrRawMessage{ conn, raw }, peer_id)) return;
             Msg("[xrRazom] HELLO from already-known peer %llu (%s) — ignored", peer_id, nick_str.c_str());
             return;
         }
     }
 
-    // max_players does not count the host.
-    const int cap = mgr.max_players();
+    // max_players does not count the host. A lasting world checks it after the login.
+    const int cap = xrr_server_online() ? 0 : mgr.max_players();
     if (cap > 0 && static_cast<int>(players.peers().size()) >= cap)
     {
         Msg("[xrRazom] HELLO rejected: session full (%d peers, max_players=%d)",
@@ -659,7 +662,7 @@ static void answer_hello(lua_State* L, HSteamNetConnection conn,
 
     // The wire length shows a name that the string type would have cut at a NUL.
     if (xrr_server_mode() && !xrr_server_admit_hello(mgr, XrrRawMessage{ conn, raw }, peer_id, nick_str,
-                                                     std::strlen(nick_str.c_str()) == nickname.len))
+                                                     std::strlen(nick_str.c_str()) == nickname.len, account))
         return;
     players.add_peer(peer_id, conn, nick_str.c_str());
     mgr.peer_db().ensure(nick_str.c_str(), peer_id);

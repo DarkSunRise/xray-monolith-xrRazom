@@ -45,5 +45,6 @@ public:
 	void MapLocationRelcase(CMapLocation* ml);
 
 	void ResetStorage() { m_gametasks = NULL; };
+	void SelectJournal(u16 id); // xrRazom: a list of tasks for every squad; 0 is the actor's
 	void DumpTasks();
 };

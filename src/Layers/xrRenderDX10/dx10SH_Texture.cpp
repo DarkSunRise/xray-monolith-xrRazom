@@ -7,6 +7,7 @@ void fix_texture_name(LPSTR fn);
 
 #ifndef _EDITOR
 #include "../../xrEngine/render.h"
+#include "../../xrGame/xrRazom/core/xrr_server_mode.h"
 #endif
 
 #include "../../xrEngine/tntQAVI.h"
@@ -549,6 +550,15 @@ void CTexture::Load()
 	}
 
 	Preload();
+
+	// xrRazom: the dedicated server never looks at a picture. Its material and bump names are enough.
+	if (xrr_server_mode())
+	{
+		PostLoad();
+		flags.bLoading = false;
+		flags.bLoaded = true;
+		return;
+	}
 
 	bool bCreateView = true;
 

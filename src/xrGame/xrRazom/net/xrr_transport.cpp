@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "xrr_transport.h"
+#include "../core/xrr_server_mode.h"
 
 // Only here: steam_api.h carries the inline SteamAPI_Init wrapper and its
 // interface-version check.
@@ -164,19 +165,22 @@ bool init()
 {
     if (g_mode != Mode::None) return true;
 
-    SteamErrMsg               steam_err{};
-    const ESteamAPIInitResult steam_res = SteamAPI_InitEx(&steam_err);
-    if (steam_res == k_ESteamAPIInitResult_OK)
+    if (!xrr_direct_only())
     {
-        g_mode = Mode::Steam;
-        Msg("[xrRazom] transport=Steam (steam_api64.dll, full P2P/SDR/Friends)");
-        start_pump();
-        return true;
-    }
+        SteamErrMsg               steam_err{};
+        const ESteamAPIInitResult steam_res = SteamAPI_InitEx(&steam_err);
+        if (steam_res == k_ESteamAPIInitResult_OK)
+        {
+            g_mode = Mode::Steam;
+            Msg("[xrRazom] transport=Steam (steam_api64.dll, full P2P/SDR/Friends)");
+            start_pump();
+            return true;
+        }
 
-    Msg("[xrRazom] SteamAPI_Init failed (%s): %s", steam_init_result_name(steam_res), steam_err);
-    log_steam_appid_context();
-    Msg("[xrRazom] falling back to standalone GameNetworkingSockets");
+        Msg("[xrRazom] SteamAPI_Init failed (%s): %s", steam_init_result_name(steam_res), steam_err);
+        log_steam_appid_context();
+        Msg("[xrRazom] falling back to standalone GameNetworkingSockets");
+    }
 
     SteamNetworkingErrMsg err{};
     if (!GameNetworkingSockets_Init(nullptr, err))

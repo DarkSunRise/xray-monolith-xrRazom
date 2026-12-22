@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "pch_script.h"
 #include "xrr_server_hooks.h"
+#include "xrr_squad_progress.h"
 #include "../ai/xrr_ai_flags.h"
 #include "../core/xrr_bench_phases.h"
 #include "../core/xrr_engine_bridge.h"
@@ -14,8 +15,10 @@
 #include "../net/xrr_world_entry.h"
 #include "../player/xrr_peer_proxy.h"
 #include "../player/xrr_player_manager.h"
+#include "../sync/xrr_entity_release.h"
 #include "Actor.h"
 #include "Level.h"
+#include <unordered_map>
 #include <unordered_set>
 
 // Network dispatch remains on the frame pump while the simulation timer is paused.
@@ -23,6 +26,46 @@
 namespace {
 bool server_idle = false;
 u32 server_poll_at = 0;
+}
+
+// Item numbers come from the clients. A transfer can be half reported, and a client
+// can name an item that is not its own. The coordinator refuses such a roster.
+void xrr_server_settle_items(XrrNetManager& mgr)
+{
+    if (!xrr_server_travel()) return;
+    const auto holds = [&mgr](const PeerPlayerData& record, u32 id)
+    {
+        if (!record.connected) return true;  // reserved for the character since it left
+        const CSE_Abstract* entity = id < u16(-1) ? xrr_server_entity(u16(id)) : nullptr;
+        const u16 avatar = mgr.dummies().avatar_id(record.netid);
+        return entity && avatar != u16(-1) && entity->ID_Parent == avatar;
+    };
+    std::unordered_map<u32, PeerPlayerData*> owners;
+    for (auto& it : mgr.peer_db())
+    {
+        PeerPlayerData& record = it.second;
+        for (auto item = record.inventory.begin(); item != record.inventory.end();)
+        {
+            const u32 id = item->first;
+            PeerPlayerData*& owner = owners.emplace(id, &record).first->second;
+            if (owner == &record)
+            {
+                ++item;
+                continue;
+            }
+            const bool take = !holds(*owner, id) && holds(record, id);
+            Msg("![s3server] item %u of two characters stays with %s", id,
+                (take ? record : *owner).nickname.c_str());
+            if (take)
+            {
+                owner->inventory.erase(id);
+                owner = &record;
+                ++item;
+            }
+            else
+                item = record.inventory.erase(item);
+        }
+    }
 }
 
 // Borrow live avatars only for the synchronous QA pass after the worker join.
@@ -129,6 +172,7 @@ void xrr_server_on_goodbye(lua_State* L, u64 netid, HSteamNetConnection conn)
     // The controller can now freeze the offline profile before another HELLO.
     // A transport failure never reaches this callback.
     if (!L || !xrr_server_ingame()) return;
+    if (XrrHost* host = xrr_host()) xrr_squad_leave(*host, netid);
     xrr_lua_push_u64_str(L, netid);
     xrr_lua_push_u64_str(L, conn);
     xrr_lua_call_safe(L, "OnS3TravelGoodbye", 2);

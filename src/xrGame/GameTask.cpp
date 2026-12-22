@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "GameTask.h"
+#include "xrRazom/core/xrr_server_mode.h"
 #include "ui/xrUIXmlParser.h"
 #include "encyclopedia_article.h"
 #include "map_location.h"
@@ -67,6 +68,10 @@ void CGameTask::OnArrived()
 
 void CGameTask::CreateMapLocation(bool on_load)
 {
+	// xrRazom: two squads may have the same task, and nobody looks at the server's map.
+	if (xrr_server_ingame())
+		return;
+
 	if (m_map_object_id == u16(-1) || m_map_location.size() == 0)
 	{
 		return;

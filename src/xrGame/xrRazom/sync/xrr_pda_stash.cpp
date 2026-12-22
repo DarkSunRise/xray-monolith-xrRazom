@@ -10,6 +10,7 @@
 #include "xrr_join_chunk.h"
 #include "../net/xrr_net_manager.h"
 #include "../net/xrr_net_rpc.h"
+#include "../server/xrr_server_hooks.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_lifetime.h"
 #include "xrr_pstor_serialize.h"
@@ -392,6 +393,7 @@ void emit_stash_join_bulk(HSteamNetConnection conn, u64 netid)
         const u32 host_id = kv.first;
         for (const auto& sv : kv.second)
         {
+            if (!xrr_squad_sees_spot(netid, host_id, sv.first.c_str())) continue;
             const StashMeta& meta = sv.second;
             chunker.next_entry();
             chunker.writer.w_u32(host_id);
@@ -448,7 +450,7 @@ namespace detail
 
         const u32 uid = static_cast<u32>(id);
         auto& slots = s_host_world->known[uid];
-        if (slots.count(spot_type)) return;
+        if (!xrr_squad_add_spot(uid, spot_type, slots.count(spot_type) != 0)) return;
 
         CSE_ALifeDynamicObject* se = nullptr;
         if (ai().get_alife())

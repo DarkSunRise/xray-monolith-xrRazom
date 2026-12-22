@@ -89,7 +89,7 @@ void xrr_pda_send_task_update(XrrHost& host, pcstr task, u32 giver_id, u16 stage
     writer.w_str(title ? title : "");
     writer.w_str(descr ? descr : "");
     write_task_pstor_family(writer, task);
-    xrr_squad_send(host, xrr_squad_task_owner(task), k_HSteamNetConnection_Invalid, XrrMsgType::TASK_UPDATE, writer.buf);
+    xrr_squad_send(host, xrr_squad_scope(), k_HSteamNetConnection_Invalid, XrrMsgType::TASK_UPDATE, writer.buf);
 }
 
 static void handle_task_update(XrrDown& down)
@@ -133,7 +133,7 @@ void xrr_pda_send_task_enemy_spot(XrrHost& host, pcstr task_id, bool show,
         writer.w_u32(anchor);
         XrrJoinSync::task_shadow_of(anchor).write(writer);
     }
-    xrr_squad_send(host, xrr_squad_task_owner(task_id), k_HSteamNetConnection_Invalid, XrrMsgType::TASK_ENEMY_SPOT, writer.buf);
+    xrr_squad_send(host, xrr_squad_scope(), k_HSteamNetConnection_Invalid, XrrMsgType::TASK_ENEMY_SPOT, writer.buf);
 }
 
 static void handle_task_enemy_spot(XrrDown& down)
@@ -170,7 +170,7 @@ void xrr_pda_send_forced_task_state(XrrNetManager* mgr, pcstr task_id, u8 state)
     writer.w_str(task_id);
     writer.w_u8(state);
     if (XrrHost* host = xrr_host())
-        xrr_squad_send(*host, xrr_squad_task_owner(task_id), k_HSteamNetConnection_Invalid, XrrMsgType::FORCED_TASK, writer.buf);
+        xrr_squad_send(*host, xrr_squad_scope(), k_HSteamNetConnection_Invalid, XrrMsgType::FORCED_TASK, writer.buf);
     else
         xrr_send_any(XrrMsgType::FORCED_TASK, writer.buf);
 }
@@ -404,7 +404,7 @@ void xrr_pda_send_quest_reward(XrrHost& host, pcstr task_id, s32 money,
     writer.w_str(task_id);
     writer.w_s32(money);
     writer.w_str(items_blob);
-    xrr_squad_send(host, xrr_squad_task_owner(task_id), k_HSteamNetConnection_Invalid, XrrMsgType::QUEST_REWARD, writer.buf);
+    xrr_squad_send(host, xrr_squad_scope(), k_HSteamNetConnection_Invalid, XrrMsgType::QUEST_REWARD, writer.buf);
 }
 
 static void handle_quest_list_request(XrrUp& up)
@@ -590,7 +590,7 @@ bool xrr_dispatch_pda_up(XrrMsgType type, XrrUp& up)
 {
     switch (type)
     {
-    case XrrMsgType::FORCED_TASK:          if (xrr_squad_may_close_task(up)) handle_forced_task(up.L, up.rd); return true;
+    case XrrMsgType::FORCED_TASK:          handle_forced_task(up.L, up.rd); return true;
     case XrrMsgType::MAP_SPOT_DELTA:       handle_map_spot_delta(up); return true;
     case XrrMsgType::MAP_MARK:             xrr_map_mark_receive(up); return true;
     case XrrMsgType::PEER_STASH_DEPLOY:    handle_peer_stash_deploy(up); return true;

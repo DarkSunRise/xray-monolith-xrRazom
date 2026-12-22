@@ -272,9 +272,19 @@ namespace
 	}
 }
 
+// A server and a hidden test client end at once, so that whoever started them can tell.
+static bool nobody_watches()
+{
+	static const bool result = strstr(GetCommandLine(), "-s3_server") || strstr(GetCommandLine(), "-s3_hidden");
+	return result;
+}
+
 // Modal error window with selectable text and a Copy button; text must use \r\n line breaks.
 static void show_fatal_window(LPCSTR title, LPCSTR text)
 {
+	if (nobody_watches())
+		return;
+
 	ClipCursor(nullptr);
 	while (ShowCursor(TRUE) < 0) {}
 
@@ -964,6 +974,9 @@ LONG WINAPI UnhandledFilter(_EXCEPTION_POINTERS* pExceptionInfo)
 
     if (IsDebuggerPresent())
         DebugBreak();
+
+	if (nobody_watches())
+		TerminateProcess(GetCurrentProcess(), 1);
 
 	ShowCursor(true);
 	ShowWindow(GetActiveWindow(), SW_FORCEMINIMIZE);

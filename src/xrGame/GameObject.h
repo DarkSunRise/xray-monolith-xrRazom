@@ -203,6 +203,7 @@ public:
 
 	virtual void shedule_Update(u32 dt);
 	virtual bool shedule_Needed();
+	virtual float shedule_Scale();	// xrRazom: a dedicated server has no camera to be near to
 
 	virtual void renderable_Render(IDSGraphManager* DM);
 	virtual void RenderAttachments(IDSGraphManager* DM);

@@ -1364,6 +1364,7 @@ static void dispatch_item_intent_down(XrrDown& down)
 
 static void dispatch_up(XrrMsgType type, XrrUp& up)
 {
+    XrrSquadScope scope(type, up);
     if (type == XrrMsgType::ITEM_INTENT)
     {
         dispatch_item_intent_up(up);
