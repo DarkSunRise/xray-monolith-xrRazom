@@ -17,7 +17,7 @@ This is a trusted loopback prototype. Both servers run GAMMA and independent A-L
 | [Record format](../travel/roster.py) | Read v20 files, prepare a one-character file and compare inventories by item. Shared with the offline checkers. |
 | [Driver](../test/run_travel.py), [client script](../test/travel.lua) and [disposable PostgreSQL](postgres_lab.py) | Test only. Create the named QA characters, control process lifetime, inject a destination failure and observe both games. |
 
-The opt-in server flags are `-s3_server -s3_bench -s3_travel`. Only a new Garbage world gets `-s3_garbage` (train hangar). The coordinator starts both processes. Never start a travel save as an ordinary host. Admission on an ordinary host follows the original nickname policy.
+The opt-in server flags are `-s3_server -s3_bench -s3_travel`. The coordinator starts both processes. Never start a travel save as an ordinary host. Admission on an ordinary host follows the original nickname policy.
 
 ## In-game route
 
@@ -62,6 +62,8 @@ Choose one mode per fresh lab. Keep both loopback ports 28773 and 28774 free. Th
 | Mode | Behaviour |
 |---|---|
 | `--ingame` | Two hidden DX11 clients, there and back. On each map ask away from the exit, verify refusal, reposition the traveller into an actual exit and wait for the in-game route. On Garbage the traveller drops and picks up an item and fires. The driver compares the record item by item after each acceptance and after the final shutdown. The original processes stay alive. |
+| `--squad` | The short scenario. One map, two clients that form and leave a squad, with the same task, story and stashes as strangers and as a squad. |
+| `--outage` | Cordon is killed after a save, with a squad on it that has a task, story and a stash. The clients go through the menu into the restarted map. The story also crosses to Garbage and back. |
 | `--play` | One visible client. Choose a character and walk to an exit, in either direction and as often as you like. Use the displayed key if the normal transition does not fire. Exit the game to stop both worlds. No automated kit, movement or character checks. |
 | No switch | Cold travel and an extra reconnect. Start a fresh client process for each connection using the same directory. |
 | `--crash` | Cold travel with destination termination and retry before SQL acceptance. |
@@ -112,13 +114,30 @@ The look of the messages on screen was not checked in the game. Squads of three 
 
 ## Tasks, pings and targets on 22 December 2026
 
-The short scenario, two full clients on Cordon, with real deliveries for Sidorovich and Fanatic. The item to deliver was set by the test. The client took the task as the task board does and handed it in with the function of the giver's dialog. The dialog window itself was not opened. [Result](results/quests.json).
+The short scenario, two full clients on Cordon, with real deliveries for Sidorovich and Fanatic. The item to deliver was set by the test. The client took the task as the task board does and handed it in with the function of the giver's dialog. This build still had one journal for the whole map. The next section replaces that.
 
 - As strangers, one took a task. The other did not see it, could not take the same one, and an item in the other's pack did not count. Neither saw the other's ping or followed target.
 - As a squad, the task, ping and target appeared. One had the item, the other handed it in, and both were paid.
 - After leaving, the second task stayed with the player who took it. The former squadmate had the same item, kept it, and got no reward.
 
-The full travel run repeats this across maps: a task taken on Cordon is not in the journal on Garbage, is there again for its owner after the return, and for a squadmate who arrives while the owner is away. Afterwards the saved Cordon was started again and read the owner back.
+The full travel run repeated this across maps: a task taken on Cordon is not in the journal on Garbage, is there again for its owner after the return, and for a squadmate who arrives while the owner is away. Afterwards the saved Cordon was started again and read the owner back.
+
+## A journal, story and stashes per squad on 22 December 2026
+
+Two full clients on Cordon, the [short scenario](results/quests.json).
+
+- As strangers, both had Sidorovich's task at the same time, each at its own stage. One knew a story fact and had a stash marked, the other neither.
+- As a squad, the two tasks became one, and both knew the story and the stash. One had the item, the other handed it in, and both were paid.
+- After leaving, each kept what they had learned in the squad and lost sight of the rest. Both then did Fanatic's task separately and each was paid once. One of them handed it in through the talk window, with real key presses.
+- A courier's package went from the server to the player who took the task, and was taken back when it was cancelled. The server's own actor ended with nothing but its bolt.
+
+In the [outage scenario](results/outage.json) one squad member carried the story to Garbage, learned more there and came back. The other one, who had stayed, was told at once. Then Cordon was killed after a save. The game itself took both clients back to the menu, and they joined the restarted map without a new process. The task, its stage, story, stash, mark, squad, money and items were all there. They handed the task in, and one left for Garbage again.
+
+This run found that a restarted map could neither admit its characters nor hand them over: its gates were shut, and SQL still named the old process as the owner. The coordinator now does both. It also found that a crashed server waited behind an error window with its process alive, and that a returning player's story did not reach a squadmate.
+
+Pictures of the client showed the talk window, the invitation and the messages about a shared task as readable text, in English only. A magazine that a script had filled was not known to the server when it was killed, see above, so the outage check leaves it out for one client.
+
+What a task needs on another map still fails: the journal stays on the map where the task was taken.
 
 ## In-game crossing on 22 December 2026
 
@@ -151,4 +170,4 @@ The other client stayed in the same live Cordon session, moved 4.47 m by scripte
 
 ## Limits
 
-The lab runs two maps and two full clients. Several players can cross at once in any direction. Players who left the same map for the same destination move with one pair of saves. The crash scenario covers the loss of a prepared destination while the coordinator survives. The database is discarded when the driver exits. The two world checkpoints and the SQL decision do not share a transaction. Coordinator failure, source failure, and a crash after acceptance need durable reconciliation before unattended use. Database ownership fences the coordinator's writes. The engine trusts local gate commands and still uses xrRazom's client reports. World time, NPCs, persistent loot, quests and stashes remain separate. An item is identified only within one record. Account verification is follow-up work.
+The lab runs two maps and two full clients. Several players can cross at once in any direction. Players who left the same map for the same destination move with one pair of saves. The crash scenarios cover the loss of a prepared destination and of a map with players on it, while the coordinator survives and no crossing is under way. Whatever happened after the last save of a lost map is gone. The database is discarded when the driver exits. The two world checkpoints and the SQL decision do not share a transaction. Coordinator failure, the loss of a source during a crossing, and a crash after acceptance need durable reconciliation before unattended use. Database ownership fences the coordinator's writes. The engine trusts local gate commands and still uses xrRazom's client reports. World time, NPCs, persistent loot, journals and the contents of stashes remain separate. Story progress travels with the character. An item is identified only within one record. Account verification is follow-up work.

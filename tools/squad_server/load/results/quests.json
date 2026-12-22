@@ -6,5 +6,9 @@
   "pings_and_targets_by_squad": true,
   "task_and_reward_by_squad": true,
   "items_only_from_squad": true,
-  "task_left_with_owner": true
+  "task_left_with_owner": true,
+  "same_task_for_strangers": true,
+  "progress_and_stashes_by_squad": true,
+  "package_given_to_courier": true,
+  "server_actor_empty": true
 }

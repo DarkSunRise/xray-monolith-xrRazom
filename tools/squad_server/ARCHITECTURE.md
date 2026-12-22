@@ -10,20 +10,54 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Frame loop](../../src/xrEngine/xrr_server_frame.cpp) | Ticks without rendering, pacing, counters | Players |
 | [World controller](modxml_squad_server.script) | Boot, save, idle and stop of one map | Travel rules |
 | [Travel, host half](s3_travel_host.script) and [client half](modxml_s3_travel.script) | One player's request at an exit and the reconnect | Databases, the other players |
-| Quests, [host half](s3_quest_host.script), [client half](modxml_s3_quest.script) and the same engine filter | Whose task it is, and whom a script works for right now | How a task is generated or checked |
+| Journals, [scripts](s3_journal_host.script) and [engine half](../../src/xrGame/xrRazom/server/xrr_squad_journal.cpp) | A journal per squad, and for whom a script works right now | How a task is generated or checked |
+| [Progress](../../src/xrGame/xrRazom/server/xrr_squad_progress.cpp) | Who knows which info portion and which stash spot | What an info portion means |
+| [Items](s3_items_host.script) | What the server's own actor was given, and whose it is | Tasks |
+| [The world's own life](s3_world_host.script) | That spawns, corpses, loot and emissions look at the players, not at the server's own actor | Squads, tasks |
+| [Local work](s3_tasks_host.script) | That a map only offers tasks within itself | How a task picks its target |
+| Quests, [host half](s3_quest_host.script) and [client half](modxml_s3_quest.script) | News to the players about their tasks | Everything else |
 | Squads, [host half](s3_squad_host.script), [client half](modxml_s3_squad.script) and [engine filter](../../src/xrGame/xrRazom/server/xrr_squads.cpp) | Invitations between two players of a map, and who is shown to whom | Databases, other maps |
+| [Roads](s3_roads.script) | Which roads a character knows, in a variable of its profile. A new one reaches the squadmates on the same map | Exits, other maps |
+| [Unlocks](s3_unlocks_host.script) | Which achievements and PDA articles a character has, in its profile. A new one reaches the squadmates on the same map | What an achievement gives |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
 | [Coordinator](travel/coordinator.py) | Which character may enter which map, and when. Passes squad changes to every map | Record format, SQL |
 | [Roster](travel/roster.py) | The v20 record format | Processes |
 | [Store](travel/store.py), [schema](travel/schema.sql) | One owner per character, slots, decisions, squad membership | Files, processes |
 
-The split between a map process, the coordinator and the store is sound: adding a map means attaching another `Host`. The tests replace either side with a fake.
+| [Online world](travel/online.py) | Which maps run, login, reconciliation, autosave and backups | The rules of one crossing |
+| [Map process](travel/mapserver.py) | Start, stop, checkpoint and restore of one map | Players |
+| [World clock](travel/worldclock.py) | One time, one next emission and psi storm for all maps | Everything else |
 
-Two things have no abstraction yet:
+The split between a map process, the coordinator and the store is sound: adding a map means attaching another `Host`. The tests replace either side with a fake. [ONLINE.md](ONLINE.md) describes the lasting world built from these parts.
 
-- **World.** Time, surges, story progress and stashes belong to whichever process runs the map. Nothing says which of them the maps should share.
-- **Account.** A LAN ID and a nickname stand in for it. That is identification, not authentication.
+**Account.** A player is a LAN ID together with a secret key that only their client has. The store keeps a hash of the key. The travel lab has no keys: a LAN ID and a nickname stand in for the account there.
+
+## The server's own actor
+
+The engine and GAMMA cannot run without an actor. A-Life starts with it, and scripts keep the world's state in `db.actor`. So it stays, as an object that owns that state and plays no part in the game: no body, no hits, unseen by NPCs, not in any list of players, unable to change the level.
+
+Code that asks where "the actor" is has to ask for the players instead. In C++ use `xrr_nearest_actor_distance` or `xrr_nearest_peer_dist_sq`, in Lua `XrrPlayers():NearestPlayerDistSqr`. A script that needs a whole player runs inside `XrrPlayerIdentityCall`, and one that works for a squad inside its journal scope.
+
+The server has no picture either. It creates a software device, loads no textures and submits no frames once the world runs. Skeletons stay, because hits and NPC motion need them.
+
+### Shortcuts
+
+Places where the server does not do what the game means, and what would replace each. Add a line with every new one, and remove it with the shortcut.
+
+| Shortcut | What it costs | The proper way |
+|---|---|---|
+| The server keeps an actor of its own | Every script that asks for "the actor" gets it unless somebody redirects that script | GAMMA's scripts would have to name a player. Around 4,600 lines use `db.actor`, so redirect them where it matters |
+| [The world's own life](s3_world_host.script) puts the nearest player into `db.actor`, or their rank on the server's actor, for the length of a call | Breaks silently when GAMMA renames these functions | Conditions that take the player as an argument |
+| `grok_dynamic_despawner` is off | A crowded place keeps all of its NPCs | A limit that counts from every player |
+| The goodwill of the server's actor is the sum of what all players earned | Radio packages of the factions come as if for one very popular player, and anybody may find them | Packages by the goodwill of each player |
+| Traders stock by the goodwill of the server's actor | The same goods for everybody | Stock by the player who trades |
+| Tasks choose targets on their own map, and deliveries to other maps are not offered | Fewer tasks, and story tasks that lead elsewhere cannot be finished | One journal for all maps, in the database |
+| Only the client checks that the road through an exit is known, and it writes the list itself | A changed client can use every exit of its map | The server carries out the sale of a road, then checks it at the exit |
+| Squadmates on other maps do not hear of a new road, achievement or article, nor share a change of faction goodwill | They have to earn it themselves | Shared knowledge of a squad in the database |
+| An anomaly that throws a player hours ahead only stuns them | The clock stays where it was | None: the clock belongs to everybody |
+| An underground or the generators may draw the next emission only an hour after it was due | None known | A schedule drawn by the coordinator |
+| The server creates a software Direct3D device that draws nothing | About two seconds of a start | Engine code that loads a level without a renderer |
 
 ## Two independent squads
 
@@ -35,12 +69,11 @@ Two things have no abstraction yet:
 
 | Shared now | Should be |
 |---|---|
-| Story progress, info portions and tasks that the world itself gives | Per squad. World facts, such as a dead quest NPC, stay per world. |
-| One journal behind all squads. A task that one squad has is not offered to another until it is done and its timeout is over | A journal per squad |
-| Stash spots that a task reveals | Per squad |
+| What the world itself tells, such as the death of a quest NPC, and tasks that it gives | Fine. World facts are the same for everybody. |
+| The contents of a stash. Whoever comes first takes them, also when two squads know the place | Fine for a common world |
 | Chat | A squad channel besides the common one |
 | Party-wide level change of ordinary co-op | Already replaced by individual travel under `-s3_ingame` |
-| Time and surges, separate on each map | One world clock that every map follows |
+| Time and surges | One world clock that every map of an online world follows. In the travel lab they are still separate. |
 | Traders and stashes, separate on each map | Fine as it is. Each map is one process and one owner. |
 
 ### How a squad works
@@ -63,22 +96,27 @@ Marks stay on the map where they were placed, also while their author is elsewhe
 
 ### Whose task it is
 
-A task belongs to the player who took it, and that player's squad shares it, like a mark. When the player leaves the squad, the task goes along. When the player is on another map, the squad still has it.
-
-The journal stays with the host actor, because GAMMA's scripts expect it there. We add one fact to it, the owner, saved with the world. While a script accepts, checks or completes a task, the engine knows whose task that is. This *scope* bounds everything the script does:
+GAMMA's scripts and the engine know one journal, that of the host actor. The server keeps a journal for every squad, one for every player without a squad, and one for the world. Only one of them is in place at a time. While a script accepts, checks or completes a task, or a message of a player is handled, the journal of that player's squad is in place and the engine knows whose turn it is. This *scope* bounds everything the script does. So two squads can do the same task at the same time, each at its own stage.
 
 | Bounded by the scope | Where |
 |---|---|
+| Tasks, their stages, timeouts, variables, and the script state of the task modules | Server. A joining player only gets the journal of their squad. |
 | Items that count for a turn-in, and that it takes | Server |
 | Money, items and reputation of the reward, and news | Server |
-| The journal entry, its marker and its end | Server. Joining players only get the tasks of their squad. |
-| Completing or cancelling | Server. It ignores a request for the task of another squad. |
+| Info portions that a task or dialog gives, and the conditions that ask for them | Server |
+| Stash spots that a PDA or a task reveals | Server |
 
-A task without an owner, such as one the story starts, is for everybody, as before. A follow-up that a task gives belongs to the same player.
+A task belongs to the player who took it. When that player leaves the squad, the task goes along. When two journals become one, a task that both have stays once, at the further stage. When the player is on another map, the squad still has the task.
 
-The host actor's own pack still counts for every turn-in, as upstream has it. It collects the host's copy of each reward, so over time it can satisfy a delivery that nobody made.
+**Progress** belongs to each player, and a squad knows what any of its members knows. It is learned by all members who are in the squad at that time, so it stays with everybody after they part. It travels to the next map with the character. What no player's action caused is known to everybody.
 
-Next: a journal per squad, so that two squads can do the same task at the same time.
+**The server's own actor** is nobody's character, yet scripts put things into its inventory. What a script creates for the player goes to that player. Copies of rewards that the squad already gets are released, and so is the starting kit. Items on their way to a turn-in may stay for three seconds. Nothing in that inventory can satisfy a delivery later.
+
+Journals and progress are saved with the world.
+
+### When a map stops
+
+A server without a window has nobody to press OK, so a fatal error ends the process at once. The new process loads the last save, gets a new boot number and takes over the characters of the old one in SQL. The higher epoch rejects whatever the old process may still write. Characters on the way stay with their ticket. Players return through the menu.
 
 ## Taking upstream changes
 

@@ -1,0 +1,100 @@
+# An online world
+
+A lasting Zone for 30 to 60 players. Every map is a process of its own that starts when somebody needs it. One coordinator owns the characters, in PostgreSQL. Players log in to the first map with an ordinary client, and from there the server leads them to wherever their character is.
+
+This is a prototype. Read [Limits](#limits) before inviting strangers.
+
+## Run it
+
+The owner needs Windows with a logged-in session, Docker Desktop with the local image `postgres:17-alpine`, Python 3.10+, an installed Squad3 MT and [our build](README.md). A running map takes about 3.5 GiB of memory and up to two cores. It does not use the graphics card.
+
+```powershell
+# From the repository. The world has to be on the disk of the donor game, in a path without spaces.
+python -B tools\squad_server\provision.py E:\Squad3\Game E:\world --role online
+# Once, as administrator, before the first start.
+.\tools\squad_server\Firewall.ps1 -World E:\world
+python -B tools\squad_server\online.py run E:\world
+```
+
+The first start creates every map ahead, one after another, about two minutes each and an hour for all 33. Players can already log in as soon as the first one runs. Later starts take 40 to 60 s.
+
+| Command | What it does |
+|---|---|
+| `online.py run ROOT` | Runs until Ctrl+C or `stop`. Repeating it after a crash of the coordinator continues with the maps that still run. |
+| `online.py status ROOT` | Players and state of every map |
+| `online.py emission ROOT` | The next emission begins in a minute, on all maps |
+| `online.py say ROOT "Text"` | A message to every player, up to 200 characters |
+| `online.py stop ROOT` | Saves everything, then stops all maps. With `--minutes 5` the players are warned first. |
+| `online.py restart ROOT` | The same, and the world continues at once. The players come back by themselves. |
+| `provision.py ... --role online` | Repeat it for a new build while the world is stopped. Characters and worlds stay. |
+
+`ROOT\world.json` holds the settings.
+
+| Setting | Meaning |
+|---|---|
+| `port` | UDP port of the first map. Every other map takes the next one, in the order of the list. Forward the whole range on the router. |
+| `players` | Slots of each map |
+| `pvp` | Whether players can hurt each other. Squadmates never do. Takes effect with the next `provision.py`. |
+| `restart_at` | When the world restarts every day, in the owner's local time. Players are warned 5 minutes ahead. It gives every map a fresh start, so leave it on. |
+| `maps` | The first one is where everybody logs in, and it always runs. A map that is not in the list has its exits closed. Add new ones at the end, because the order gives the ports. |
+| `maps_at_once` | How many may run together. An empty map makes room for a needed one. |
+| `idle_seconds` | An empty map stops after this time |
+| `autosave_seconds` | What a crash of a map can cost its players |
+
+### Players
+
+```powershell
+python -B tools\squad_server\provision.py E:\Squad3\Game E:\pack\Squad3-Online --role player --address zone.example.org
+```
+
+This makes `Squad3-Online.zip`, about 14 MB: our EXE, scripts and an installer. The installer asks for a name in the Zone, because the server knows a character by it and refuses the default `Player`. It makes a separate copy of the player's own Squad3 with hard links, in half a minute, and does not change the original. `Play.cmd` connects to the address in `server.txt`. The game keeps trying for some minutes while the world is starting, and after a crash it returns by itself.
+
+A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in the player's `appdata`. The server stores a hash of the key. Steam is not involved: the online mode uses the standalone transport on both sides, whether Steam runs or not. The two transports cannot connect to each other.
+
+## How it plays
+
+- A new character chooses a faction and begins in a camp of it. The server prefers a camp on the first map, then the list of GAMMA in its order. If that camp is on another map, the player is led there.
+- Exits and guides lead to other maps. If the other map has to start first, the player waits at the exit for up to three minutes.
+- Roads to other maps are learnt as in GAMMA: a faction knows some from the start, guides sell others and tasks show them. They belong to the character on every map. Squadmates on the same map learn them together.
+- Death returns the player to a camp without the backpack, as in the co-op.
+- Everybody sleeps, waits and travels alone. The clock goes on for all maps together, and so do emissions and psi storms.
+- Squads, tasks, story and marks work as in [the architecture](ARCHITECTURE.md#two-independent-squads). Voice and chat reach players on the same map.
+
+## How it recovers
+
+| What fails | What happens |
+|---|---|
+| A map | It starts again from its last confirmed save. Its players come back by themselves. They lose what they did since that save. |
+| The coordinator | Maps go on. Moving between maps and logins wait until it is back. |
+| The database | The coordinator waits for it, then settles each character's owner again |
+| A move that stops halfway | The character stays with whoever the database names |
+| A save that was interrupted | Never loaded. The one before is used. |
+| A map that starts slowly, or not at first | The player waits at the door for three minutes, then the client tries again by itself, up to 30 times. The coordinator stops trying after three failures in ten minutes. |
+
+`ROOT\backups` receives a dump of the characters every day and keeps 14. The maps' own saves are in `maps\LEVEL\appdata\checkpoint`. A backup of the whole world is a copy of `ROOT` without `gamedata`, made while it is stopped.
+
+## Limits
+
+- **A client is trusted** with its inventory, health and hits, as in the co-op. The server checks who somebody is and where they may go, not whether they cheat. Play with people you know.
+- A player on the same map as many others receives 20 to 80 KiB per second. Sixty in one village need about 40 Mbit/s of upload from the server, spread over maps about 12.
+- **Tasks stay on the map where they were taken**, and so do their journals. Every map simulates a Zone of its own, so the NPC that a task points to on another map does not exist there. The server therefore picks targets on the same map and does not offer deliveries to other maps. Story tasks with a fixed place on another map cannot be finished yet.
+- **Undergrounds and laboratories are open but hardly tried.** Two clients went down to the Agroprom underground and up again. Nobody has played through a laboratory.
+- **NPCs of the northern factions** disappear from the south, as in GAMMA, also when a player belongs to such a faction. The stock of traders does not depend on who buys.
+- A map knows at most 256 characters, including those that are offline there.
+- The schema of the database has one version and no migration yet.
+- The synthetic players of the load test send poses, shots and marks. They do not fight, trade or walk through the world. A crowd of real clients has not been tried. The internet was only simulated: 80 ms of ping, 1% loss and reordering.
+
+## Checks
+
+```powershell
+python -B tools\squad_server\test\run_online.py ROOT              # two full clients, everything above
+python -B tools\squad_server\test\run_online.py ROOT --camps      # factions, guides
+python -B tools\squad_server\test\run_online.py ROOT --underground  # a learnt road, a door down and one up
+python -B tools\squad_server\test\run_online.py ROOT --pvp
+python -B tools\squad_server\test\run_online.py ROOT --emission
+python -B tools\squad_server\test\run_online.py ROOT --net 40,1,1  # the same over a delayed and lossy network
+python -B tools\squad_server\test\run_crowd.py ROOT --players 60 --walk  # squads run around the maps
+python -B tools\squad_server\test\run_crowd.py ROOT --players 60  # synthetic players and one full client
+```
+
+They need a world whose database name ends in `-qa`, prepared with `--clients 2` and `"server_flags": ["-s3_loopback"]`. They erase its characters.

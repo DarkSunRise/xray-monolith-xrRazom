@@ -6,6 +6,10 @@ This lab runs a real GAMMA host with a local-only LAN socket and synthetic peers
 
 [Two simultaneous levels](LOCATIONS.md) documents the separate Cordon and Bar hosts and the disposable PostgreSQL transfer test. [Checkpoint recovery](PERSISTENCE.md) covers the native file reader and SQLite export.
 
+**Close Steam before this lab.** Without the online mode the engine uses the Steam transport whenever Steam runs, and the generator cannot connect to that one.
+
+[The online world](../ONLINE.md#checks) has a crowd test of its own, `test/run_crowd.py`. There the same synthetic peers log in with account keys and follow the server to the map of their character. It does not depend on Steam.
+
 [One-character travel](TRAVEL.md) connects two full clients and two hosts to the transfer experiment. It runs without a load generator.
 
 ## Run on Windows

@@ -1,0 +1,231 @@
+{
+  "one-village-60": {
+    "players": 60,
+    "full_clients": 1,
+    "joined_in_seconds": 91,
+    "held_seconds": 90,
+    "maps": {
+      "l01_escape": {
+        "players": 60,
+        "passed": true,
+        "ticks_per_second": 38.4,
+        "slowest_10_s": 38.3,
+        "cores": 2.25,
+        "private_gib": 13.5,
+        "max_join_seconds": 5,
+        "max_ping_ms": 0.0,
+        "kib_per_second_to_each": 78.9,
+        "npc_updates_per_second_each": 116.3
+      }
+    }
+  },
+  "four-maps-60": {
+    "players": 60,
+    "full_clients": 1,
+    "joined_in_seconds": 176,
+    "held_seconds": 1800,
+    "maps": {
+      "l01_escape": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.7,
+        "slowest_10_s": 38.0,
+        "cores": 1.5,
+        "private_gib": 12.4,
+        "grew_gib": 0.18,
+        "max_join_seconds": 2,
+        "max_ping_ms": 0.0,
+        "kib_per_second_to_each": 22.4,
+        "npc_updates_per_second_each": 98.9
+      },
+      "l05_bar": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.7,
+        "slowest_10_s": 38.0,
+        "cores": 1.53,
+        "private_gib": 12.7,
+        "grew_gib": 0.42,
+        "max_join_seconds": 117,
+        "max_ping_ms": 0.0,
+        "kib_per_second_to_each": 20.6,
+        "npc_updates_per_second_each": 76.2
+      },
+      "l03_agroprom": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.5,
+        "slowest_10_s": 37.7,
+        "cores": 1.69,
+        "private_gib": 13.4,
+        "grew_gib": 0.78,
+        "max_join_seconds": 169,
+        "max_ping_ms": 0.0,
+        "kib_per_second_to_each": 23.2,
+        "npc_updates_per_second_each": 159.5
+      },
+      "l07_military": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.6,
+        "slowest_10_s": 37.7,
+        "cores": 1.65,
+        "private_gib": 13.8,
+        "grew_gib": 0.91,
+        "max_join_seconds": 143,
+        "max_ping_ms": 0.0,
+        "kib_per_second_to_each": 20.8,
+        "npc_updates_per_second_each": 87.7
+      }
+    }
+  },
+  "internet-60": {
+    "players": 60,
+    "full_clients": 1,
+    "joined_in_seconds": 164,
+    "held_seconds": 300,
+    "maps": {
+      "l01_escape": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.7,
+        "slowest_10_s": 38.2,
+        "cores": 1.53,
+        "private_gib": 12.3,
+        "private_gib_every_5_min": [
+          12.31,
+          12.32
+        ],
+        "max_join_seconds": 9,
+        "max_ping_ms": 80.0,
+        "kib_per_second_to_each": 22.8,
+        "npc_updates_per_second_each": 123.3
+      },
+      "l05_bar": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.6,
+        "slowest_10_s": 38.1,
+        "cores": 1.52,
+        "private_gib": 12.3,
+        "private_gib_every_5_min": [
+          12.33,
+          12.33
+        ],
+        "max_join_seconds": 131,
+        "max_ping_ms": 81.0,
+        "kib_per_second_to_each": 20.7,
+        "npc_updates_per_second_each": 88.8
+      },
+      "l03_agroprom": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.5,
+        "slowest_10_s": 37.7,
+        "cores": 1.67,
+        "private_gib": 12.7,
+        "private_gib_every_5_min": [
+          12.6,
+          12.69
+        ],
+        "max_join_seconds": 157,
+        "max_ping_ms": 81.0,
+        "kib_per_second_to_each": 24.2,
+        "npc_updates_per_second_each": 202.3
+      },
+      "l07_military": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.6,
+        "slowest_10_s": 38.1,
+        "cores": 1.62,
+        "private_gib": 13.0,
+        "private_gib_every_5_min": [
+          12.97,
+          12.99
+        ],
+        "max_join_seconds": 92,
+        "max_ping_ms": 81.0,
+        "kib_per_second_to_each": 20.5,
+        "npc_updates_per_second_each": 89.6
+      }
+    }
+  },
+  "walk-60": {
+    "players": 60,
+    "walking": true,
+    "full_clients": 1,
+    "joined_in_seconds": 181,
+    "held_seconds": 420,
+    "maps": {
+      "l01_escape": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.6,
+        "slowest_10_s": 37.4,
+        "cores": 1.55,
+        "private_gib": 3.3,
+        "private_gib_every_5_min": [
+          3.32,
+          3.33,
+          3.33
+        ],
+        "max_join_seconds": 2,
+        "max_ping_ms": 0.0,
+        "kib_per_second_to_each": 12.0,
+        "npc_updates_per_second_each": 102.5
+      },
+      "l05_bar": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.6,
+        "slowest_10_s": 38.2,
+        "cores": 1.55,
+        "private_gib": 3.2,
+        "private_gib_every_5_min": [
+          3.2,
+          3.2,
+          3.2
+        ],
+        "max_join_seconds": 147,
+        "max_ping_ms": 0.0,
+        "kib_per_second_to_each": 12.5,
+        "npc_updates_per_second_each": 103.2
+      },
+      "l03_agroprom": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.6,
+        "slowest_10_s": 38.1,
+        "cores": 1.62,
+        "private_gib": 3.3,
+        "private_gib_every_5_min": [
+          3.3,
+          3.31,
+          3.31
+        ],
+        "max_join_seconds": 173,
+        "max_ping_ms": 0.0,
+        "kib_per_second_to_each": 12.9,
+        "npc_updates_per_second_each": 136.8
+      },
+      "l07_military": {
+        "players": 15,
+        "passed": true,
+        "ticks_per_second": 38.5,
+        "slowest_10_s": 38.0,
+        "cores": 1.69,
+        "private_gib": 3.3,
+        "private_gib_every_5_min": [
+          3.33,
+          3.34,
+          3.34
+        ],
+        "max_join_seconds": 122,
+        "max_ping_ms": 0.0,
+        "kib_per_second_to_each": 13.1,
+        "npc_updates_per_second_each": 124.9
+      }
+    }
+  }
+}

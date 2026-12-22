@@ -1,0 +1,14 @@
+{
+  "full_clients": 2,
+  "seconds": 663,
+  "new_characters": true,
+  "closed_exit": true,
+  "death": true,
+  "map_on_demand": true,
+  "login_leads_to_the_character": true,
+  "coordinator_killed": true,
+  "map_killed": true,
+  "restart_leads_back": true,
+  "impostor": true,
+  "owner_stops_the_world": true
+}

@@ -1,0 +1,9 @@
+{
+  "full_clients": 2,
+  "same_client_process": true,
+  "crashed_with_squad_and_task": true,
+  "squad_task_story_and_stash_restored": true,
+  "reward_after_restart": true,
+  "story_travels": true,
+  "left_restarted_map": true
+}

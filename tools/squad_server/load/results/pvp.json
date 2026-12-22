@@ -1,0 +1,9 @@
+{
+  "full_clients": 2,
+  "seconds": 375,
+  "peace": true,
+  "war": true,
+  "squad_is_spared": true,
+  "owner_heard": true,
+  "back_after_restart": true
+}
