@@ -4,8 +4,10 @@ local run = args:match("%s%-s3_run%s+(%x+)%s")
 local enabled = run and args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
 local exits = {}  -- of the current level, restrictor name -> destination level
 local status, nonce, target, deadline = "idle"
-local entered, triggered, automatic, poll_at = false, false, nil, 0
-local menu_checked = false
+-- A player can arrive or come back inside an exit. Only walking out arms it.
+local entered, triggered, automatic, poll_at = false, true, nil, 0
+-- Menu side: the destination, then the world we came from.
+local ports, attempts, next_attempt
 
 local function event(line)
     log("[s3travel] " .. line)
@@ -18,7 +20,7 @@ local function port(value)
 end
 
 -- Disconnect discards this world's Lua state. This record belongs solely to
--- this client launch. A zero port consumes the route before making one attempt.
+-- this client launch. A zero consumes the route before the first attempt.
 local function local_route()
     return getFS():update_path("$app_data_root$", "s3-travel-local.txt")
 end
@@ -30,25 +32,37 @@ local function store(value)
     return file:close() and written
 end
 
-local function menu_tick()
-    if level.present() or menu_checked then return end
-    menu_checked = true
+local function read_route()
     local file = io.open(local_route(), "r")
     local record = file and file:read("*l") or ""
     if file then file:close() end
-    local next_port = record:match("^" .. run .. " (%d+)$")
-    local dest = port(next_port)
-    local kind = "destination"
+    local first, second = record:match("^" .. run .. " (%d+) ?(%d*)$")
+    if first then return { port(first), port(second) } end
     -- A test runner owns initial connection only. A manual launch uses the
     -- configured source once, even if the player later returns to this menu.
-    if not next_port and not args:find("%s%-xrr_test%s") and not args:find("%s%-xrr_suite%s") then
-        dest, kind = port(args:match("%s%-s3_source%s+(%d+)%s")), "source"
+    if args:find("%s%-xrr_test%s") or args:find("%s%-xrr_suite%s") then return {} end
+    return { port(args:match("%s%-s3_source%s+(%d+)%s")) }
+end
+
+-- Only the world that owns the character opens its gate. After a refusal try
+-- both in turn: the character is in one of them. Entering any world ends this
+-- Lua state and the attempts with it.
+local function menu_tick()
+    if level.present() then return end
+    local net, now = XrrNet(), time_continual()
+    if not ports then
+        ports, attempts, next_attempt = read_route(), 0, 0
+        if ports[1] and not store(0) then
+            ports = {}
+            event("could not consume local route")
+        end
     end
-    if not dest then return end
-    local net = XrrNet()
-    if net:IsConnected() or net:IsConnecting() then return end
-    if not store(0) then return event("could not consume local route") end
-    event("connect " .. kind .. " port=" .. dest)
+    if attempts >= (#ports > 1 and 12 or #ports) or net:IsConnected() or net:IsConnecting() then return end
+    if next_attempt == 0 and attempts > 0 then next_attempt = now + 2000 end
+    if now < next_attempt then return end
+    local dest = ports[attempts % #ports + 1]
+    attempts, next_attempt = attempts + 1, 0
+    event("connect " .. (attempts == 1 and "" or "again ") .. "port=" .. dest)
     if not net:Connect("127.0.0.1:" .. dest) then event("connect refused") end
 end
 
@@ -89,11 +103,11 @@ end
 
 local function answer(text, sender)
     if sender ~= "host" or status ~= "requested" then return end
-    local id, reply = text:match("^(%d+) (%w+)$")
+    local id, reply, home = text:match("^(%d+) (%w+) ?(%d*)$")
     if id ~= nonce then return end
     if reply == "denied" then return denied() end
-    target = port(reply:match("^%d+$"))
-    if not target then return end
+    if not port(reply) or not port(home) then return end
+    target = reply .. " " .. home
     status = "approved"
     event(status)
     -- Do not end the session from inside the inbound RPC dispatch.
@@ -116,7 +130,7 @@ local function tick()
             event("could not persist local route")
             return denied()
         end
-        target, menu_checked = nil, false
+        target = nil
         XrrNet():EndSession()  -- final inventory and reliable GOODBYE
         exec_console_cmd("disconnect")
         return
@@ -131,7 +145,7 @@ local function tick()
     poll_at = now + 200
     local exit = inside()
     if not exit then
-        if entered then entered, triggered, automatic = false, false, nil end
+        entered, triggered, automatic = false, false, nil
     elseif not entered then
         entered = true
         local key = ui_mcm.display_key(bind_to_dik(key_bindings.kUSE))

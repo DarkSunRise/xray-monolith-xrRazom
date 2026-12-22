@@ -18,6 +18,7 @@ class Departure(NamedTuple):
     netid: int
     nonce: str
     level: str
+    arrival: tuple = None  # on that level
 
 
 def publish(path, data):
@@ -42,7 +43,8 @@ class Host:
 
     def events(self):
         path = self.app / "s3-status.txt"
-        return path.read_text("ascii").splitlines() if path.exists() else []
+        # Without the last line while the server is still writing it.
+        return path.read_text("ascii").split("\n")[:-1] if path.exists() else []
 
     def expect(self, event, offset=0, timeout=90, refusal=None):
         def received():
@@ -88,24 +90,28 @@ class Host:
         finally:
             path.unlink(missing_ok=True)
 
-    def departure(self):
-        """The newest exit that this server has validated and not yet denied, once."""
+    def departures(self):
+        """Exits that this server has validated and not yet denied, each once."""
         lines = self.events()
         fresh, self._seen = lines[self._seen:], len(lines)
-        requests = [line.split()[2:] for line in fresh if line.startswith("travel requested ")]
-        if not requests:
-            return None
-        nickname, nonce = requests[-1]
-        path = self.app / "s3-exit.txt"
-        match = re.fullmatch(r"([A-Za-z0-9_]{1,20}) ([0-9]{1,20}) ([0-9]{1,12}) ([a-z0-9_]+)\s*",
-                             path.read_text("ascii"))
-        if not match or (match[1], match[3]) != (nickname, nonce):
-            return None  # being replaced by a newer request, whose event follows
-        path.unlink()
-        require(0 < int(match[2]) < 2**64, "invalid departure identity")
-        if f"travel denied {nickname} {nonce}" in fresh:
-            return None
-        return Departure(nickname, int(match[2]), nonce, match[4])
+        found = []
+        for line in fresh:
+            match = re.fullmatch(r"travel requested ([A-Za-z0-9_]{1,20}) ([0-9]{1,12})", line)
+            if not match:
+                continue
+            nickname, nonce = match.groups()
+            path = self.app / f"s3-exit-{nickname}-{nonce}.txt"
+            if f"travel denied {nickname} {nonce}" in fresh or not path.exists():
+                path.unlink(missing_ok=True)
+                continue
+            text = path.read_text("ascii")
+            path.unlink()
+            number = r" (-?[0-9]+\.[0-9]+)"
+            exit_ = re.fullmatch(r"([0-9]{1,20}) ([a-z0-9_]+)(?:" + number * 3 + r")?\s*", text)
+            require(exit_ and 0 < int(exit_[1]) < 2**64, "invalid departure record")
+            arrival = tuple(map(float, exit_.groups()[2:])) if exit_[3] else None
+            found.append(Departure(nickname, int(exit_[1]), nonce, exit_[2], arrival))
+        return found
 
     def stop(self):
         self.send("stop", "stopping")

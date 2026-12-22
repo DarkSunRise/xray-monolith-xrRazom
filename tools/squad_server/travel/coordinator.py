@@ -1,81 +1,118 @@
-"""Moves characters between running map servers, one crossing at a time."""
-from uuid import uuid4
+"""Moves characters between running map servers.
 
-from .common import WaitTimeout, require, wait_for
+Leaving is concurrent: every player asks, is granted and disconnects on their
+own. Moving is serial and short. Players who left the same map for the same
+destination at about the same time move as one Crossing, with one pair of saves.
+Nobody waits for a player who is still packing, on this map or another one.
+"""
+from dataclasses import dataclass
+import time
+from uuid import UUID, uuid4
+
+from .common import require, wait_for
 from .host import Departure, Host, Refused
-from .roster import parse_roster
+from .roster import Profile, parse_roster
 from .store import CharacterStore, DestinationFull
 
+LEAVE_SECONDS = 45  # the source withdraws an unused grant after 30 s
+PARTY_SECONDS = 3   # wait this long for others already granted the same route
 
-class Transfer:
-    """One frozen character. Both gates stay shut on any uncertain result."""
-    def __init__(self, store: CharacterStore, source: Host, nickname, netid=0):
-        self.store, self.source, self.nickname = store, source, nickname
-        self.target = None
-        self.closed = False
+
+@dataclass
+class Traveller:
+    nickname: str
+    netid: int = 0
+    arrival: tuple = None
+    profile: Profile = None
+    ticket: UUID = None
+
+
+class Crossing:
+    """Frozen characters on one route. Gates stay shut on any uncertain result."""
+    def __init__(self, store: CharacterStore, source: Host, travellers):
+        self.store, self.source, self.target = store, source, None
+        self.travellers = list(travellers)
+        self.returned = []  # reopened at the source after an explicit refusal
         # freeze refuses a connected player, so GOODBYE has already been handled.
-        source.gate("freeze", nickname, netid)
+        for one in self.travellers:
+            source.gate("freeze", one.nickname, one.netid)
         source.save()
         self.frozen = source.roster()
         profiles = parse_roster(self.frozen)
-        self.profile = profiles.get(nickname)
-        require(self.profile and netid in (0, self.profile.netid), "traveller identity mismatch")
-        require(self.profile.items and 0 < self.profile.health <= 1, "traveller cannot cross")
-        self.netid = self.profile.netid
+        for one in self.travellers:
+            one.profile = profiles.get(one.nickname)
+            require(one.profile and one.netid in (0, one.profile.netid), "traveller identity mismatch")
+            require(one.profile.items and 0 < one.profile.health <= 1, "traveller cannot cross")
+            one.netid = one.profile.netid
         # Everybody saved here takes a slot, including those who stay.
         for profile in profiles.values():
             store.checkpoint(source.boot, profile)
 
     def prepare(self, target: Host):
-        require(not self.closed and self.target is None, "transfer already in progress or closed")
-        self.ticket = uuid4()
-        try:
-            profile = self.store.prepare(self.ticket, self.netid, self.source.boot, target.boot)
-        except DestinationFull:
-            self.resume_source()
-            raise
+        require(self.target is None and self.travellers, "crossing already in progress or closed")
         self.target = target
-        try:
-            target.stage(self.nickname, self.netid, profile.for_transfer())
-        except Refused:
-            self._cancel()
-            self.resume_source()
-            raise
+        for one in list(self.travellers):
+            one.ticket = uuid4()
+            try:
+                profile = self.store.prepare(one.ticket, one.netid, self.source.boot, target.boot)
+            except DestinationFull:
+                self.give_back(one)
+                continue
+            try:
+                target.stage(one.nickname, one.netid, profile.for_transfer(target.level, one.arrival))
+            except Refused:
+                self._cancel(one)
+                self.give_back(one)
 
-    def resume_source(self):
-        require(not self.closed and self.target is None, "reservation not released")
-        self.closed = True
-        self.source.gate("open", self.nickname, self.netid)
+    def give_back(self, one):
+        self.source.gate("open", one.nickname, one.netid)
+        self.travellers.remove(one)
+        self.returned.append(one)
 
-    def _cancel(self):
-        require(self.store.finish(self.ticket, self.netid, self.target.boot, False) == "cancelled",
+    def _cancel(self, one):
+        require(self.store.finish(one.ticket, one.netid, self.target.boot, False) == "cancelled",
                 "cannot cancel reservation")
-        self.target = None
 
     def cancel_dead_target(self):
-        # A dead process cannot serve the staged record. Keep the source frozen
+        # A dead process cannot serve the staged records. Keep the source frozen
         # for retry, so no gameplay can make the original snapshot stale.
         require(not self.target.alive(), "target still alive")
-        self._cancel()
+        for one in self.travellers:
+            self._cancel(one)
+        self.target = None
 
     def accept(self):
         # SQL is the decision point. The destination opens only after the
-        # accepted character is checkpointed there and retired at the source.
+        # accepted characters are checkpointed there and retired at the source.
         target = self.target
-        require(not self.closed and target is not None and target.alive(), "destination not available")
-        require(self.store.finish(self.ticket, self.netid, target.boot, True) == "accepted", "accept failed")
-        self.closed = True
+        require(target is not None and self.travellers and target.alive(), "destination not available")
+        for one in self.travellers:
+            require(self.store.finish(one.ticket, one.netid, target.boot, True) == "accepted", "accept failed")
         target.save()
-        self.source.gate("drop", self.nickname, self.netid)
+        for one in self.travellers:
+            self.source.gate("drop", one.nickname, one.netid)
         self.source.save()
-        target.gate("open", self.nickname, self.netid)
+        for one in self.travellers:
+            target.gate("open", one.nickname, one.netid)
+
+
+@dataclass
+class Leaving:
+    """A granted exit whose player has not disconnected yet."""
+    trip: Departure
+    source: Host
+    target: Host
+    seen: int  # source events before the grant, which the GOODBYE can overtake
+    until: float
+    gone_at: float = None
 
 
 class Coordinator:
-    """Serves exits validated by any attached server. It never signals a client."""
-    def __init__(self, store: CharacterStore, capacity: int):
-        self.store, self.capacity = store, capacity
+    """Serves the exits of all attached servers. It never signals a client."""
+    def __init__(self, store: CharacterStore, capacity: int, clock=time.monotonic):
+        self.store, self.capacity, self.clock = store, capacity, clock
         self.hosts = {}
+        self.leaving = []
 
     def attach(self, host: Host):
         """Add a started server, or replace a stopped one on the same map."""
@@ -85,69 +122,91 @@ class Coordinator:
         self.store.register(host.boot, host.level, self.capacity)
         self.hosts[host.level] = host
 
-    def serve(self, timeout, check=lambda: None) -> Transfer:
-        """Wait for one completed crossing. Declined exits do not end the wait."""
-        def crossing():
-            self._check(check)
-            for source in self.hosts.values():
-                trip = source.departure()
-                if trip:
-                    done = self._cross(source, trip, check)
-                    if done:
-                        return done
-                    print(source.level, "crossing declined")
-            return None
-        return wait_for(crossing, "completed crossing", timeout)
+    def serve(self, timeout, check=lambda: None) -> Crossing:
+        """Wait for the next crossing that moved or returned somebody."""
+        def step():
+            check()
+            return self.poll()
+        return wait_for(step, "completed crossing", timeout)
 
-    def _check(self, check):
-        check()
-        for host in self.hosts.values():
-            require(host.alive(), host.level + " stopped")
+    def poll(self):
+        """Do whatever is due now. A stopped map only affects its own routes."""
+        for source in self.hosts.values():
+            if source.alive():
+                for trip in source.departures():
+                    self._request(source, trip)
+        for one in list(self.leaving):
+            self._follow(one)
+        party = self._ready_party()
+        return self._cross(party) if party else None
 
-    def _cross(self, source: Host, trip: Departure, check):
+    def _request(self, source, trip):
         who = trip.nickname, trip.netid
         target = self.hosts.get(trip.level)
         try:
-            if target is None:
+            if target is None or target is source or not target.alive():
                 raise Refused("no server for " + trip.level)
             target.gate("expect", *who)
         except Refused:
-            self._deny(source, who)
-            return None
+            print(source.level, "exit declined, destination unavailable")
+            try:
+                source.gate("deny", *who)
+            except Refused:
+                pass  # the request expired by itself
+            return
+        seen = len(source.events())
         try:
-            # The GOODBYE can arrive before the grant acknowledgement is read.
-            start = len(source.events())
-            source.gate("grant", *who, target.port)
-            self._departed(source, trip, start, check)
-        except (Refused, WaitTimeout) as error:
-            target.gate("forget", *who)
-            if isinstance(error, WaitTimeout):
-                raise
-            return None
-        transfer = Transfer(self.store, source, *who)
-        try:
-            transfer.prepare(target)
-        except (DestinationFull, Refused):
-            # The source is open again. A missing acknowledgement or an
-            # uncertain SQL result never reaches this branch.
-            target.gate("forget", *who)
-            return None
-        transfer.accept()
-        return transfer
+            source.gate("grant", *who, target.port, source.port)
+        except Refused:
+            self._forget(target, who)
+            return
+        self.leaving.append(Leaving(trip, source, target, seen, self.clock() + LEAVE_SECONDS))
 
     @staticmethod
-    def _deny(source, who):
+    def _forget(target, who):
         try:
-            source.gate("deny", *who)
+            if target.alive():
+                target.gate("forget", *who)
         except Refused:
-            pass  # the request expired by itself
+            pass  # expired and replaced
 
-    def _departed(self, source, trip, start, check):
-        def departed():
-            self._check(check)
-            lines = source.events()[start:]
-            if f"travel denied {trip.nickname} {trip.nonce}" in lines:
-                raise Refused("source refused departure")
-            return f"travel departed {trip.nickname} {trip.nonce}" in lines
-        # The source gives an approved client 30 s to leave.
-        wait_for(departed, "confirmed departure", 60)
+    def _follow(self, one):
+        if one.gone_at is not None:
+            return
+        name = f"{one.trip.nickname} {one.trip.nonce}"
+        lines = one.source.events()[one.seen:]
+        if "travel departed " + name in lines:
+            one.gone_at = self.clock()
+        elif "travel denied " + name in lines or self.clock() >= one.until or not one.source.alive():
+            # The player never left, so the character is still played or saved there.
+            self.leaving.remove(one)
+            self._forget(one.target, (one.trip.nickname, one.trip.netid))
+
+    def _ready_party(self):
+        gone = [one for one in self.leaving if one.gone_at is not None]
+        for first in sorted(gone, key=lambda one: one.gone_at):
+            route = [one for one in self.leaving if one.source is first.source and one.target is first.target]
+            party = [one for one in route if one.gone_at is not None]
+            if len(party) == len(route) or self.clock() >= first.gone_at + PARTY_SECONDS:
+                return party
+        return None
+
+    def _cross(self, party):
+        source, target = party[0].source, party[0].target
+        for one in party:
+            self.leaving.remove(one)
+        crossing = Crossing(self.store, source,
+                            [Traveller(one.trip.nickname, one.trip.netid, one.trip.arrival) for one in party])
+        if target.alive():
+            crossing.prepare(target)
+        else:
+            for one in list(crossing.travellers):
+                crossing.give_back(one)
+        for one in crossing.returned:
+            # The source is open again, so the waiting client can be turned away.
+            # An uncertain result never gets here. It raises with both gates shut.
+            print(source.level, "took a traveller back")
+            self._forget(target, (one.nickname, one.netid))
+        if crossing.travellers:
+            crossing.accept()
+        return crossing

@@ -1,21 +1,14 @@
--- QA-only client probe for a cold connection or the in-game exit.
--- The sync directory holds observations and barriers, never character input.
+-- QA client that carries out the driver's commands, one at a time. The scenario
+-- itself lives in run_travel.py. Files in the sync directory:
+--   ROLE-N.cmd  command N, written by the driver
+--   ROLE-N.out  its result as key=value lines, ending in "end="
+-- Number 0 is the first arrival in a world. A crossing is answered by the Lua
+-- state of the world in which the character ends up.
 local function arg(name)
     return assert(command_line():match("%-" .. name .. "%s+(%S+)"), "missing -" .. name)
 end
-local role, phase, run = arg("xrr_role"), arg("s3_phase"), arg("s3_run")
-local traveller = role == "peer1"
-local ingame = (" " .. command_line() .. " "):find("%s%-s3_ingame%s")
-assert(traveller or role == "peer2")
-assert(run:match("^[%w_%-]+$"))
-local sync = arg("s3_sync") .. "\\"
--- What each phase follows, and where it happens.
-local PHASES = {
-    seed    = { map = "l01_escape" },
-    arrival = { map = "l02_garbage", after = "seed" },
-    rejoin  = { map = "l02_garbage", after = "arrival" },
-    back    = { map = "l01_escape", after = "arrival" },
-}
+local role, run = arg("xrr_role"), arg("s3_run")
+local prefix = arg("s3_sync") .. "\\" .. role
 local SOUVENIR = "medkit_army"
 local key = "s3_travel_identity"
 local marker = run .. ":" .. role
@@ -34,16 +27,12 @@ local function read(path)
     return value
 end
 
--- Each world starts a fresh VM even when the process and command line survive.
-if ingame and traveller and phase == "seed" and level.present() then
-    if level.name() == PHASES.arrival.map then
-        phase = "arrival"
-    elseif level.name() == PHASES.back.map and read(sync .. "arrival-peer1.snapshot") then
-        phase = "back"
-    end
+local function answer(number, result)
+    local lines = {}
+    for name, value in pairs(result) do lines[#lines + 1] = name .. "=" .. tostring(value) end
+    lines[#lines + 1] = "end="
+    write(prefix .. "-" .. number .. ".out", table.concat(lines, "\n") .. "\n")
 end
-assert(PHASES[phase] and (traveller or phase == "seed"))
-local map, prefix = PHASES[phase].map, sync .. phase .. "-" .. role
 
 -- Dedicated hosts have no xrr_test runner to release the peer gate.
 local function release()
@@ -60,27 +49,62 @@ if level.present() and level.name() ~= "fake_start" then
 end
 
 local function live(t)
-    if not XrrNet():IsConnected() or not XrrPeering or level.name() ~= map or
-       not db.actor:alive() or XrrPlayers():IsLocalWounded() then
-        t.fail("expected a live peer on " .. map)
+    if not XrrNet():IsConnected() or not XrrPeering or not db.actor:alive() or XrrPlayers():IsLocalWounded() then
+        t.fail("expected a live peer")
     end
 end
 
-local function partner()
-    local p = XrrPlayers()
-    if p:GetPeerCount() ~= 1 or p:IsPeerHostAt(1) then return false end
-    local id = p:GetPeerLocalIdAt(1)
-    local obj = id > 0 and level.object_by_id(id)
-    return obj and obj:alive() and p:IsPlayerDummy(id) and
-           p:GetPeerNicknameAt(1):lower() == (traveller and "squadqa2" or "squadqa1")
+local function partners()
+    local p, names = XrrPlayers(), {}
+    for i = 1, p:GetPeerCount() do
+        local id = p:GetPeerLocalIdAt(i)
+        local obj = id > 0 and level.object_by_id(id)
+        if p:IsPeerHostAt(i) then
+            names[#names + 1] = "host"
+        elseif obj and obj:alive() and p:IsPlayerDummy(id) then
+            names[#names + 1] = p:GetPeerNicknameAt(i)
+        else
+            names[#names + 1] = "loading"
+        end
+    end
+    table.sort(names)
+    return table.concat(names, ",")
 end
 
-local function seed(t)
+local commands = {}
+
+-- Everything that has to survive a crossing, as the client sees it.
+function commands.observe(t)
+    live(t)
+    local actor = db.actor
+    local gun = actor:item_in_slot(2)
+    local items = {}
+    actor:iterate_inventory(function(_, item) items[#items + 1] = item:section() end, actor)
+    table.sort(items)
+    local pos, zone = actor:position(), ""
+    for name in pairs(s3_routes.exits()) do
+        local exit = s3_routes.zone(name)
+        if exit and exit:inside(pos) then zone = name end
+    end
+    local armed = gun and gun:section() == "wpn_pm"
+    local result = {
+        marker = XrrPlayers():GetPeerVar(key) == marker, map = level.name(), partners = partners(),
+        x = pos.x, y = pos.y, z = pos.z, exit = zone, cash = actor:money(), hp = actor.health,
+        items = table.concat(items, ","), wear = armed and gun:condition() or 0,
+        rounds = armed and gun:get_ammo_in_magazine() or 0,
+    }
+    t.log(string.format("S3_TRAVEL map=%s pos=%.1f,%.1f,%.1f partners=%s cash=%d hp=%.5f items=%d pm=%s ammo=%s",
+          result.map, pos.x, pos.y, pos.z, result.partners, result.cash, result.hp, #items,
+          tostring(result.wear), tostring(result.rounds)))
+    return result
+end
+
+function commands.seed(t, cash, wear, hp)
     local actor, peers = db.actor, XrrPlayers()
     if peers:GetPeerVar(key) ~= "" then t.fail("expected a fresh character") end
     peers:SetPeerVar(key, marker)
     t.main(function()
-        actor:give_money(traveller and 1301 or 2702)
+        actor:give_money(tonumber(cash))
         if not actor:object("wpn_pm") then alife_create_item("wpn_pm", actor) end
     end)
     t.wait_until(function() return actor:object("wpn_pm") end, 20, "issued PM")
@@ -90,51 +114,17 @@ local function seed(t)
             if old then actor:move_to_ruck(old) end
             actor:move_to_slot(gun, 2)
         end
-        gun:set_condition(traveller and 0.91 or 0.85)  -- GAMMA repairs below 83% on pickup
+        gun:set_condition(tonumber(wear))
         gun:set_ammo_elapsed(5)
+        actor:set_health_ex(tonumber(hp))
     end)
-    t.wait_until(partner, 360, "live partner on Cordon")
-    if traveller then t.main(function() actor:set_health_ex(0.78) end) end
     t.wait(4)
-    if not partner() then t.fail("partner vanished before travel") end
-    t.log("S3_TRAVEL roster=2 host_avatar=0")
+    return commands.observe(t)
 end
 
--- Everything that has to survive a crossing, as the client sees it.
-local function observe(t)
-    live(t)
-    local actor = db.actor
-    if XrrPlayers():GetPeerVar(key) ~= marker then t.fail("wrong character marker") end
-    local gun = actor:item_in_slot(2)
-    if not gun or gun:section() ~= "wpn_pm" then t.fail("PM missing from slot 2") end
-    local items = {}
-    actor:iterate_inventory(function(_, item) items[#items + 1] = item:section() end, actor)
-    table.sort(items)
-    local rounds = gun:get_ammo_in_magazine()
-    t.log(string.format("S3_TRAVEL phase=%s map=%s cash=%d hp=%.5f items=%d pm=%.3f slot=2 ammo=%d",
-          phase, map, actor:money(), actor.health, #items, gun:condition(), rounds))
-    return { hp = actor.health, wear = gun:condition(),
-             state = table.concat({ marker, actor:money(), rounds, table.concat(items, ",") }, "|") }
-end
-
-local function expect_same(t, was, now, moment)
-    if was.state ~= now.state then t.fail("money, rounds or inventory changed " .. moment) end
-    if math.abs(was.wear - now.wear) > 0.002 then t.fail("PM wear changed " .. moment) end
-    if traveller and math.abs(was.hp - now.hp) > 0.02 then t.fail("health changed " .. moment) end
-end
-
-local function save_snapshot(seen)
-    write(prefix .. ".snapshot", seen.hp .. "|" .. seen.wear .. "|" .. seen.state)
-end
-
-local function load_snapshot(name)
-    local hp, wear, state = (read(sync .. name .. "-peer1.snapshot") or ""):match("^([%d%.]+)|([%d%.]+)|(.+)$")
-    return { hp = tonumber(hp), wear = tonumber(wear), state = state }
-end
-
--- Change the inventory on the second map. The item passes through that world
--- as an ordinary ground object. The rounds leave through the fire action.
-local function play_on_garbage(t)
+-- Change the inventory. The item passes through this world as an ordinary
+-- ground object. The rounds leave through the fire action.
+function commands.play(t)
     local actor = db.actor
     if actor:object(SOUVENIR) then t.fail("souvenir already in the inventory") end
     t.main(function() alife_create_item(SOUVENIR, actor) end)
@@ -175,33 +165,26 @@ local function play_on_garbage(t)
     if spent < 1 then t.fail("no round left the magazine") end
     t.main(function() actor:activate_slot(0) end)
     t.wait(3)
+    return commands.observe(t)
 end
 
-local function stay(t)
-    t.wait_until(function()
-        live(t)
-        return XrrPlayers():GetPeerCount() == 0
-    end, 360, "traveller to leave Cordon")
+function commands.roam(t)
     local actor = db.actor
     local start = vector():set(actor:position())
     t.main(function()
-        for i = 0, 7 do
-            local angle = i * math.pi / 4
-            local dir = vector():set(math.cos(angle), 0, math.sin(angle))
-            local v = level.vertex_in_direction(actor:level_vertex_id(), dir, 4)
-            if v and v >= 0 and v < 4294967295 and t.flat_distance(start, level.vertex_position(v)) > 2 then
-                actor:set_actor_position(level.vertex_position(v))
+        for v in pairs(level.get_nearby_vertices(start, 8)) do
+            local p = level.vertex_position(v)
+            if t.flat_distance(start, p) > 2 and math.abs(p.y - start.y) < 3 then
+                actor:set_actor_position(p)
                 return
             end
         end
-        error("no reachable Cordon node")
+        error("no walkable point nearby")
     end)
     t.wait(2)
+    if t.flat_distance(start, actor:position()) < 1 then t.fail("the player did not move") end
     live(t)
-    local moved = t.flat_distance(start, actor:position())
-    if moved < 1 or XrrPlayers():GetPeerCount() ~= 0 then t.fail("Cordon movement failed") end
-    t.log(string.format("S3_TRAVEL alone map=%s moved=%.2f", level.name(), moved))
-    write(prefix .. ".alone", run)
+    return commands.observe(t)
 end
 
 local function move(t, name, offline)
@@ -248,16 +231,19 @@ local function reach_exit(t, destination)
     t.fail("no reachable exit to " .. destination)
 end
 
-local function cross(t, destination)
+-- Ask away from any exit first. The server has to refuse that.
+function commands.cross(t, destination)
     local travel = modxml_s3_travel
-    if not travel.request() then t.fail("could not request travel away from an exit") end
-    t.wait_until(function() return travel.state() == "denied" end, 12, "server rejection outside exit")
-    live(t)
-    t.log("S3_TRAVEL outside denied")
+    if commands.observe(t).exit == "" then
+        if not travel.request() then t.fail("could not request travel away from an exit") end
+        t.wait_until(function() return travel.state() == "denied" end, 12, "server rejection outside exit")
+        live(t)
+        t.log("S3_TRAVEL outside denied")
+    end
     local name = reach_exit(t, destination)
     t.log("S3_TRAVEL inside " .. name)
-    t.wait(1.5)
-    if travel.state() == "denied" then
+    t.wait(2.5)
+    if travel.state() ~= "requested" and travel.state() ~= "approved" then
         t.main(function()
             local zone = s3_routes.zone(name)
             assert(zone and zone:inside(db.actor:position()), "moved outside the exit")
@@ -271,47 +257,27 @@ local function cross(t, destination)
     t.wait(1e6) -- The game module owns teardown, reconnect and the new VM.
 end
 
-local function released()
-    return read(prefix .. ".go") == run
-end
-
 local function probe(t)
     t.wait(4)
-    live(t)
-    local after = PHASES[phase].after
-    if phase == "seed" then seed(t) end
-    if phase == "back" then t.wait_until(partner, 60, "partner who stayed on Cordon") end
-    if after == "seed" or phase == "rejoin" then
-        if XrrPlayers():GetPeerCount() ~= 0 then t.fail("unexpected player on Garbage") end
-    end
-    local initial = observe(t)
-    if after then expect_same(t, load_snapshot(after), initial, "between " .. after .. " and " .. phase) end
-    if ingame and phase == "arrival" then
-        play_on_garbage(t)
-        initial = observe(t)
-    end
-    if traveller then save_snapshot(initial) end
-    write(prefix .. ".ready", run)
-    if not traveller then
-        stay(t)
-        if ingame then
-            t.wait_until(function() live(t); return partner() end, 900, "traveller back on Cordon")
-            write(prefix .. ".reunited", run)
+    local number = tonumber(read(prefix .. ".seq") or 0)
+    answer(number, commands.observe(t))
+    while true do
+        number = number + 1
+        local line
+        t.wait_until(function()
+            live(t)
+            line = read(prefix .. "-" .. number .. ".cmd")
+            return line
+        end, 1200, "command " .. number)
+        write(prefix .. ".seq", number)
+        local words = {}
+        for word in line:gmatch("%S+") do words[#words + 1] = word end
+        if words[1] == "done" then
+            answer(number, commands.observe(t))
+            return
         end
-    end
-    local start = time_global()
-    t.wait_until(function()
-        live(t)
-        if not traveller and not ingame and XrrPlayers():GetPeerCount() ~= 0 then
-            t.fail("unexpected return to Cordon")
-        end
-        return released()
-    end, 1200, "external release " .. phase .. " " .. role)
-    expect_same(t, initial, observe(t), "during hold")
-    t.log("S3_TRAVEL PASS run=" .. run .. " phase=" .. phase .. " held_ms=" .. (time_global() - start))
-    if ingame and traveller and phase ~= "back" then
-        cross(t, phase == "seed" and PHASES.arrival.map or PHASES.back.map)
+        answer(number, assert(commands[words[1]], "unknown command")(t, unpack(words, 2)))
     end
 end
 
-return { peer = probe, timeout = 2100, join_timeout = 180 }
+return { peer = probe, timeout = 3000, join_timeout = 180 }

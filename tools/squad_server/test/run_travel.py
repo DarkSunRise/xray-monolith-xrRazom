@@ -1,5 +1,6 @@
 """Character travel between Cordon and Garbage on fresh, isolated QA instances."""
 import argparse
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -13,15 +14,16 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parent / "load")]
 from postgres_lab import PostgresLab
 from travel.common import require, wait_for
-from travel.coordinator import Coordinator, Transfer
+from travel.coordinator import Coordinator, Crossing, Traveller
 from travel.host import Host, publish
 from travel.roster import compare, gear_mappings, parse_roster
-from travel.store import CharacterStore
+from travel.store import CharacterStore, DestinationFull
 
 CAPACITY = 4
 LEVELS = {"cordon": "l01_escape", "garbage": "l02_garbage"}
 TRAVELLER, PARTNER = "SquadQA1", "SquadQA2"
-SOUVENIR = b"medkit_army"  # picked up on Garbage by travel.lua
+SOUVENIR = b"medkit_army"  # picked up by travel.lua
+GARBAGE, CORDON = LEVELS["garbage"], LEVELS["cordon"]
 
 
 def log_for(app):
@@ -36,6 +38,7 @@ class Lab:
         self.run = uuid4().hex
         self.processes = []
         self.clients = {}
+        self.hosts = {}
         require(1024 <= port < 65535 and not re.search(r"\s", str(root) + str(HERE)), "invalid port or path")
         if not interactive:
             require((root / "peer2").is_dir(), "automated travel requires the two-client lab")
@@ -91,51 +94,26 @@ class Lab:
             if role == "garbage":
                 flags.append("-s3_garbage")
         publish(app / "s3-command.txt", b"")
-        return Host(app, self.launch(role, "Squad3Server.exe", flags), LEVELS[role], self.port_of(role))
+        self.hosts[role] = Host(app, self.launch(role, "Squad3Server.exe", flags), LEVELS[role], self.port_of(role))
+        return self.hosts[role]
 
-    def start_client(self, role, phase):
-        port = self.port_of("cordon" if phase == "seed" else "garbage")
-        flags = ["-s3_hidden", "-xrr_role", role, "-xrr_peers", "2", "-xrr_connect", f"127.0.0.1:{port}",
-                 "-xrr_test", str(HERE / "travel.lua"), "-s3_phase", phase, "-s3_run", self.run,
-                 "-s3_sync", str(self.sync)]
+    def client(self, role, server):
+        """Start a full client that takes commands from this driver."""
+        flags = ["-s3_hidden", "-xrr_role", role, "-xrr_peers", "2",
+                 "-xrr_connect", f"127.0.0.1:{self.port_of(server)}", "-xrr_test", str(HERE / "travel.lua"),
+                 "-s3_run", self.run, "-s3_sync", str(self.sync)]
         if self.ingame:
             flags += ["-s3_ingame", "-xrr_repl", str(self.sync)]
-        self.clients[role] = (self.launch(role, "AnomalyDX11AVX.exe", flags), phase)
+        old = self.clients.get(role)
+        self.clients[role] = Client(self, role, self.launch(role, "AnomalyDX11AVX.exe", flags),
+                                    old.number + 1 if old else 0)
+        return self.clients[role]
 
-    def clients_alive(self):
-        for role, (process, _) in self.clients.items():
-            require(process.poll() is None, role + " exited early, see QA log")
-
-    def signal(self, role, suffix="ready", timeout=420):
-        marker = self.sync / f"{self.clients[role][1]}-{role}.{suffix}"
-
-        def arrived():
-            self.clients_alive()
-            return marker.exists() and marker.read_text() == self.run
-        wait_for(arrived, marker.name, timeout)
-        print(marker.name)
-
-    def go(self, role):
-        publish(self.sync / f"{self.clients[role][1]}-{role}.go", self.run.encode())
-
-    def advance(self, role, phase):
-        """The same process has entered another world."""
-        self.clients[role] = (self.clients[role][0], phase)
-
-    def release(self, role, markers=(), leaves=1):
-        self.go(role)
-        process, phase = self.clients.pop(role)
-        prefix = f"{phase}-{role}"
-        require(process.wait(timeout=90) == 0, prefix + " failed")
-        path = log_for(self.root / role / "appdata")
-        log = path.read_bytes()
-        path.rename(self.sync / (prefix + ".log"))
-        for line in log.splitlines():
-            if b"S3_TRAVEL " in line:
-                print(line[line.index(b"S3_TRAVEL "):].decode("ascii", "replace"))
-        for marker in ("DONE ok failures=0", "S3_TRAVEL PASS run=" + self.run, *markers):
-            require(marker.encode() in log, f"{prefix} missing {marker}")
-        require(log.count(b"[s3server] leave confirmed=1") == leaves, prefix + " had an unclean leave")
+    def all_alive(self):
+        for role, host in self.hosts.items():
+            require(host.alive(), f"{role} server stopped, see its log")
+        for client in self.clients.values():
+            require(client.finished or client.process.poll() is None, client.role + " exited early, see QA log")
 
     def close(self):
         # Only handles returned by this invocation, never an existing game.
@@ -145,28 +123,98 @@ class Lab:
                 process.wait(timeout=30)
 
 
-def in_order(events, *expected):
-    """Each event appears after the previous one."""
-    position = 0
-    for event in expected:
-        require(event in events[position:], "missing or misplaced event " + " ".join(event.split()[:2]))
-        position = events.index(event, position) + 1
+class Client:
+    """One game process. See travel.lua for the commands."""
+    def __init__(self, lab, role, process, number):
+        self.lab, self.role, self.process, self.number = lab, role, process, number
+        self.nickname = {"peer1": TRAVELLER, "peer2": PARTNER}[role]
+        self.finished = False
+        if number:
+            # A new process of the same character answers the next number.
+            publish(lab.sync / f"{role}.seq", str(number).encode())
+
+    def send(self, *words):
+        self.number += 1
+        publish(self.lab.sync / f"{self.role}-{self.number}.cmd", " ".join(map(str, words)).encode())
+
+    def result(self, timeout=420, fresh=False):
+        path = self.lab.sync / f"{self.role}-{self.number}.out"
+
+        def answered():
+            self.lab.all_alive()
+            text = path.read_text() if path.exists() else ""
+            return text.endswith("end=\n") and dict(line.split("=", 1) for line in text.splitlines())
+        seen = wait_for(answered, path.name, timeout)
+        require((seen["marker"] == "true") != fresh, self.role + " plays a different character")
+        for name in ("x", "y", "z", "hp", "wear", "rounds", "cash"):
+            seen[name] = float(seen[name])
+        print(f"{self.role} {seen['map']} ({seen['x']:.1f}, {seen['y']:.1f}, {seen['z']:.1f})",
+              f"with [{seen['partners']}] items={seen['items'].count(',') + 1} rounds={seen['rounds']:.0f}")
+        return seen
+
+    def do(self, *words):
+        self.send(*words)
+        return self.result()
+
+    def meet(self, nickname):
+        """Wait until the other player's avatar is live in this client."""
+        return wait_for(lambda: (seen := self.do("observe"))["partners"] == nickname and seen,
+                        f"{self.role} to see {nickname}", 60)
+
+    def release(self, sessions):
+        """Quit through the menu and check the client's own log."""
+        self.do("done")
+        self.finished = True
+        require(self.process.wait(timeout=90) == 0, self.role + " failed")
+        path = log_for(self.lab.root / self.role / "appdata")
+        log = path.read_bytes()
+        path.rename(self.lab.sync / f"{self.role}-until-{self.number}.log")
+        require(b"DONE ok failures=0" in log, self.role + " did not finish")
+        require(log.count(b"[s3server] leave confirmed=1") == sessions, self.role + " had an unclean leave")
+        return log
 
 
-def saved_copy(host, transfer):
-    """Compare the destination's saved traveller with the frozen source record."""
-    saved = parse_roster(host.roster())[transfer.nickname]
-    require(saved.netid == transfer.netid, "wrong account at destination")
-    return saved, compare(transfer.profile, saved, gear_mappings(log_for(host.app).read_bytes())[-1])
+def same_character(before, after):
+    for name in ("cash", "items", "rounds"):
+        require(before[name] == after[name], name + " changed on the way")
+    require(abs(before["wear"] - after["wear"]) <= 0.002 and abs(before["hp"] - after["hp"]) <= 0.02,
+            "wear or health changed on the way")
 
 
-def require_identical(host, transfer):
-    saved, items = saved_copy(host, transfer)
-    require(not (items.added or items.removed or items.changed), "inventory changed in transit")
-    # GAMMA can tick between measurements.
-    require(saved.cash == transfer.profile.cash and abs(saved.health - transfer.profile.health) <= 0.02,
-            "money or health changed in transit")
-    return items
+def distance(seen, point):
+    return sum((seen[axis] - value) ** 2 for axis, value in zip("xyz", point)) ** 0.5
+
+
+class Ledger:
+    """Follow every item of every crossing through the servers' own records."""
+    def __init__(self):
+        self.last = {}  # nickname -> (profile, mapping, host) of the latest crossing
+        self.checked = 0
+
+    def record(self, crossing):
+        host, moved = crossing.target, crossing.travellers
+        mappings = gear_mappings(log_for(host.app).read_bytes())[-len(moved):]
+        for one, mapping in zip(moved, mappings):
+            self.last[one.nickname] = one.profile, mapping, host
+            # The destination has saved the accepted record. Nobody has played it yet.
+            self.verify(one.nickname)
+
+    def verify(self, nickname):
+        profile, mapping, host = self.last[nickname]
+        saved = parse_roster(host.roster())[nickname]
+        items = compare(profile, saved, mapping)
+        require(saved.netid == profile.netid, "wrong account at destination")
+        require(not (items.added or items.removed or items.changed), "inventory changed in transit")
+        # GAMMA can tick between measurements.
+        require(saved.cash == profile.cash and abs(saved.health - profile.health) <= 0.02,
+                "money or health changed in transit")
+        self.checked += items.kept
+        return saved, items
+
+    def played(self, profile):
+        """What changed in the last world, given the record that left it."""
+        before, mapping, _ = self.last[profile.nickname]
+        return compare(before, profile, mapping)
 
 
 def start(lab, database):
@@ -178,149 +226,187 @@ def start(lab, database):
 
 
 def seat_clients(lab, cordon):
+    """Both characters on Cordon, with different money, wear and health."""
     if lab.ingame:
         publish(lab.sync / "join", lab.run.encode())
-    for role, nick in (("peer1", TRAVELLER), ("peer2", PARTNER)):
+    for nick in (TRAVELLER, PARTNER):
         cordon.gate("seed", nick, 0)
-        lab.start_client(role, "seed")
-        if role == "peer1":
-            time.sleep(6)
-    lab.signal("peer1")
-    lab.signal("peer2")
+    first = lab.client("peer1", "cordon")
+    time.sleep(6)
+    second = lab.client("peer2", "cordon")
+    first.result(fresh=True)
+    second.result(fresh=True)
     cordon.expect("connected 2")
+    # GAMMA repairs a PM below 83% on pickup, so stay above.
+    return (first, first.do("seed", 1301, 0.91, 0.78)), (second, second.do("seed", 2702, 0.85, 1))
 
 
-def cross_in_game(lab, coordinator, source, target, phase):
-    """Send peer1 through a real exit and wait for it in the next world."""
-    left, entered = len(source.events()), len(target.events())
-    lab.go("peer1")
-    transfer = coordinator.serve(100, check=lab.clients_alive)
-    name = f"{lab.clients['peer1'][1]}-{phase}"
-    (lab.sync / (name + ".xrr_peers")).write_bytes(transfer.frozen)
-    # The destination has saved the accepted record. Nobody has played it yet.
-    items = require_identical(target, transfer)
-    print("PASS", name, items.kept, "items unchanged in transit")
-
-    events = source.events()[left:]
-    requested = [line for line in events if line.startswith(f"travel requested {TRAVELLER} ")]
-    denied = [line for line in events if line.startswith(f"travel denied {TRAVELLER} ")]
-    require(len(requested) == len(denied) == 1, "expected one refusal outside and one authorized exit")
-    in_order(events, denied[0], requested[0], "travel grant ok",
-             requested[0].replace("requested", "departed"), "travel drop ok")
-    others = len(lab.clients) if target.level == LEVELS["cordon"] else 1
-    target.expect(f"connected {others}", entered, timeout=240)
-    in_order(target.events()[entered:], "travel expect ok", "travel stage ok", "travel open ok",
-             f"connected {others}")
-    lab.advance("peer1", phase)
-    lab.signal("peer1")
-    return transfer
+def settle(lab, coordinator, ledger, *names):
+    """Serve exits until each named player has moved or was taken back."""
+    left, crossings = set(names), []
+    while left:
+        crossing = coordinator.serve(150, check=lab.all_alive)
+        if crossing.travellers:
+            ledger.record(crossing)
+        left -= {one.nickname for one in (*crossing.travellers, *crossing.returned)}
+        crossings.append(crossing)
+        index = len(list(lab.sync.glob("crossing-*.xrr_peers"))) + 1
+        (lab.sync / f"crossing-{index}.xrr_peers").write_bytes(crossing.frozen)
+        for one in crossing.travellers:
+            print(f"crossing {index}: {one.nickname} to {crossing.target.level} at {one.arrival}")
+    return crossings
 
 
-def round_trip(lab, database):
+def arrived(client, before, crossings, level):
+    """The client's own view after a crossing."""
+    seen = client.result()
+    same_character(before, seen)
+    require(seen["map"] == level, "wrong map")
+    one, = (one for crossing in crossings for one in crossing.travellers if one.nickname == client.nickname)
+    require(one.arrival and distance(seen, one.arrival) < 6, f"did not arrive at the exit {one.arrival}")
+    return seen
+
+
+def squads(lab, database):
+    """Two full clients that separate, pass each other and never restart."""
     coordinator, cordon, garbage = start(lab, database)
-    seat_clients(lab, cordon)
-    processes = [process.pid for process, _ in lab.clients.values()]
+    ledger = Ledger()
+    (first, a), (second, b) = seat_clients(lab, cordon)
     # Disable the generic QA runner's retries to the original port. The game
     # module is the only code allowed to select and connect to a destination.
     (lab.sync / "join").unlink()
 
-    out = cross_in_game(lab, coordinator, cordon, garbage, "arrival")
-    lab.signal("peer2", "alone")
-    first_lease = coordinator.store.lease(out.netid)
-    back = cross_in_game(lab, coordinator, garbage, cordon, "back")
-    lab.signal("peer2", "reunited")
-    lab.clients_alive()
-    require(processes == [process.pid for process, _ in lab.clients.values()], "a client was restarted")
+    print("== Refused after leaving. The client comes back by itself.")
+    reserve = coordinator.store.prepare
 
-    # What was played on Garbage is exactly what came back.
-    played = compare(out.profile, back.profile, gear_mappings(log_for(garbage.app).read_bytes())[-1])
+    def no_slot(*_):
+        coordinator.store.prepare = reserve
+        raise DestinationFull("injected")
+    coordinator.store.prepare = no_slot
+    first.send("cross", GARBAGE)
+    crossing, = settle(lab, coordinator, ledger, TRAVELLER)
+    require(not crossing.travellers, "nobody should have moved")
+    seen = first.result()
+    same_character(a, seen)
+    require(seen["map"] == CORDON, "did not return to Cordon")
+    first.meet(PARTNER)
+    require(seen["exit"], "expected to stand where the player left")
+    before = len(cordon.events())
+    time.sleep(6)
+    require(not any("requested" in line for line in cordon.events()[before:]), "left again without walking out")
+
+    print("== Both leave together.")
+    first.send("cross", GARBAGE)
+    second.send("cross", GARBAGE)
+    crossings = settle(lab, coordinator, ledger, TRAVELLER, PARTNER)
+    together = len(crossings)
+    arrived(first, a, crossings, GARBAGE)
+    arrived(second, b, crossings, GARBAGE)
+    # Whoever loaded first saw the other one appear later.
+    a, b = first.meet(PARTNER), second.meet(TRAVELLER)
+    require(not parse_roster(cordon.roster()), "somebody left on Cordon")
+
+    print("== One plays and goes home. The other stays.")
+    a = first.do("play")
+    first_lease = coordinator.store.lease(ledger.last[TRAVELLER][0].netid)
+    first.send("cross", CORDON)
+    crossings = [coordinator.serve(150, check=lab.all_alive)]
+    out = crossings[0].travellers[0]
+    played = ledger.played(out.profile)
+    ledger.record(crossings[0])
+    (lab.sync / "played.xrr_peers").write_bytes(crossings[0].frozen)
     require([item.section for item in played.added] == [SOUVENIR] and not played.removed,
             "unexpected items after Garbage")
     require([new.section for _, new in played.changed] == [b"wpn_pm"], "unexpected item changes on Garbage")
-    before, after = played.changed[0]
-    require(0 <= after.rounds < before.rounds, "spent rounds returned")
-
-    for trip, target in ((out, garbage), (back, cordon)):
-        require(coordinator.store.finish(trip.ticket, trip.netid, target.boot, True) == "replay-accepted",
-                "accept replay failed")
-    # Garbage tries to write with the lease it held before the way back.
+    fired, spent = played.changed[0]
+    require(0 <= spent.rounds < fired.rounds, "spent rounds returned")
+    a = arrived(first, a, crossings, CORDON)
+    b = second.do("roam")
+    require(b["map"] == GARBAGE and not b["partners"], "the other squad was disturbed")
+    # Garbage tries to write with the lease it held before.
     stale = database.sql(f"SELECT s3.save_record({first_lease.character},{garbage.boot},{first_lease.epoch},"
                          f"{first_lease.revision},'late') IS NULL;")
     require(stale == "t", "stale write accepted")
 
-    saves = len(cordon.events())
-    lab.release("peer1", leaves=3, markers=(
-        "S3_TRAVEL phase=seed map=l01_escape", "S3_TRAVEL phase=arrival map=l02_garbage",
-        "S3_TRAVEL phase=back map=l01_escape", "S3_TRAVEL inside esc_space_restrictor_to_garbage_",
-        "S3_TRAVEL inside gar_space_restrictor_to_escape_", "S3_TRAVEL picked up " + SOUVENIR.decode()))
-    cordon.expect("connected 1", saves)
-    lab.release("peer2")
-    cordon.expect("saved s3_world", saves)
-    cordon.stop()
-    garbage.stop()
+    print("== The squads swap maps at the same time.")
+    first.send("cross", GARBAGE)
+    second.send("cross", CORDON)
+    crossings = settle(lab, coordinator, ledger, TRAVELLER, PARTNER)
+    a = arrived(first, a, crossings, GARBAGE)
+    b = arrived(second, b, crossings, CORDON)
+    lab.all_alive()
+    for crossing in crossings:
+        for one in crossing.travellers:
+            require(coordinator.store.finish(one.ticket, one.netid, crossing.target.boot, True) == "replay-accepted",
+                    "accept replay failed")
 
-    final = require_identical(cordon, back)
-    roster = parse_roster(cordon.roster())
-    traveller = roster[TRAVELLER]
-    sections = [traveller.item(identity).section for identity in traveller.items]
+    logs = [first.release(sessions=5), second.release(sessions=3)]
+    for log in logs:
+        require(b"S3_TRAVEL outside denied" in log, "no refusal outside the exits")
+    for host in (cordon, garbage):
+        host.expect("connected 0", len(host.events()) - 5)
+        host.save()
+        host.stop()
+    require((parse_roster(cordon.roster()).keys(), parse_roster(garbage.roster()).keys()) ==
+            ({PARTNER}, {TRAVELLER}), "wrong final rosters")
+    traveller, items = ledger.verify(TRAVELLER)
+    partner, _ = ledger.verify(PARTNER)
+    sections = Counter(item.section for item in map(traveller.item, traveller.items))
     pistol, = (item for item in map(traveller.item, traveller.items) if item.section == b"wpn_pm")
-    require(roster.keys() == {TRAVELLER, PARTNER} and not parse_roster(garbage.roster()), "wrong final rosters")
-    require(sections.count(SOUVENIR) == 1 and pistol.rounds == after.rounds, "wrong final inventory")
-    stayed, partner = parse_roster(out.frozen)[PARTNER], roster[PARTNER]
-    require(stayed.netid == partner.netid and stayed.cash == partner.cash and
-            stayed.items.keys() == partner.items.keys(), "the partner's character changed")
-    owner, _ = coordinator.store.owner(back.netid)
-    require(owner == cordon.boot, "wrong final owner")
-    return dict(items_out=len(out.profile.items), items_back=len(back.profile.items),
-                items_verified_at_end=final.kept, picked_up_once=True,
-                rounds_before=before.rounds, rounds_after=pistol.rounds,
-                money=traveller.cash, health_out=round(out.profile.health, 5),
-                health_end=round(traveller.health, 5), partner_items=len(partner.items),
-                se_blob_changes=final.blob_changes, normalized_only=final.normalized,
-                replay_accepted=True, stale_write_rejected=True, full_clients=2,
-                same_client_process=True, server_rejected_outside=True, crossings=2)
+    require(sections[SOUVENIR] == 1 and pistol.rounds == spent.rounds, "wrong final inventory")
+    for profile, host in ((traveller, garbage), (partner, cordon)):
+        require(coordinator.store.owner(profile.netid)[0] == host.boot, "wrong final owner")
+    exits = sorted({name.decode() for log in logs for name in re.findall(rb"S3_TRAVEL inside (\S+)", log)})
+    return dict(full_clients=2, same_client_process=True, characters_moved=5, returned_after_refusal=1,
+                party_crossings=together, simultaneous_opposite=True, arrived_at_exit=True, exits=exits,
+                items_followed=ledger.checked, items_at_end=[len(traveller.items), len(partner.items)],
+                picked_up_once=True, rounds=[fired.rounds, spent.rounds], money=[traveller.cash, partner.cash],
+                replay_accepted=True, stale_write_rejected=True)
 
 
 def cold(lab, database, crash):
     """One way, a fresh client process per connection."""
     coordinator, cordon, garbage = start(lab, database)
+    ledger = Ledger()
     if crash:
         garbage.save()  # empty recovery point, before any incoming gear
-    seat_clients(lab, cordon)
+    (first, a), (second, b) = seat_clients(lab, cordon)
     offset = len(cordon.events())
-    lab.release("peer1")
+    first.release(sessions=1)
     cordon.expect("connected 1", offset)
-    lab.signal("peer2", "alone")
-    transfer = Transfer(coordinator.store, cordon, TRAVELLER)
-    (lab.sync / "seed-arrival.xrr_peers").write_bytes(transfer.frozen)
-    transfer.prepare(garbage)
+    crossing = Crossing(coordinator.store, cordon, [Traveller(TRAVELLER)])
+    crossing.prepare(garbage)
     if crash:
         print("Interrupting staged destination before SQL acceptance")
+        del lab.hosts["garbage"]
         garbage.process.kill()
         require(garbage.process.wait(timeout=30) != 0, "target unexpectedly stopped cleanly")
-        transfer.cancel_dead_target()
+        crossing.cancel_dead_target()
         garbage = lab.host("garbage", restart=True)
         coordinator.attach(garbage)
-        transfer.prepare(garbage)
-    transfer.accept()
-    for phase in ("arrival", "rejoin"):
-        before = len(garbage.events())
-        lab.start_client("peer1", phase)
-        lab.signal("peer1")
-        garbage.expect("connected 1", before)
-        lab.release("peer1")
-        garbage.expect("saved s3_world", before)
-    require(coordinator.store.finish(transfer.ticket, transfer.netid, garbage.boot, True) == "replay-accepted",
-            "accept replay failed")
-    before = len(cordon.events())
-    lab.release("peer2")
-    cordon.expect("saved s3_world", before)
+        crossing.prepare(garbage)
+    crossing.accept()
+    ledger.record(crossing)
+    for _ in range(2):  # arrival, then an ordinary reconnect
+        offset = len(garbage.events())
+        first = lab.client("peer1", "garbage")
+        seen = first.result()
+        same_character(a, seen)
+        require(seen["map"] == GARBAGE and not seen["partners"], "wrong map or company")
+        first.release(sessions=1)
+        garbage.expect("saved s3_world", offset)
+    offset = len(cordon.events())
+    stayed = second.do("roam")
+    same_character(b, stayed)
+    require(stayed["map"] == CORDON and not stayed["partners"], "the partner was disturbed")
+    second.release(sessions=1)
+    cordon.expect("saved s3_world", offset)
     cordon.stop()
     garbage.stop()
-    items = require_identical(garbage, transfer)
+    _, items = ledger.verify(TRAVELLER)
     require(parse_roster(cordon.roster()).keys() == {PARTNER}, "wrong Cordon roster")
     return dict(items_verified=items.kept, se_blob_changes=items.blob_changes,
-                normalized_only=items.normalized, crash_before_accept=crash, replay_accepted=True,
+                normalized_only=items.normalized, crash_before_accept=crash,
                 full_clients=2, rejoined=True, stayed_on_cordon=True)
 
 
@@ -341,8 +427,9 @@ def play(lab, database):
 
     try:
         while True:
-            trip = coordinator.serve(24 * 3600, check=active)
-            print(trip.target.level, "is open. The client connects automatically.")
+            crossing = coordinator.serve(24 * 3600, check=active)
+            level = crossing.target.level if crossing.travellers else crossing.source.level
+            print(level, "is open. The client connects automatically.")
     except ClientClosed:
         pass
     cordon.stop()
@@ -356,7 +443,7 @@ def main():
     parser.add_argument("--port", type=int, default=28773)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--crash", action="store_true", help="stop the staged QA destination before acceptance")
-    mode.add_argument("--ingame", action="store_true", help="two full clients, there and back without restarting")
+    mode.add_argument("--ingame", action="store_true", help="two full clients that travel together, apart and past each other")
     mode.add_argument("--play", action="store_true", help="one visible, manually controlled client")
     args = parser.parse_args()
     with PostgresLab("desktop-linux").running() as database:
@@ -364,7 +451,7 @@ def main():
         try:
             if args.play:
                 return play(lab, database)
-            summary = round_trip(lab, database) if args.ingame else cold(lab, database, args.crash)
+            summary = squads(lab, database) if args.ingame else cold(lab, database, args.crash)
             (lab.sync / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
             print("PASS", json.dumps(summary))
         finally:

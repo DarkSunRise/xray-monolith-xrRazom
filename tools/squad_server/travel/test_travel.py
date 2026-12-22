@@ -21,7 +21,7 @@ def item(section=b"bandage", count=1, condition=1.0, rounds=0, modes=b"\0\0\0\0"
 
 def record(name=b"Alice", netid=7, items=((40, item()),), health=0.8, cash=500):
     return (name + b"\0" + struct.pack("<Q", netid) + bytes(6) + bytes(2) + b"l01_escape\0" +
-            struct.pack("<20xf4xI", health, cash) + bytes(4) + b"\1" + struct.pack("<H", len(items)) +
+            struct.pack("<3f8xf4xI", 1, 2, 3, health, cash) + bytes(4) + b"\1" + struct.pack("<H", len(items)) +
             b"".join(struct.pack("<I", identity) + data for identity, data in items) +
             bytes(8 + 2 + 2 + 3 + 2 + 2 + 2 + 18))
 
@@ -39,6 +39,14 @@ class RosterTests(unittest.TestCase):
         self.assertEqual((sent.netid, sent.cash, sent.level), (7, 500, "l01_escape"))
         self.assertEqual(source.item(9).rounds, 5)
         self.assertEqual(source.item(40).blob, b"\1\3\0mod")
+
+    def test_transfer_can_place_the_character_at_an_exit(self):
+        source = Profile(record(items=((40, item(blob=b"mod")),)))
+        sent = parse_roster(source.for_transfer("l02_garbage", (-5.5, 0.25, 7.0)))["Alice"]
+        self.assertEqual((sent.level, sent.position), ("l02_garbage", (-5.5, 0.25, 7.0)))
+        self.assertEqual((source.level, source.position), ("l01_escape", (1, 2, 3)))
+        self.assertEqual((sent.cash, sent.health, list(sent.items.values())),
+                         (source.cash, source.health, list(source.items.values())))
 
     def test_account_keeps_all_64_bits(self):
         self.assertEqual(Profile(record(netid=2**64 - 1)).account, -1)
@@ -75,21 +83,31 @@ class RosterTests(unittest.TestCase):
 
 
 class HostTests(unittest.TestCase):
-    def test_departure_is_reported_once_and_only_while_valid(self):
+    def test_departures_are_reported_once_and_only_while_valid(self):
         with tempfile.TemporaryDirectory() as folder:
             app = Path(folder)
             host = Host(app, None, "l01_escape", 1)
-            status, private = app / "s3-status.txt", app / "s3-exit.txt"
-            self.assertIsNone(host.departure())
-            private.write_text("Alice 7 100 l02_garbage\n")
-            status.write_text("travel requested Alice 100\n")
-            self.assertEqual(host.departure(), Departure("Alice", 7, "100", "l02_garbage"))
-            self.assertFalse(private.exists())
-            self.assertIsNone(host.departure())
-            private.write_text("Alice 7 200 l02_garbage\n")
-            with status.open("a") as file:
-                file.write("travel requested Alice 200\ntravel denied Alice 200\n")
-            self.assertIsNone(host.departure())
+
+            def happen(nickname, nonce, private, *more):
+                (app / f"s3-exit-{nickname}-{nonce}.txt").write_text(private)
+                with (app / "s3-status.txt").open("a") as file:
+                    file.write("\n".join((f"travel requested {nickname} {nonce}", *more, "")))
+            self.assertEqual(host.departures(), [])
+            happen("Alice", 100, "7 l02_garbage 1.5 -2.0 3.25\n")
+            happen("Bob", 90, "8 l05_bar\n")
+            self.assertEqual(host.departures(), [Departure("Alice", 7, "100", "l02_garbage", (1.5, -2.0, 3.25)),
+                                                 Departure("Bob", 8, "90", "l05_bar")])
+            self.assertFalse(list(app.glob("s3-exit-*")))
+            self.assertEqual(host.departures(), [])
+            happen("Alice", 200, "7 l02_garbage\n", "travel denied Alice 200")
+            self.assertEqual(host.departures(), [])
+            self.assertFalse(list(app.glob("s3-exit-*")))
+
+    def test_half_written_event_is_not_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            host = Host(Path(folder), None, "l01_escape", 1)
+            (Path(folder) / "s3-status.txt").write_text("ready\ntravel requ")
+            self.assertEqual(host.events(), ["ready"])
 
 
 class FakeHost:
@@ -98,25 +116,38 @@ class FakeHost:
         self.level, self.boot, self.port = level, boot, 1000 + boot
         self.records = {parse_roster(roster(r)).popitem()[0]: r for r in records}
         self.open = set(self.records)
+        self.expected, self.slow, self.dead = set(), set(), False
         self.lines, self.trips, self.log, self.refuse = [], [], [], set()
 
     def ready(self): pass
-    def alive(self): return True
+    def alive(self): return not self.dead
     def save(self): self.log.append("save")
     def events(self): return list(self.lines)
-    def departure(self): return self.trips.pop() if self.trips else None
     def roster(self): return roster(*self.records.values())
+
+    def departures(self):
+        trips, self.trips = self.trips, []
+        return trips
+
+    def leave(self, nickname):
+        self.lines.append(f"travel departed {nickname} 1")
 
     def gate(self, operation, nickname, netid, *extra):
         self.log.append(operation)
-        if operation in self.refuse:
+        if operation in self.refuse or (operation, nickname) in self.refuse:
             raise Refused(operation)
-        if operation == "grant":
-            self.lines.append(f"travel departed {nickname} 1")
+        if operation == "expect":
+            self.expected.add(nickname)
+        elif operation == "forget":
+            self.expected.remove(nickname)
+        elif operation == "grant":
+            if nickname not in self.slow:
+                self.leave(nickname)
         elif operation == "freeze":
             self.open.discard(nickname)
         elif operation == "open":
             self.open.add(nickname)
+            self.expected.discard(nickname)
         elif operation == "drop":
             del self.records[nickname]
 
@@ -150,65 +181,114 @@ class FakeStore(CharacterStore):
 
 
 class CoordinatorTests(unittest.TestCase):
+    IDS = {"Alice": 7, "Bob": 8, "Carol": 9}
+
     def setUp(self):
+        self.now = 0.0
         self.cordon = FakeHost("l01_escape", 1, record(), record(b"Bob", 8, ((41, item()),)))
-        self.garbage = FakeHost("l02_garbage", 2)
+        self.garbage = FakeHost("l02_garbage", 2, record(b"Carol", 9, ((5, item()),)))
         self.store = FakeStore()
-        self.coordinator = Coordinator(self.store, 4)
+        self.coordinator = Coordinator(self.store, 4, clock=lambda: self.now)
         for host in (self.cordon, self.garbage):
             self.coordinator.attach(host)
 
-    def travel(self, source, level):
-        source.trips.append(Departure("Alice", 7, "1", level))
-        return self.coordinator.serve(0.01)
+    def ask(self, source, level, *names):
+        source.trips += [Departure(name, self.IDS[name], "1", level, (1.0, 2.0, 3.0)) for name in names]
 
-    def declined(self, level="l02_garbage"):
-        with self.assertRaises(module.WaitTimeout):
-            self.travel(self.cordon, level)
+    def travel(self, source, level, *names):
+        self.ask(source, level, *names)
+        return self.coordinator.poll()
+
+    def where(self):
+        """Every character is recorded once and playable in that world only."""
+        for host in (self.cordon, self.garbage):
+            self.assertEqual(host.open, set(host.records))
+        self.assertFalse(set(self.cordon.records) & set(self.garbage.records))
+        return set(self.cordon.records), set(self.garbage.records)
 
     def test_repeated_round_trips(self):
         for _ in range(3):
-            self.travel(self.cordon, "l02_garbage")
-            self.assertEqual((set(self.cordon.records), set(self.garbage.records)), ({"Bob"}, {"Alice"}))
+            self.travel(self.cordon, "l02_garbage", "Alice")
+            self.assertEqual(self.where(), ({"Bob"}, {"Alice", "Carol"}))
+            arrived = Profile(self.garbage.records["Alice"])
+            self.assertEqual((arrived.level, arrived.position), ("l02_garbage", (1, 2, 3)))
             # Whatever the owner saved last is what comes back.
-            grown = Profile(self.garbage.records["Alice"]).cash + 100
+            grown = arrived.cash + 100
             self.garbage.records["Alice"] = record(cash=grown)
-            self.travel(self.garbage, "l01_escape")
-            self.assertEqual(set(self.cordon.records), {"Alice", "Bob"})
-            self.assertFalse(self.garbage.records)
+            self.travel(self.garbage, "l01_escape", "Alice")
+            self.assertEqual(self.where(), ({"Alice", "Bob"}, {"Carol"}))
             self.assertEqual(Profile(self.cordon.records["Alice"]).cash, grown)
-        self.assertIn("Alice", self.cordon.open)
 
-    def test_destination_opens_after_both_checkpoints(self):
-        self.travel(self.cordon, "l02_garbage")
-        self.assertEqual(self.cordon.log, ["grant", "freeze", "save", "drop", "save"])
-        self.assertEqual(self.garbage.log, ["expect", "stage", "save", "open"])
+    def test_party_moves_with_one_pair_of_saves(self):
+        crossing = self.travel(self.cordon, "l02_garbage", "Alice", "Bob")
+        self.assertEqual([one.nickname for one in crossing.travellers], ["Alice", "Bob"])
+        self.assertEqual(self.where(), (set(), {"Alice", "Bob", "Carol"}))
+        # The destination opens after its own save, the source's drop and its save.
+        self.assertEqual(self.cordon.log, ["grant"] * 2 + ["freeze"] * 2 + ["save"] + ["drop"] * 2 + ["save"])
+        self.assertEqual(self.garbage.log, ["expect"] * 2 + ["stage"] * 2 + ["save"] + ["open"] * 2)
+
+    def test_slow_player_blocks_neither_party_nor_other_squad(self):
+        self.cordon.slow = {"Alice"}
+        self.assertIsNone(self.travel(self.cordon, "l02_garbage", "Alice", "Bob"))
+        # A squad on the other map crosses the opposite way meanwhile.
+        opposite = self.travel(self.garbage, "l01_escape", "Carol")
+        self.assertEqual([one.nickname for one in opposite.travellers], ["Carol"])
+        self.now += module.PARTY_SECONDS
+        self.assertEqual([one.nickname for one in self.coordinator.poll().travellers], ["Bob"])
+        self.cordon.leave("Alice")
+        self.coordinator.poll()
+        self.assertEqual(self.where(), ({"Carol"}, {"Alice", "Bob"}))
+
+    def test_player_who_never_leaves_is_forgotten(self):
+        self.cordon.slow = {"Alice"}
+        self.travel(self.cordon, "l02_garbage", "Alice")
+        self.assertEqual(self.garbage.expected, {"Alice"})
+        self.now += module.LEAVE_SECONDS
+        self.assertIsNone(self.coordinator.poll())
+        self.assertFalse(self.garbage.expected or self.coordinator.leaving)
+        self.assertEqual(self.where(), ({"Alice", "Bob"}, {"Carol"}))
 
     def test_unknown_map_and_full_server_leave_the_player_in_place(self):
-        self.declined("l05_bar")
+        self.assertIsNone(self.travel(self.cordon, "l05_bar", "Alice"))
         self.garbage.refuse = {"expect"}
-        self.declined()
+        self.assertIsNone(self.travel(self.cordon, "l02_garbage", "Alice"))
         self.assertEqual(self.cordon.log, ["deny", "deny"])
-        self.assertIn("Alice", self.cordon.open)
+        self.assertEqual(self.where(), ({"Alice", "Bob"}, {"Carol"}))
 
-    def test_failed_reservation_or_stage_reopens_the_source(self):
-        self.store.full = True
-        self.declined()
-        self.store.full = False
-        self.garbage.refuse = {"stage"}
-        self.declined()
-        self.assertIn("Alice", self.cordon.open)
+    def test_refused_member_returns_and_the_rest_arrive(self):
+        self.garbage.refuse = {("stage", "Alice")}
+        crossing = self.travel(self.cordon, "l02_garbage", "Alice", "Bob")
+        self.assertEqual([one.nickname for one in crossing.returned], ["Alice"])
+        self.assertEqual(self.where(), ({"Alice"}, {"Bob", "Carol"}))
         self.assertEqual(self.store.owners[7][0], 1)
-        self.assertFalse(self.garbage.records)
+        # Reopened at home before the destination turns the client away.
+        self.assertNotIn("Alice", self.garbage.expected)
         self.garbage.refuse = set()
-        self.travel(self.cordon, "l02_garbage")
+        self.travel(self.cordon, "l02_garbage", "Alice")
+        self.assertEqual(self.where(), (set(), {"Alice", "Bob", "Carol"}))
+
+    def test_reservation_refused_after_leaving_returns_everybody(self):
+        self.store.full = True
+        crossing = self.travel(self.cordon, "l02_garbage", "Alice", "Bob")
+        self.assertFalse(crossing.travellers)
+        self.assertEqual(self.where(), ({"Alice", "Bob"}, {"Carol"}))
+        self.assertNotIn("stage", self.garbage.log)
+
+    def test_stopped_map_only_closes_its_own_routes(self):
+        self.garbage.dead = True
+        self.assertIsNone(self.travel(self.cordon, "l02_garbage", "Alice"))
+        self.assertEqual(self.cordon.log, ["deny"])
+        bar = FakeHost("l05_bar", 3)
+        self.coordinator.attach(bar)
+        self.travel(self.cordon, "l05_bar", "Alice")
+        self.assertEqual(set(bar.records), {"Alice"})
 
     def test_character_in_two_worlds_stops_everything(self):
-        self.travel(self.cordon, "l02_garbage")
+        self.travel(self.cordon, "l02_garbage", "Alice")
         self.cordon.records["Alice"] = record()
         self.cordon.open.add("Alice")
         with self.assertRaises(StaleOwner):
-            self.travel(self.cordon, "l02_garbage")
+            self.travel(self.cordon, "l02_garbage", "Alice")
         self.assertNotIn("Alice", self.cordon.open)
 
 

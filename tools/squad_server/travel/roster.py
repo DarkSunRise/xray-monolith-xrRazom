@@ -195,8 +195,10 @@ class Profile:
         self.netid, = r.unpack("<Q")
         r.strings(6)
         r.skip(2)
+        self._level_at = r.pos
         self.level = r.text().decode("ascii")
-        self.health, self.cash = r.unpack("<20xf4xI")
+        self.position = r.unpack("<3f")
+        self.health, self.cash = r.unpack("<8xf4xI")
         r.strings(4)
         r.skip(1)
         self.items = {}
@@ -224,11 +226,18 @@ class Profile:
         return Item(section, count, condition, rounds, r.data[layout:blob], r.data[r.pos:],
                     r.data[blob:r.pos])
 
-    def for_transfer(self):
-        """A one-character file for the destination, with synthetic item IDs."""
+    def for_transfer(self, level=None, arrival=None):
+        """A one-character file for the destination, with synthetic item IDs.
+
+        With an arrival point the record already stands there. Without one the
+        destination ignores the old position and uses its own entry point.
+        """
         data = bytearray(self.record)
         for synthetic, offset in enumerate(self._offsets, SYNTHETIC_ID):
             struct.pack_into("<I", data, offset, synthetic)
+        if arrival:
+            end = self._level_at + len(self.level) + 1
+            data[self._level_at:end + 12] = level.encode("ascii") + b"\0" + struct.pack("<3f", *arrival)
         return struct.pack("<4sII", b"XPRR", VERSION, 1) + data
 
 

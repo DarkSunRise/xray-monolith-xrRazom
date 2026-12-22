@@ -27,3 +27,20 @@ function zone(name)
     local id = get_story_object_id(name)
     return id and level.object_by_id(id)
 end
+
+-- Where GAMMA moves the player inside this map to reach the native transition.
+-- That spot, not the exit itself, tells which transition the exit belongs to.
+function gate_position(name)
+    local ini = ini_file("sr_teleport_sections.ltx")
+    if ini:section_exist(name) then
+        local text = ini:line_exist(name, "position") and ini:r_string(name, "position")
+        local x, y, z = (text or ""):match("^%s*([%d%.%-]+)%s*,%s*([%d%.%-]+)%s*,%s*([%d%.%-]+)")
+        if x then return vector():set(tonumber(x), tonumber(y), tonumber(z)) end
+        local path = ini:line_exist(name, "path") and ini:r_string(name, "path")
+        if path and level.patrol_path_exists(path) then return patrol(path):point(0) end
+    end
+    local online, id = zone(name), zone_id(name)
+    if online then return online:position() end
+    local se = id and alife_object(id)
+    return se and se.position
+end
