@@ -1304,6 +1304,7 @@
       <Project>{57A498C9-A741-4DDF-8EFC-BFB9EB6B00E2}</Project>
     </ProjectReference>
   </ItemGroup>
+  <Import Project="xrr_server.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="CopyRuntimeLibraries" AfterTargets="Build">
     <ItemGroup>

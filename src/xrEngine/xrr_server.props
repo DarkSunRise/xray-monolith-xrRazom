@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sources of the dedicated server. Imported once, so upstream project edits never touch this list. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="xrr_server_frame.cpp" />
+    <ClInclude Include="xrr_server_frame.h" />
+  </ItemGroup>
+</Project>

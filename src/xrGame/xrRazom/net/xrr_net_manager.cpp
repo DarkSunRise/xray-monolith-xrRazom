@@ -1,5 +1,4 @@
 #include "stdafx.h"
-#include "../core/xrr_server_mode.h"
 #include "pch_script.h"
 #include "xrr_net_manager.h"
 #include "xrr_link.h"
@@ -91,8 +90,7 @@
 #include <steam/isteamfriends.h>
 #include <algorithm>
 #include <random>
-#include "../core/xrr_population_probe.h"
-#include "../core/xrr_bench_phases.h"
+#include "../server/xrr_server_hooks.h"
 
 XrrNetManager* XrrNetManager::s_instance = nullptr;
 
@@ -419,14 +417,7 @@ void XrrNetManager::finish_goodbye(HSteamNetConnection conn, u64 netid, lua_Stat
     xrr_host_transition().drop_conn(conn);
     xrr_drop_held_hello(conn);
     unregister_peer(netid, L, "graceful exit");
-    // The controller can now freeze the offline profile before another HELLO.
-    // A transport failure never reaches this callback.
-    if (L && xrr_server_ingame())
-    {
-        xrr_lua_push_u64_str(L, netid);
-        xrr_lua_push_u64_str(L, conn);
-        xrr_lua_call_safe(L, "OnS3TravelGoodbye", 2);
-    }
+    xrr_server_on_goodbye(L, netid, conn);
     SteamNetworkingSockets()->CloseConnection(conn, k_ESteamNetConnectionEnd_App_Generic, "s3_goodbye", false);
 }
 
@@ -688,112 +679,9 @@ void XrrNetManager::tick_world(lua_State* L, bool level_frame)
         tick_peer(*peer, L, live);
 }
 
-// Network dispatch remains on the frame pump while the simulation timer is paused.
-// Only Lua requests idle, after the last disconnect checkpoint is complete.
-namespace {
-bool server_idle = false;
-u32 server_poll_at = 0;
-}
-
-// Borrow live avatars only for the synchronous QA pass after the worker join.
-u32 xrr_server_light_avatars(IRenderable** out, u32 capacity)
-{
-    auto* mgr = XrrNetManager::get();
-    if (!mgr || !mgr->is_host() || !mgr->is_game_loaded() || !xrr_world_ready() ||
-        !xrr_host_transition().settled())
-        return 0;
-
-    u32 count = 0;
-    for (const auto& peer : mgr->get_player_manager()->peers())
-    {
-        if (count == capacity) break;
-        const u16 id = mgr->dummies().avatar_id(peer.netid);
-        if (id == u16(-1)) continue;
-        CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(id));
-        if (actor && !actor->getDestroy() && actor->g_Alive())
-            out[count++] = actor;
-    }
-    return count;
-}
-
-// QA only. Batch per-frame intervals so the measurement itself costs one
-// log write per second. Sample the live game registry independently of sockets.
-void xrr_server_load_tick(u32 interval_us, u32 work_us, bool paused)
-{
-    static u32 last_ms = 0, count = 0;
-    static u32 intervals[96], work[96];
-    if (paused || !interval_us || !g_pGameLevel)
-    {
-        count = last_ms = 0;
-        return;
-    }
-    const u32 now = GetTickCount();
-    if (!last_ms) last_ms = now;
-    intervals[count] = interval_us;
-    work[count++] = work_us;
-    xrr::bench::sample(now, count, work_us, now - last_ms >= 1000 || count == _countof(intervals));
-    if (now - last_ms < 1000 && count < _countof(intervals)) return;
-    auto* mgr = XrrNetManager::get();
-    if (mgr && mgr->is_host())
-    {
-        auto* players = mgr->get_player_manager();
-        u32 ready = 0, alive = 0;
-        for (const auto& peer : players->peers())
-            ready += players->is_ready(peer.netid) ? 1u : 0u;
-        for (u16 id : mgr->dummies().ids())
-        {
-            CActor* a = smart_cast<CActor*>(Level().Objects.net_Find(id));
-            if (a && a->g_Alive()) ++alive;
-        }
-        string4096 data;
-        int pos = 0;
-        for (u32 i = 0; i < count; ++i)
-            pos += xr_sprintf(data + pos, sizeof(data) - pos, " %u/%u", intervals[i], work[i]);
-        Msg("[s3bench] ms=%u peers=%u ready=%u alive=%u ids=%u samples%s",
-            now, u32(players->peers().size()), ready, alive, xrr::idspace::host_available_ids(), data);
-        xrr_population_probe(*mgr, now);
-        xrLogger::FlushLog();
-    }
-    count = 0;
-    last_ms = now;
-}
-
-void xrr_server_idle()
-{
-    XrrNetManager* mgr = XrrNetManager::get();
-    if (!xrr_server_mode() || !mgr || !mgr->is_host() || mgr->has_active_peers() ||
-        !mgr->is_game_loaded() || !xrr_host_transition().settled() || Device.Paused())
-        return;
-    Device.Pause(TRUE, TRUE, TRUE, "s3_idle");
-    server_idle = !!Device.Paused();
-    Msg("[s3server] idle paused=%d", int(server_idle));
-    xrLogger::FlushLog();
-}
-
 void XrrNetManager::tick_host(XrrHost& host, lua_State* L, bool live)
 {
-    if (server_idle)
-    {
-        if (!Device.Paused() || has_active_peers())
-        {
-            server_idle = false;
-            Msg("[s3server] leaving idle for player");
-        }
-        else if (s32(GetTickCount() - server_poll_at) >= 0 || !server_poll_at)
-        {
-            server_poll_at = GetTickCount() + 250;
-            string_path path;
-            xr_strcpy(path, FS.get_path("$app_data_root$")->m_Path);
-            xr_strcat(path, "s3-command.txt");
-            WIN32_FILE_ATTRIBUTE_DATA attrs = {};
-            if (GetFileAttributesExA(path, GetFileExInfoStandard, &attrs) && attrs.nFileSizeLow)
-            {
-                server_idle = false;
-                Device.Pause(FALSE, TRUE, TRUE, "s3_command");
-                Msg("[s3server] leaving idle for command");
-            }
-        }
-    }
+    xrr_server_poll_idle(*this);
     if (live)
     {
         replay_deferred_client_ready(L);

@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "xrr_peer_db.h"
-#include "xrr_player_manager.h"
 #include "../core/xrr_server_mode.h"
+#include "../server/xrr_travel_gates.h"
 #include "../net/xrr_net_rpc.h"
 #include "../sync/xrr_peer_pstor.h"
 #include "../sync/xrr_peer_mdata.h"
@@ -10,8 +10,6 @@
 #include "../core/xrr_item_wire.h"
 #include "../ai/xrr_ai_flags.h"
 #include "inventory_space.h"
-#include "Level.h"
-#include "xrServer.h"
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -255,7 +253,7 @@ void XrrPeerDb::on_item_mutate(pcstr nickname, u32 peer_item_id,
 void XrrPeerDb::clear()
 {
     m_db.clear();
-    m_travel.clear();
+    xrr_travel_gates().clear();
     m_loaded_host_car  = u16(-1);
     m_loaded_host_seat = 0;
 }
@@ -288,118 +286,13 @@ u32 XrrPeerDb::character_count() const
     return count;
 }
 
-bool XrrPeerDb::can_admit_character(pcstr nickname, const XrrPlayerManager& players) const
+PeerPlayerData* XrrPeerDb::adopt(PeerPlayerData&& data)
 {
-    const PeerPlayerData* existing = find(nickname);
-    if (existing && existing->has_character) return true;
-
-    // Every accepted HELLO without a character can still create one. Counting
-    // the live roster releases a pending slot on disconnect, even if an empty
-    // PeerDb entry remains. Saved characters already count, including offline.
-    u32 claimed = character_count();
-    for (const auto& peer : players.peers())
-    {
-        const PeerPlayerData* pd = find(peer.nickname.c_str());
-        if (!pd || !pd->has_character) ++claimed;
-    }
-    return claimed < profile_limit;
+    const xr_string key = to_lower(data.nickname.c_str());
+    return &m_db.emplace(key, std::move(data)).first->second;
 }
 
-bool XrrPeerDb::travel_waiting(pcstr nickname, u64 netid) const
-{
-    const auto it = m_travel.find(to_lower(nickname));
-    if (it == m_travel.end()) return false;
-    const TravelGate& gate = it->second;
-    return !gate.open && gate.wait_until && s32(gate.wait_until - GetTickCount()) > 0 &&
-           gate.netid == netid && gate.nickname == nickname;
-}
-
-bool XrrPeerDb::travel_admit(pcstr nickname, u64 netid)
-{
-    const xr_string key = to_lower(nickname);
-    auto gate = m_travel.find(key);
-    if (!netid || gate == m_travel.end() || !gate->second.open || gate->second.nickname != nickname)
-        return false;
-    if (gate->second.netid && gate->second.netid != netid) return false;
-    if (const auto* pd = find(nickname); pd && (pd->netid != netid || pd->nickname != nickname))
-        return false;
-    for (const auto& entry : m_db)
-        if (entry.first != key && entry.second.netid == netid) return false;
-    for (const auto& entry : m_travel)
-        if (entry.first != key && entry.second.netid == netid) return false;
-    gate->second.netid = netid; // Explicit initial seed only. LAN identity is not authentication.
-    return true;
-}
-
-bool XrrPeerDb::travel(pcstr command, pcstr nickname, u64 netid,
-                       const XrrPlayerManager& players, int capacity)
-{
-    if (!xrr_server_travel() || !g_pGameLevel || !Level().Server ||
-        !command || !nickname || !*nickname || std::strlen(nickname) > 20) return false;
-    for (pcstr p = nickname; *p; ++p)
-        if (!(*p >= 'a' && *p <= 'z') && !(*p >= 'A' && *p <= 'Z') &&
-            !(*p >= '0' && *p <= '9') && *p != '_') return false;
-
-    const xr_string key = to_lower(nickname);
-    auto gate = m_travel.find(key);
-    PeerPlayerData* pd = find(nickname);
-    if (pd && (pd->connected || pd->nickname != nickname || (netid && pd->netid != netid)))
-        return false;
-    if (netid)
-    {
-        for (const auto& entry : m_db)
-            if (entry.first != key && entry.second.netid == netid) return false;
-        for (const auto& entry : m_travel)
-            if (entry.first != key && entry.second.netid == netid) return false;
-    }
-
-    if (xrr_server_ingame() && !std::strcmp(command, "forget"))
-    {
-        if (pd || !netid || gate == m_travel.end() || !gate->second.wait_until ||
-            gate->second.netid != netid || gate->second.nickname != nickname) return false;
-        m_travel.erase(gate);
-        return true;
-    }
-
-    const bool expect = xrr_server_ingame() && !std::strcmp(command, "expect");
-    const bool seed = !std::strcmp(command, "seed");
-    if (expect || seed || !std::strcmp(command, "stage"))
-    {
-        if (pd || !can_admit_character(nickname, players) ||
-            (capacity > 0 && players.peers().size() >= size_t(capacity))) return false;
-        if (xrr_server_ingame() && !expect && !seed)
-            return netid && travel_waiting(nickname, netid) && stage_traveler(nickname, netid);
-        if (gate != m_travel.end() || (!seed && !netid)) return false;
-        if (!expect && !seed && !stage_traveler(nickname, netid)) return false;
-        m_travel.emplace(key, TravelGate{nickname, netid, seed, expect ? GetTickCount() + 60000u : 0u});
-        return true;
-    }
-
-    if (!pd || !pd->has_character || !pd->netid) return false;
-    if (!std::strcmp(command, "freeze"))
-    {
-        if (pd->fresh_character || !(pd->health >= 0.01f) || pd->inventory.empty()) return false;
-        m_travel[key] = TravelGate{nickname, pd->netid, false};
-        return true;
-    }
-    if (!netid) return false;
-    if (!std::strcmp(command, "open"))
-    {
-        m_travel[key] = TravelGate{nickname, netid, true};
-        return true;
-    }
-    if (!std::strcmp(command, "drop") && gate != m_travel.end() && !gate->second.open &&
-        gate->second.netid == netid)
-    {
-        // The disconnect path released the avatar and its lease. These marks
-        // are the only IDs still allocated by this record in this generator.
-        for (u16 id : pd->reserved) Level().Server->FreeID(id, 0);
-        m_db.erase(key);
-        m_travel.erase(gate);
-        return true;
-    }
-    return false;
-}
+void XrrPeerDb::erase(pcstr nickname) { m_db.erase(to_lower(nickname)); }
 
 void XrrPeerDb::save(pcstr save_name, u16 host_car, u8 host_seat) const
 {
@@ -643,50 +536,15 @@ namespace
     };
 }
 
-bool XrrPeerDb::stage_traveler(pcstr nickname, u64 netid)
+bool XrrPeerDb::load_single(IReader& input)
 {
-    // The local coordinator publishes by rename after the level mounted.
-    // The engine VFS directory index may therefore not list the incoming file.
-    string_path path;
-    FS.update_path(path, "$game_saves$", "s3_incoming.xrr_peers");
-    HANDLE handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                                FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (handle == INVALID_HANDLE_VALUE) return false;
-    LARGE_INTEGER size{};
-    xr_vector<u8> bytes;
-    DWORD got = 0;
-    if (GetFileSizeEx(handle, &size) && size.QuadPart >= 12 && size.QuadPart <= 16 * 1024 * 1024)
-    {
-        bytes.resize(size_t(size.QuadPart));
-        if (!ReadFile(handle, bytes.data(), DWORD(bytes.size()), &got, nullptr)) got = 0;
-    }
-    CloseHandle(handle);
-    if (!got || got != bytes.size()) return false;
-
-    IReader input(bytes.data(), int(bytes.size()));
     BoundedRosterReader checked(input, false);
-    XrrPeerDb incoming;
-    if (!incoming.load_profiles(&checked, "s3_incoming", true, true)) return false;
-    PeerPlayerData* pd = incoming.find(nickname);
-    if (!pd || pd->nickname != nickname || pd->netid != netid || !(pd->health >= 0.01f) ||
-        pd->inventory.empty()) return false;
-    for (u32 i = 0; i < pd->inventory.size(); ++i)
-        if (!pd->inventory.count(0x10000u + i)) return false;
-
-    pd->last_level.clear(); // use destination's spawn and graph vertices
-    pd->last_pos.set(0.f, 0.f, 0.f);
-    pd->last_yaw = pd->last_aim_yaw = 0.f;
-    pd->relation_personal.clear(); // NPC IDs are local to the other world
-    pd->palette_index = XRR_PALETTE_NONE;
-    pd->last_seen = 0;
-    if (!xrr_serve_peer_gear_ids(netid, *pd)) return false;
-    m_db.emplace(to_lower(nickname), std::move(*pd));
-    return true;
+    return load_profiles(&checked, "s3_incoming", true, true);
 }
 
 void XrrPeerDb::load(pcstr save_name)
 {
-    m_travel.clear();
+    xrr_travel_gates().clear();
     m_loaded_host_car  = u16(-1);
     m_loaded_host_seat = 0;
     if (!save_name || !save_name[0]) return;

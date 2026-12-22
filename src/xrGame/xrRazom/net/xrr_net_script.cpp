@@ -5,7 +5,7 @@
 #include "../core/xrr_buf.h"
 #include "../core/xrr_lua_call.h"
 #include "../core/xrr_engine_bridge.h"
-#include "../core/xrr_server_mode.h"
+#include "../server/xrr_server_hooks.h"
 #include "../core/xrr_item_wire.h"
 #include "../player/xrr_player_manager.h"
 #include "../player/xrr_player_sync.h"
@@ -13,7 +13,6 @@
 #include "../player/xrr_peer_avatar.h"
 #include "../player/xrr_peer_proxy.h"
 #include "Level.h"
-#include "space_restrictor.h"
 #include "Actor.h"
 #include "InventoryOwner.h"
 #include "../sync/xrr_teleport_sync.h"
@@ -28,7 +27,6 @@
 #include "xrr_rpc_player_sync.h"
 #include "xrr_rpc_join.h"
 #include "xrr_net_level_change.h"
-#include "xrr_host_transition.h"
 #include "xrr_world_entry.h"
 #include "xrr_rpc_pda.h"
 #include "xrr_rpc_world.h"
@@ -60,7 +58,6 @@
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "xrServer_Objects_ALife.h"
-#include <charconv>
 #include <iterator>
 
 void xrr_set_news_sound(LPCSTR sound);
@@ -308,66 +305,6 @@ static float lua_players_relayed_hit_scale(XrrPlayersFacade*, pcstr key)
 
 static bool lua_players_has_peer_data(XrrPlayersFacade*, pcstr nickname)
 { return manager()->has_peer_data_lua(nickname); }
-
-static bool lua_players_travel(XrrPlayersFacade*, pcstr command, pcstr nickname, pcstr identity)
-{
-    if (!xrr_server_travel() || !xrr_host() || !identity || !*identity) return false;
-    // Keep the full 64-bit LAN identity out of lua_Number. A parse error must
-    // never turn into the explicit "0" used for first contact.
-    u64 netid = 0;
-    const char* end = identity + std::strlen(identity);
-    auto parsed = std::from_chars(identity, end, netid);
-    if (parsed.ec != std::errc{} || parsed.ptr != end || (identity[0] == '0' && identity[1])) return false;
-    XrrNetManager* mgr = manager();
-    return mgr->peer_db().travel(command, nickname, netid, *mgr->get_player_manager(), mgr->max_players());
-}
-
-// SCRIPT_EVENT stamps the sender from the socket. Pin that same connection
-// through the delayed position check, coordinator grant and orderly goodbye.
-static pcstr lua_players_travel_connection(XrrPlayersFacade*, pcstr sender)
-{
-    if (!xrr_server_ingame() || !xrr_host()) return "";
-    const u64 id = xrr_str_to_u64(sender);
-    auto* players = manager()->get_player_manager();
-    const auto conn = players->conn_by_netid(id);
-    if (!id || conn == k_HSteamNetConnection_Invalid || players->netid_by_conn(conn) != id) return "";
-    static char buf[16];
-    snprintf(buf, sizeof(buf), "%u", u32(conn));
-    return buf;
-}
-
-static bool lua_players_travel_allowed(XrrPlayersFacade*, pcstr sender, pcstr connection, u32 zone_id)
-{
-    if (!xrr_server_ingame() || !xrr_host() || !g_pGameLevel || !xrr_host_transition().settled() ||
-        zone_id >= 0xFFFFu) return false;
-    auto* mgr = manager();
-    auto* players = mgr->get_player_manager();
-    const u64 id = xrr_str_to_u64(sender);
-    const auto conn = players->conn_by_netid(id);
-    if (!id || conn == k_HSteamNetConnection_Invalid || conn != xrr_str_to_u64(connection) ||
-        players->netid_by_conn(conn) != id || !players->is_live(id) || players->discards_reports(id))
-        return false;
-    const auto* pd = mgr->peer_db().find(players->peer_nickname(id).c_str());
-    if (!pd || !pd->connected || pd->netid != id || !pd->has_character || pd->fresh_character ||
-        !(pd->health >= 0.01f) || pd->inventory.empty() || xrr_wounded_is_netid(id)) return false;
-
-    const auto* pose = players->peer_pose(id); // null for a departing player
-    const u16 avatar_id = mgr->dummies().avatar_id(id);
-    if (!pose || !pose->valid || GetTickCount() - pose->time_ms > 2000 ||
-        avatar_id == u16(-1) || mgr->dummies().peer_netid(avatar_id) != id) return false;
-    auto* avatar = smart_cast<CXrrPeerAvatar*>(Level().Objects.net_Find(avatar_id));
-    auto* zone = smart_cast<CSpaceRestrictor*>(Level().Objects.net_Find(u16(zone_id)));
-    if (!avatar || avatar->getDestroy() || !avatar->g_Alive() || avatar->Holder() ||
-        !zone || zone->getDestroy() || !_valid(avatar->Position()) || !_valid(pose->pos)) return false;
-    // Both the latest received pose and the actual host-side avatar must be
-    // in the server's trigger. The request contains neither a zone nor a pose.
-    Fsphere sphere;
-    sphere.R = EPS_L;
-    sphere.P = avatar->Position();
-    if (!zone->inside(sphere)) return false;
-    sphere.P = pose->pos;
-    return zone->inside(sphere);
-}
 
 static bool lua_players_any_peer_beyond(XrrPlayersFacade*, float radius)
 { return manager()->any_peer_proxy_beyond(radius); }
@@ -1352,9 +1289,6 @@ void xrr_script_register(lua_State* L)
             .def("DeclareHitScale",              &lua_players_declare_hit_scale)
             .def("RelayedHitScale",              &lua_players_relayed_hit_scale)
             .def("HasPeerData",                  &lua_players_has_peer_data)
-            .def("Travel",                       &lua_players_travel)
-            .def("TravelConnection",             &lua_players_travel_connection)
-            .def("TravelAllowed",                &lua_players_travel_allowed)
             .def("AnyPeerBeyond",                &lua_players_any_peer_beyond)
             .def("GetPeerFaction",               &lua_players_get_peer_faction)
             .def("GetPeerFactionAt",             &lua_players_get_peer_faction_at)
@@ -1540,4 +1474,5 @@ void xrr_script_register(lua_State* L)
     xrr_news_origins_clear();
     xrr_tick_wnd_script_register(L);
     xrr_voice_icon_script_register(L);
+    xrr_travel_script_register(L);
 }

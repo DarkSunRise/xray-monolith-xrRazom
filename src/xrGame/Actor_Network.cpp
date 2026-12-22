@@ -21,6 +21,9 @@
 #include "game_cl_base.h"
 #include "infoportion.h"
 #include "alife_registry_wrappers.h"
+#include "alife_simulator.h"
+#include "alife_object_registry.h"
+#include "ai_space.h"
 #include "../Include/xrRender/Kinematics.h"
 #include "client_spawn_manager.h"
 #include "hit.h"
@@ -732,7 +735,14 @@ BOOL CActor::net_Spawn(CSE_Abstract* DC)
 			setEnabled(FALSE);
 			setVisible(FALSE);
 			SpatialComponent->spatial.type &= ~STYPE_VISIBLEFORAI;
-			Msg("[s3server] anchor id=%u body=%d enabled=%d visible=%d ai=%d", unsigned(ID()),
+			// Distances count players only here. Without this flag A-Life destroys
+			// the anchor, and db.actor with it, once every player is far away.
+			// E is a copy from the spawn packet. The registry holds the record A-Life reads.
+			CSE_ALifeDynamicObject* anchor = ai().get_alife() ? ai().alife().objects().object(ID(), true) : nullptr;
+			if (anchor)
+				anchor->can_switch_offline(false);
+			Msg("[s3server] anchor id=%u online=%d body=%d enabled=%d visible=%d ai=%d", unsigned(ID()),
+				int(anchor && !anchor->can_switch_offline()),
 				int(movement->CharacterExist()), int(!!getEnabled()), int(!!getVisible()),
 				int(!!(SpatialComponent->spatial.type & STYPE_VISIBLEFORAI)));
 		}

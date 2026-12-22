@@ -35,6 +35,7 @@
 #include "../sync/xrr_item_se_data.h"
 #include "../sync/xrr_world_seed.h"
 #include "../sync/xrr_world_rows.h"
+#include "../server/xrr_server_hooks.h"
 #include "../sync/xrr_achievement_sync.h"
 #include "../sync/xrr_route_sync.h"
 #include "../sync/xrr_encyclopedia_sync.h"
@@ -60,7 +61,6 @@
 #include "xrr_transport.h"
 #include "xrr_dispatch_ctx.h"
 #include <unordered_map>
-#include <unordered_set>
 
 void xrr_handle_npc_weapon_change (XrrDown& down);
 bool xrr_dispatch_alife_up        (XrrMsgType type, XrrUp& up);
@@ -1759,36 +1759,7 @@ void XrrRpcDispatcher::dispatch_pending(lua_State* L)
 
     static constexpr u8 select_type = static_cast<u8>(XrrMsgType::PEER_CHARACTER_SELECT);
     if (coalescing_host && xrr_world_rows_join_busy())
-    {
-        // A cut ran in this or the previous dedicated frame. Use the existing
-        // backlog for waiting joins, after other connections' regular traffic.
-        // Once a sender is held, its entire remaining FIFO follows it, including
-        // any save reports and the final goodbye. No extra long-lived queue.
-        std::unordered_set<HSteamNetConnection> blocked;
-        xr_vector<XrrRawMessage> waiting;
-        auto hold_joins = [&](xr_vector<XrrRawMessage>& queue)
-        {
-            for (auto& msg : queue)
-            {
-                if (msg.data.empty()) continue;
-                if (msg.data[0] == select_type) blocked.insert(msg.sender);
-                else if (blocked.find(msg.sender) == blocked.end()) continue;
-                waiting.push_back(std::move(msg));
-                msg.data.clear();
-            }
-        };
-        hold_joins(m_deferred);
-        hold_joins(msgs);
-        if (!waiting.empty())
-        {
-            // Still owned by m_deferred if another handler flushes this frame.
-            m_deferred.reserve(m_deferred.size() + msgs.size() + waiting.size());
-            for (auto& msg : msgs)
-                if (!msg.data.empty()) m_deferred.push_back(std::move(msg));
-            msgs.clear();
-            for (auto& msg : waiting) m_deferred.push_back(std::move(msg));
-        }
-    }
+        xrr_server_hold_joins(m_deferred, msgs, select_type);
 
     const auto out_of_budget = [&](u8 type)
     {

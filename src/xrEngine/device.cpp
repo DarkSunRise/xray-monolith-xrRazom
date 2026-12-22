@@ -24,8 +24,8 @@ bool xrr_session_active();          // xrRazom: defined in xrGame, declared in b
 #include "renderdoc_integration.h"
 #include "xrRazom/core/xrr_server_mode.h"
 #include "xrRazom/core/xrr_bench_phases.h"
+#include "xrr_server_frame.h"
 #include <chrono>
-#include <thread>
 
 // must be defined before include of FS_impl.h
 #define INCLUDE_FROM_ENGINE
@@ -121,39 +121,6 @@ void CRenderDevice::Clear()
 
 extern u32 g_screenmode;
 
-// Measure completed render submissions separately from the world tick counter.
-// The bootstrap menu, level loading and GPU precache still need real frames.
-static u32 s3_render_submissions = 0;
-
-#if defined(STATIC_RENDERER_R4)
-u32 xrr_server_light_avatars(IRenderable** out, u32 capacity);
-u32 xrr_server_light_pass(IRenderable* const* avatars, u32 count, float& min_l, float& max_l);
-
-static void s3_light_tick(u32 now)
-{
-	using namespace std::chrono;
-	static u32 since = now, frames = 0;
-	static double total_us = 0, peak_us = 0;
-	const auto start = steady_clock::now();
-	IRenderable* avatars[S3_SERVER_PEERS];
-	const u32 alive = xrr_server_light_avatars(avatars, u32(_countof(avatars)));
-	float min_l = 1.f, max_l = 0.f;
-	const u32 sampled = xrr_server_light_pass(avatars, alive, min_l, max_l);
-	const double us = duration<double, std::micro>(steady_clock::now() - start).count();
-	total_us += us;
-	peak_us = _max(peak_us, us);
-	++frames;
-	if (now - since < 3000) return;
-
-	// Counts and brightness describe this frame. Timings cover the interval.
-	Msg("[s3light] ms=%u alive=%u sampled=%u frames=%u avg_us=%.1f max_us=%.1f min_l=%.4f max_l=%.4f",
-		now, alive, sampled, frames, total_us / frames, peak_us, sampled ? min_l : -1.f, sampled ? max_l : -1.f);
-	since = now;
-	frames = 0;
-	total_us = peak_us = 0;
-}
-#endif
-
 // Focus changes raise no OnAppActivate/OnAppDeactivate in this mode.
 static bool always_active()
 {
@@ -211,7 +178,7 @@ void CRenderDevice::End(void)
 		g_SASH.DisplayFrame(Device.fTimeGlobal);
 	m_pRender->End();
 	if (xrr_server_mode())
-		++s3_render_submissions;
+		xrr_server_frame_submitted();
 
 # ifdef INGAME_EDITOR
     if (load_finished && m_editor)
@@ -393,7 +360,7 @@ void CRenderDevice::on_idle()
 {
 	const bool server = xrr_server_mode();
 	const auto tick_start = server ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-	const u32 submitted_before = s3_render_submissions;
+	const u32 submitted_before = xrr_server_submissions();
 #if defined(STATIC_RENDERER_R4)
     if (slGetNewFrameToken(PCL_currentFrame) != sl::Result::eOk)
         PCL_currentFrame = nullptr;
@@ -686,39 +653,7 @@ void CRenderDevice::on_idle()
 	}
 
 	if (simulate_only)
-	{
-		static u32 ticks = 0, paused_ticks = 0, submissions = 0, last_log_ms = 0;
-		static bool was_paused = false;
-		const bool paused = !!Paused();
-		++ticks;
-		paused_ticks += paused ? 1u : 0u;
-		submissions += s3_render_submissions - submitted_before;
-		const u32 now = GetTickCount();
-		if (ticks == 1 || paused != was_paused || now - last_log_ms >= 10000)
-		{
-			Msg("[s3server] render world_ticks=%u paused_ticks=%u submitted=%u paused=%d visible=%d",
-				ticks, paused_ticks, submissions, int(paused), int(IsWindowVisible(m_hWnd)));
-			xrLogger::FlushLog();
-			last_log_ms = now;
-			was_paused = paused;
-		}
-		if (xrr_server_benchmark())
-		{
-#if defined(STATIC_RENDERER_R4)
-			static const bool lighting = xrr_server_has_flag("-s3_lighting");
-			if (lighting && !paused) s3_light_tick(now);
-#endif
-			using namespace std::chrono;
-			static auto prev = tick_start;
-			const auto period = duration_cast<microseconds>(tick_start - prev).count();
-			const auto busy = duration_cast<microseconds>(steady_clock::now() - tick_start).count();
-			prev = tick_start;
-			xrr_server_load_tick(u32(period), u32(busy), paused);
-		}
-		// Avoid ECO_RENDER's busy wait while preserving the network frame pump.
-		const int hz = paused ? 10 : (ps_framelimiter > 0 ? ps_framelimiter : 40);
-		std::this_thread::sleep_until(tick_start + std::chrono::microseconds(1000000 / hz));
-	}
+		xrr_server_frame_end(tick_start, submitted_before);
 
 #ifdef DEDICATED_SERVER
     u32 FrameEndTime = TimerGlobal.GetElapsed_ms();

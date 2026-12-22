@@ -11,7 +11,7 @@ $server=Read-GameLog 'server'
 if (!($server -match 'hidden window visible=0 foreground=0 active=1')) {throw 'Server window visible or active in foreground'}
 $messages=$server -match '\[s3server\]'
 if (!($messages -match 'audio gain=0\.00 ')) {throw 'Expected silent server listener'}
-if (!($messages -match 'anchor id=0 body=0 enabled=0 visible=0 ai=0')) {throw 'Expected only a script anchor'}
+if (!($messages -match 'anchor id=0 online=1 body=0 enabled=0 visible=0 ai=0')) {throw 'Expected only a script anchor'}
 if (!($messages -match "admission players=2 cap=$MaxPlayers ")) {throw 'Second player admission missing or cap mismatch'}
 if ($server -match 'host-actor wire id minted|send_full to peer=|short grant|pool DRY') {throw 'Unexpected server avatar traffic or id shortage'}
 $frames=$messages -match 'render world_ticks='

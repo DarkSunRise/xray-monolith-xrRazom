@@ -6,8 +6,7 @@
 #include "xrr_send.h"
 #include "xrr_host_transition.h"
 #include "../core/xrr_lifetime.h"
-#include "../core/xrr_server_mode.h"
-#include "../core/xrr_id_space.h"
+#include "../server/xrr_server_hooks.h"
 #include "../core/xrr_lua_call.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_engine_bridge.h"
@@ -479,17 +478,6 @@ void xrr_on_mods_diff_received(const xr_vector<u8>& raw)
     xrr_log_config_manifest_diff(host_manifest, "host");
 }
 
-// One in-flight crossing in this lab. Do not stall other HELLOs while the
-// coordinator freezes the source, stages equipment and transfers ownership.
-struct TravelHello
-{
-    HSteamNetConnection conn = k_HSteamNetConnection_Invalid;
-    u64 peer = 0;
-    xr_string nickname;
-    xr_vector<u8> raw;
-};
-static XrrPerSession<TravelHello> s_travel_hello;
-
 static void answer_hello(lua_State* L, HSteamNetConnection conn,
                          const xr_vector<u8>& raw,
                          XrrNetManager& mgr)
@@ -642,27 +630,6 @@ static void answer_hello(lua_State* L, HSteamNetConnection conn,
         return;
     }
 
-    // Reserve room for grants still in flight and one more grant per player.
-    // HELLO can run before previous joiners have entered the world.
-    if (xrr_server_mode())
-    {
-        u32 pending = 1;
-        for (const auto& peer : players.peers())
-            if (!xrr::idspace::host_has_lease(peer.netid))
-                ++pending;
-        const u32 total = u32(players.peers().size()) + 1;
-        const u32 required = (pending + total) * xrr::idspace::host_lease_size();
-        const u32 available = xrr::idspace::host_available_ids();
-        Msg("[s3server] admission players=%u cap=%d available_ids=%u required_ids=%u",
-            total, cap, available, required);
-        if (total > S3_SERVER_PEERS || available < required)
-        {
-            mgr.queue_join_notice(notice_nick, "reject", "ui_xrr_session_full");
-            SteamNetworkingSockets()->CloseConnection(conn, 0, "ui_xrr_session_full", false);
-            return;
-        }
-    }
-
     // A peer sanitizes its own name, so a difference is a stale or hand-edited
     // install; "Bob " would pass the taken check as a look-alike of "Bob".
     if (nick_str.empty() || xrr_sanitize_player_name(nick_str.c_str()) != nick_str)
@@ -690,39 +657,10 @@ static void answer_hello(lua_State* L, HSteamNetConnection conn,
         return;
     }
 
-    if (xrr_server_mode() && !mgr.peer_db().can_admit_character(nick_str.c_str(), players))
-    {
-        Msg("[s3server] HELLO rejected: all %u character profiles saved or reserved", XrrPeerDb::profile_limit);
-        mgr.queue_join_notice(notice_nick, "reject", "ui_xrr_session_full");
-        SteamNetworkingSockets()->CloseConnection(conn, 0, "ui_xrr_session_full", false);
+    // The wire length shows a name that the string type would have cut at a NUL.
+    if (xrr_server_mode() && !xrr_server_admit_hello(mgr, XrrRawMessage{ conn, raw }, peer_id, nick_str,
+                                                     std::strlen(nick_str.c_str()) == nickname.len))
         return;
-    }
-
-    // Transport can arrive while SQL still owns the character on the other
-    // map. Do not create a peer, mint IDs, or send a world cut until open.
-    if (xrr_server_ingame() && std::strlen(nick_str.c_str()) == nickname.len &&
-        mgr.peer_db().travel_waiting(nick_str.c_str(), peer_id))
-    {
-        TravelHello& pending = *s_travel_hello;
-        if (pending.conn == conn) return;
-        if (pending.conn != k_HSteamNetConnection_Invalid)
-        {
-            SteamNetworkingSockets()->CloseConnection(conn, 0, "ui_xrr_duplicate_identity", false);
-            return;
-        }
-        pending = TravelHello{conn, peer_id, nick_str, raw};
-        Msg("[s3travel] destination HELLO waiting for ownership");
-        return;
-    }
-
-    // ensure() replaces the recorded netid. Check the coordinator's permission first.
-    if (xrr_server_travel() && (std::strlen(nick_str.c_str()) != nickname.len ||
-        !mgr.peer_db().travel_admit(nick_str.c_str(), peer_id)))
-    {
-        Msg("[s3travel] HELLO refused");
-        SteamNetworkingSockets()->CloseConnection(conn, 0, "ui_xrr_nickname_taken", false);
-        return;
-    }
     players.add_peer(peer_id, conn, nick_str.c_str());
     mgr.peer_db().ensure(nick_str.c_str(), peer_id);
     Msg("[xrRazom] HELLO accepted: peer_id=%llu nick=%s mod=v%.*s",
@@ -778,15 +716,14 @@ void xrr_on_hello_received(lua_State* L, HSteamNetConnection conn,
 
 void xrr_release_held_hellos(lua_State* L, XrrNetManager& mgr)
 {
-    if (s_travel_hello->conn != k_HSteamNetConnection_Invalid && !hello_wait_reason(mgr) &&
-        !mgr.peer_db().travel_waiting(s_travel_hello->nickname.c_str(), s_travel_hello->peer))
+    if (xrr_server_mode() && !hello_wait_reason(mgr))
     {
-        TravelHello pending = std::move(*s_travel_hello);
-        *s_travel_hello = TravelHello{};
-        // Re-run normal admission. Timeout and cancellation still fail the gate.
-        Msg("[s3travel] destination HELLO rechecking admission");
-        answer_hello(L, pending.conn, pending.raw, mgr);
-        return;
+        XrrRawMessage parked;
+        if (xrr_server_take_parked_hello(parked))
+        {
+            answer_hello(L, parked.sender, parked.data, mgr);
+            return;
+        }
     }
     if (s_held_hellos->empty() || hello_wait_reason(mgr))
         return;
@@ -816,7 +753,7 @@ void xrr_release_held_hellos(lua_State* L, XrrNetManager& mgr)
 
 void xrr_drop_held_hello(HSteamNetConnection conn)
 {
-    if (s_travel_hello->conn == conn) *s_travel_hello = TravelHello{};
+    xrr_server_drop_parked_hello(conn);
     xr_vector<XrrRawMessage>& held = *s_held_hellos;
     auto same = std::find_if(held.begin(), held.end(),
                              [conn](const XrrRawMessage& msg) { return msg.sender == conn; });

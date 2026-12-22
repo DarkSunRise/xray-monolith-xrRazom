@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sources of the dedicated server. Imported once, so upstream project edits never touch this list. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="server\xrr_server_admission.cpp" />
+    <ClCompile Include="server\xrr_server_host.cpp" />
+    <ClCompile Include="server\xrr_travel_gates.cpp" />
+    <ClCompile Include="server\xrr_travel_script.cpp" />
+    <ClInclude Include="server\xrr_server_hooks.h" />
+    <ClInclude Include="server\xrr_travel_gates.h" />
+  </ItemGroup>
+</Project>
