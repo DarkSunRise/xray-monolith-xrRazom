@@ -32,7 +32,7 @@ To repeat, use the [load instructions](README.md) with two fresh `--role load` d
 
 The isolated SQL test is recorded at `4f40eb4ac80ee2ee88d6c85ad53e643cedf7efaa`. Run `python -B tools/squad_server/load/probe_handoff.py --context desktop-linux` from the fork root with a local Docker context and the existing `postgres:17-alpine` image. The test starts its own isolated instance, uses an in-memory data directory, exposes no port and removes the container. Players do not need Docker.
 
-The [lab schema](handoff.sql) identifies a server by its boot ID. A transfer freezes the character, reserves a destination slot and keeps the original slot until accept or cancellation. A new epoch invalidates late saves. A revision guards repeated updates within one epoch. The inventory remains attached to one persistent character ID.
+The current rules live in [schema.sql](../travel/schema.sql). They identify a server by its boot ID. A transfer freezes the character, reserves a destination slot and keeps the original slot until accept or cancellation. A new epoch invalidates late saves. A revision guards repeated updates within one epoch. Money and inventory are one record, so they change owner together. The recorded experiment used an earlier schema with separate balances and items.
 
 The test observed actual lock waits between independent SQL sessions in three races. Two destinations competed for one character, acceptance raced cancellation, and two characters competed for the last slot. Each race produced one winner. The test also checked a return trip, retry, stale save, rollback, unchanged inventory ownership and expected balances. PostgreSQL [row locks](https://www.postgresql.org/docs/current/explicit-locking.html) coordinate the competing writes.
 

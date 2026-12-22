@@ -2,7 +2,7 @@
 
 This experiment runs one Windows host process with no human at its controls. Friends use matching clients and can disconnect independently. The server owns the campaign slot, simulates the current map and keeps xrRazom's player database. It pauses the simulation when empty and wakes on a player connection or a local control request.
 
-The [two-host travel prototype](load/TRAVEL.md) adds an opt-in QA coordinator. The source validates an individual player at a Cordon exit. The game reconnects to Garbage in the same process, and the destination waits for the v20 character and PostgreSQL ownership. Use the dedicated travel driver with disposable profiles. Choose `--ingame` for two automated clients or `--play` for one interactive client.
+The [two-host travel prototype](load/TRAVEL.md) adds an opt-in QA coordinator. Each server validates an individual player at its own exits. The game reconnects to the other map in the same process, and the destination waits for the v20 character and PostgreSQL ownership. A character can go back and forth with what it gained or spent. Use the dedicated travel driver with disposable profiles. Choose `--ingame` for two automated clients or `--play` for one interactive client.
 
 ## Scope
 

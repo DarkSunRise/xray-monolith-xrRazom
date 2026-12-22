@@ -1,43 +1,47 @@
-# One character between active maps
+# Characters between active maps
 
-This is a trusted loopback prototype. Both servers run GAMMA and independent A-Life worlds. One full client leaves Cordon and connects to Garbage using its existing local identity. The in-game path keeps the client process alive through a menu and a world load. A second full client stays on Cordon throughout the automated scenario. Ordinary co-op keeps the party-wide LOAD_LEVEL transition.
+This is a trusted loopback prototype. Both servers run GAMMA and independent A-Life worlds. A character leaves Cordon for Garbage, plays there and returns, any number of times, using its existing local identity. The in-game path keeps the client process alive through a menu and a world load. A second full client stays on Cordon throughout the automated scenario. Ordinary co-op keeps the party-wide LOAD_LEVEL transition.
 
 ## Boundaries for development
 
 | Component | Responsibility |
 |---|---|
 | [Engine](../../../src/xrGame/xrRazom/player/xrr_peer_db.cpp) | Authorize HELLO before ensure changes the stored identity. Reject rename and replacement character creation. Read one offline v20 record and reserve real local IDs on the game thread. |
-| [Lua controller](../modxml_squad_server.script) | Run local commands between simulation ticks. The normal server ignores travel commands. A nonempty command file wakes an idle host. |
-| [Client module](../modxml_s3_travel.script) | Intercept the two native exits, ask the source for a route and reconnect from the main menu. The module also works without the test runner. |
-| [Host and Crossing](travel.py) | Publish one command at a time, wait for a fresh acknowledgement, transfer a frozen profile and coordinate retirement and activation. No SQL in the frame loop. |
-| [PostgreSQL adapter](travel_db.py) and [ownership rules](handoff.sql) | Keep the snapshot, enforce one owner, reserve a slot and decide the result for a ticket. Each new server process has a distinct boot ID. |
-| [Driver](../test/run_travel.py) and [client script](../test/travel.lua) | Create the named QA characters, control process lifetime, inject a destination failure and observe both games. Only the initial Cordon session grants test gear. |
+| [Server controller](../modxml_squad_server.script) | Boot, save, idle and stop. Hands travel lines to the module below and knows nothing else about travel. |
+| [Host half](../s3_travel_host.script) | Validate one exit at a time, answer the client and run the coordinator's local commands between simulation ticks. |
+| [Client half](../modxml_s3_travel.script) | Intercept the native exits, ask the current server for a route and reconnect from the main menu. Works without the test runner. |
+| [Routes](../s3_routes.script) | Resolve the exits of the current level from GAMMA's own `txr_routes`. There is no second route table. |
+| [Coordinator](../travel/coordinator.py) | Serve exits from any attached server. `Transfer` moves one frozen character and orders retirement and activation. No SQL in the frame loop. |
+| [Host channel](../travel/host.py) | Publish one command at a time and wait for its own acknowledgement. |
+| [Store](../travel/store.py) and [ownership rules](../travel/schema.sql) | Hold the write lease of each character, enforce one owner, reserve a slot and decide the result for a ticket. Each new server process has a distinct boot ID. |
+| [Record format](../travel/roster.py) | Read v20 files, prepare a one-character file and compare inventories by item. Shared with the offline checkers. |
+| [Driver](../test/run_travel.py), [client script](../test/travel.lua) and [disposable PostgreSQL](postgres_lab.py) | Test only. Create the named QA characters, control process lifetime, inject a destination failure and observe both games. |
 
 The opt-in server flags are `-s3_server -s3_bench -s3_travel`. Only a new Garbage world gets `-s3_garbage` (train hangar). The coordinator starts both processes. Never start a travel save as an ordinary host. Admission on an ordinary host follows the original nickname policy.
 
 ## In-game route
 
-Both servers add `-s3_ingame`. Only Cordon gets `-s3_destination 28774`. The client runs with `-s3_ingame -s3_run <fresh hex>`. The manual client adds `-s3_source 28773`. No client reads the server's command directory or receives the profile file.
+Both servers add `-s3_ingame`. Neither knows the other. The coordinator supplies the destination port with each grant. The client runs with `-s3_ingame -s3_run <fresh hex>`. The manual client adds `-s3_source 28773`. No client reads the server's command directory or receives the profile file.
 
-1. The client handles the local teleport callback for `esc_space_restrictor_to_garbage_1` and `_2`. The bound Use key also requests passage while inside. In this experiment hosts ignore the group fade and level requests. The existing SCRIPT_EVENT carries just a request number in `s3_exit`. The network layer supplies the sender.
-2. Cordon pins the connection and waits 1.25 seconds for the avatar to catch up. [TravelAllowed](../../../src/xrGame/xrRazom/net/xrr_net_script.cpp) checks live identity, character state, vehicle and wound status, pose age (at most two seconds), and that the server avatar and last pose are both within the same server-side shape. Movement still uses client reports. This does not detect a forged movement history.
-3. Only a valid request produces a private `s3-exit.txt` and a matching status event. The coordinator asks Garbage to `expect` this exact name and LAN ID for up to 60 seconds. Cordon checks the player and shape again on `grant`. It sends the destination port only to this connection. The client accepts a matching `s3_route` response from the host and limits the address to loopback.
+1. The client handles the local teleport callback for every level exit in `txr_routes`. The bound Use key also requests passage while inside. In this experiment hosts ignore the group fade and level requests. The existing SCRIPT_EVENT carries just a request number in `s3_exit`. The network layer supplies the sender.
+2. The source pins the connection and waits 1.25 seconds for the avatar to catch up. [TravelAllowed](../../../src/xrGame/xrRazom/net/xrr_net_script.cpp) checks live identity, character state, vehicle and wound status, pose age (at most two seconds), and that the server avatar and last pose are both within the same server-side shape. Movement still uses client reports. This does not detect a forged movement history.
+3. Only a valid request produces a private `s3-exit.txt` and a matching status event. The file names the destination level of that exit. The coordinator asks the server of that level to `expect` this exact name and LAN ID for up to 60 seconds. If no server runs there or it refuses, the source denies the exit and the player stays. Otherwise the source checks the player and shape again on `grant`. It sends the destination port only to this connection. The client accepts a matching `s3_route` response from the host and limits the address to loopback.
 4. The client records its launch token and destination port in its own appdata, ends the network session with GOODBYE and runs `disconnect`. The menu consumes the record before calling Connect once. This bridges the Lua state reset. The original process, client directory and LAN identity survive. A different launch ignores the old record.
 5. Only confirmed GOODBYE on the granted connection freezes the source profile. [The destination](../../../src/xrGame/xrRazom/net/xrr_net_handshake.cpp) can hold an early HELLO for that identity without allocating a player. The coordinator performs the transfer below. After `open`, the destination repeats normal admission. Timeout and cancellation leave the gate closed. Other connections continue through normal admission.
 
 ## Who can play
 
 1. A boot starts with every gate closed, even on a world load. The coordinator seeds two allowed Cordon names for automation or one for manual play. First contact binds each exact name to the LAN ID. That ID is a trusted test identity. It provides no account authentication.
-2. The travelling client completes reliable GOODBYE. The host unregisters its proxy, releases the lease and reserves offline gear. Only then can `freeze` succeed. The host saves while any other player remains connected. The coordinator validates the roster and imports it into temporary PostgreSQL. The selected character travels. Moving the last player out writes an empty v20 roster on the source.
+2. The travelling client completes reliable GOODBYE. The host unregisters its proxy, releases the lease and reserves offline gear. Only then can `freeze` succeed. The host saves while any other player remains connected. The coordinator validates the roster and checkpoints every character in it. The first checkpoint enrolls a character, later ones replace its record under the lease that the coordinator received with the last decision. A character that another world owns stops the transfer. The selected character travels. Moving the last player out writes an empty v20 roster on the source.
 3. `prepare_move` reserves capacity and invalidates the old write epoch. The destination reads a single v20 record from a private file and acknowledges `stage` only after reserving its inventory. Neither server admits the traveller at this point. A full destination or explicit staging refusal lets the source reopen. A missing reply leaves access closed.
 4. With crash injection, the driver terminates only its own destination process after staging. Once that process is dead it cancels the ticket, reloads the clean destination checkpoint, registers the new boot and retries with the same frozen profile and a new ticket.
 5. The successful `finish_move` transaction transfers ownership. The destination takes a checkpoint, the source releases its remaining ID marks and drops and checkpoints the old record. Only then does the destination open its gate. Repeating the SQL decision does not reissue gear. No save files move between clients.
 
 ## What crosses
 
-The v20 record carries money, HP, radiation, condition data, gear, ammo, upgrades, quick slots, faction, statistics and script values. The transfer drops the old position, orientation, personal NPC relations, palette and last-seen timestamp. The receiving map supplies the spawn point. The coordinator keeps the binary record order fixed for the duration of this crossing. The item identity in the lab database lasts for this frozen snapshot and any retry. The coordinator rewrites each engine ID as 65536 + record ordinal. The destination uses its own gear allocator for every item. The checker follows each resulting ID through the server log and the saved inventory.
+The v20 record carries money, HP, radiation, condition data, gear, ammo, upgrades, quick slots, faction, statistics and script values. The transfer drops the old position, orientation, personal NPC relations, palette and last-seen timestamp. The receiving map supplies the spawn point. The coordinator keeps the binary record order fixed for the duration of this crossing. The inventory has no table of its own. It is part of the record, so money and items always change owner together and the last save of the owning world is the only copy. The coordinator rewrites each engine ID as 65536 + record ordinal. The destination uses its own gear allocator for every item. The checker follows each resulting ID through the server log and the saved inventory.
 
-The client checks its marker, money, sorted item sections, health within 0.02 and a worn pistol with five rounds in slot 2. Scripted incoming damage is suppressed during measurement. The server comparison checks individual item fields including stack size, wear, slots, upgrades and ammunition. It accounts for the PM's unused box count and the knife's unused launcher mode. Opaque mod-owned SE bytes are counted separately when changed. They can contain local references and have no cross-world schema yet.
+The client checks its marker, money, sorted item sections, health within 0.02 and a worn pistol with five rounds in slot 2. Scripted incoming damage is suppressed during measurement. The server comparison checks individual item fields including stack size, wear, slots, upgrades and ammunition. It ignores the box count of items that are not ammo and treats an unstated launcher mode as off. Nothing in the engine reads the first, and the second leaves the restored weapon as it is. Opaque mod-owned SE bytes are counted separately when changed. They can contain local references and have no cross-world schema yet.
 
 The first crossing exposed a difference before transfer. Lua set the PM to five rounds, but the original host record still held eight. The receiving game restored those eight. A script edit can skip both firing and reloading. The [final peer report](../../../src/xrGame/xrRazom/net/xrr_net_manager.cpp) now sends [magazine changes](../../../src/xrGame/xrRazom/net/xrr_item_intent_send.cpp) on orderly dedicated disconnect before GOODBYE. The existing item mutation path only updates the peer's recorded items. A lost connection can still miss that final message.
 
@@ -50,16 +54,33 @@ python -B tools/squad_server/provision.py $game E:\S3Travel --role travel --port
 python -B -u tools/squad_server/test/run_travel.py E:\S3Travel --port 28773 --ingame
 ```
 
-Choose one mode per fresh lab. Keep both loopback ports 28773 and 28774 free. The lab uses four isolated directories with shared read-only media. For manual play, pass `--play` to both commands to provision just three directories and preserve normal display and audio settings on the client.
+Choose one mode per fresh lab. Keep both loopback ports 28773 and 28774 free. The lab uses four isolated directories with shared read-only media. For manual play, pass `--play` to both commands to provision three directories and preserve normal display and audio settings on the client.
 
 | Mode | Behaviour |
 |---|---|
-| `--ingame` | Two hidden DX11 clients. Ask from the village, verify refusal, reposition the traveller into an actual exit, then wait for the in-game route. Retain the original process handles and verify the character after admission. The test runner's original connection retries are disabled before departure. |
-| `--play` | One visible client. Choose a character and walk to an exit towards Garbage. Use the displayed key if the normal transition does not fire. Exit the game to stop both worlds. No automated kit, movement or character checks. |
+| `--ingame` | Two hidden DX11 clients, there and back. On each map ask away from the exit, verify refusal, reposition the traveller into an actual exit and wait for the in-game route. On Garbage the traveller drops and picks up an item and fires. The driver compares the record item by item after each acceptance and after the final shutdown. The original processes stay alive. |
+| `--play` | One visible client. Choose a character and walk to an exit, in either direction and as often as you like. Use the displayed key if the normal transition does not fire. Exit the game to stop both worlds. No automated kit, movement or character checks. |
 | No switch | Cold travel and an extra reconnect. Start a fresh client process for each connection using the same directory. |
 | `--crash` | Cold travel with destination termination and retry before SQL acceptance. |
 
 Automated runs produce `sync/result.json`. See each host's `appdata/s3-status.txt` for admissions and saves, and `sync` for private client observations. Never publish raw logs, profiles, or local identifiers.
+
+## There and back on 22 December 2026
+
+The DX11-AVX build and scripts of the commit that added this section. Two independent servers, two full hidden GAMMA clients and temporary PostgreSQL 17 on one PC. No load clients. The traveller left through `esc_space_restrictor_to_garbage_2` and returned through `gar_space_restrictor_to_escape_1`. Each server first refused a request away from its exits. The script repositioned the character into the zones. The normal trigger did the rest. Approval to READY took 19.3 s out and 18.4 s back, one measurement each.
+
+| Traveller | Money | HP on client | Items | PM in slot 2 | Rounds |
+|---|---:|---:|---:|---:|---:|
+| Cordon, before leaving | 6,301 | 0.78025 | 30 | 91% | 5 |
+| Garbage, on arrival | 6,301 | 0.78075 | 30 | 91% | 5 |
+| Garbage, after playing | 6,301 | 0.78135 | 31 | 83% | 3 |
+| Cordon, after returning | 6,301 | 0.78188 | 31 | 83% | 3 |
+
+On Garbage the script created a medkit, dropped it, picked it up from the ground and fired two shots through the fire action. The frozen record that left Garbage differs from the one that arrived there by that medkit and by the PM's rounds and wear. The PM lost 8% on Garbage. That is more than two shots normally cost and was not investigated. Travel carried the value unchanged. After both hosts stopped, Cordon held 31 items that match the returned record, with one such medkit and three rounds, and Garbage held no characters. The other player kept their balance and 30 item IDs and saw the traveller return.
+
+Repeating either acceptance changed nothing. A write by Garbage with its earlier lease was rejected. [Aggregate result](results/return.json).
+
+The first attempt completed both crossings and stopped at the final comparison. The checker allowed the two unused fields described above only for the PM and the knife, and here they changed on the medkit and the PM. The rule now follows the meaning of the fields. The same build then passed the cold `--crash` scenario with all 30 items. The visible manual mode, the other exit from Garbage and more than one round trip in the game remain untested. Unit tests cover repeated trips with fake servers.
 
 ## In-game crossing on 22 December 2026
 
@@ -92,4 +113,4 @@ The other client stayed in the same live Cordon session, moved 4.47 m by scripte
 
 ## Limits
 
-Each lab supports a single trip to Garbage. The crash scenario covers the loss of a prepared destination while the coordinator survives. The database is discarded when the driver exits. The two world checkpoints and the SQL decision do not share a transaction. Coordinator failure, source failure, and a crash after acceptance need durable reconciliation before unattended use. Database ownership fences the coordinator's writes. The engine trusts local gate commands and still uses xrRazom's client reports. World time, NPCs, persistent loot, quests and stashes remain separate. Persistent item identity across later inventory changes and account verification are follow-up work.
+The lab runs two maps and one crossing at a time. A returning character arrives at the server's normal entry point, not at the matching exit. If the destination refuses the character after the client has left, the source reopens, but the client stays in the main menu and has to connect by hand. The crash scenario covers the loss of a prepared destination while the coordinator survives. The database is discarded when the driver exits. The two world checkpoints and the SQL decision do not share a transaction. Coordinator failure, source failure, and a crash after acceptance need durable reconciliation before unattended use. Database ownership fences the coordinator's writes. The engine trusts local gate commands and still uses xrRazom's client reports. World time, NPCs, persistent loot, quests and stashes remain separate. An item is identified only within one record. Account verification is follow-up work.

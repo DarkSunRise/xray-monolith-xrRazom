@@ -1,0 +1,20 @@
+{
+  "items_out": 30,
+  "items_back": 31,
+  "items_verified_at_end": 31,
+  "picked_up_once": true,
+  "rounds_before": 5,
+  "rounds_after": 3,
+  "money": 6301,
+  "health_out": 0.78051,
+  "health_end": 0.78193,
+  "partner_items": 30,
+  "se_blob_changes": 2,
+  "normalized_only": 1,
+  "replay_accepted": true,
+  "stale_write_rejected": true,
+  "full_clients": 2,
+  "same_client_process": true,
+  "server_rejected_outside": true,
+  "crossings": 2
+}
