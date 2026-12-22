@@ -39,14 +39,14 @@ local ITEMS = {
     lx8_history_2_documents = 5090, lx8_history_3_documents = 5094, wpn_gauss_quest = 4140,
 }
 
-local stories = {}  -- name of a squad -> the map where a task creates it
+local stories = {}  -- name of a squad -> the place where a task creates it
 local function find_stories()
     local ini = task_manager.task_ini
     ini:section_for_each(function(id)
         for _, key in ipairs({ "on_init", "on_complete", "on_fail" }) do
             for squad, smart in (ini:r_string_ex(id, key) or ""):gmatch("=create_squad%(([%w_]+):([%w_]+)") do
                 local name = ini_sys:section_exist(squad) and ini_sys:r_string_ex(squad, "story_id")
-                if name then stories[name] = at_smart(1)({ smart }) end
+                if name then stories[name] = smart end
             end
         end
     end)
@@ -54,7 +54,22 @@ end
 
 -- Here if it is here: two stories place the same people on different maps.
 local function at_story(params)
-    return not get_story_squad(params[1]) and stories[params[1]]
+    return not get_story_squad(params[1]) and at_smart(1)({ stories[params[1]] })
+end
+
+-- A task points at people of its story. On other maps nobody has seen them, so there
+-- it points at the place where they are.
+local function show_places()
+    local function place(name)
+        return SIMBOARD.smarts_by_names[stories[name]]
+    end
+    function task_functor.get_story_object_id(name)
+        local id = _G.get_story_object_id(name)
+        return id or place(name) and place(name).id
+    end
+    function task_functor.get_story_se_object(name)
+        return _G.get_story_se_object(name) or place(name)
+    end
 end
 
 -- Effect -> the map that it is about.
@@ -76,6 +91,7 @@ end
 function install()
     here = level.name()
     find_stories()
+    show_places()
     for name, place in pairs(PLACES) do
         original[name] = xr_effects[name]
         xr_effects[name] = function(_, _, params)

@@ -45,18 +45,21 @@ def shoot(client, name, power):
     end)()""")
     wait_for(lambda: member(name)[1] > 0, name + " nearby", 30)
     lab.lua("do rawset(_G, 's3_test_hit', nil) end", GARBAGE)
-    client.lua(f"""(function()
-        level.iterate_nearest(db.actor:position(), 150, function(one)
-            if one:section() ~= '{section}' or not one:alive() then return end
-            local bullet = hit()
-            bullet.draftsman, bullet.type, bullet.power, bullet.impulse = db.actor, hit.fire_wound, {power}, 1
-            bullet.direction = vector():set(0, 0, 1)
-            bullet:bone('bip01_spine')
-            one:hit(bullet)
-        end)
-    end)()""")
-    return wait_for(lambda: lab.lua("s3_test_hit and tostring(s3_test_hit.ret_value)", GARBAGE).replace("nil", ""),
-                    "the shot to arrive", 10) == "true"
+
+    def verdict():
+        client.lua(f"""(function()
+            level.iterate_nearest(db.actor:position(), 150, function(one)
+                if one:section() ~= '{section}' or not one:alive() then return end
+                local bullet = hit()
+                bullet.draftsman, bullet.type, bullet.power, bullet.impulse = db.actor, hit.fire_wound, {power}, 1
+                bullet.direction = vector():set(0, 0, 1)
+                bullet:bone('bip01_spine')
+                one:hit(bullet)
+            end)
+        end)()""")
+        time.sleep(0.5)
+        return lab.lua("s3_test_hit and tostring(s3_test_hit.ret_value)", GARBAGE).replace("nil", "")
+    return wait_for(verdict, "the shot to arrive", 20) == "true"
 
 
 def count(section):
@@ -90,6 +93,9 @@ def shield(client, on):
         if not rawget(_G, 's3_shield') then
             RegisterScriptCallback('actor_on_before_hit', function(hit, bone, flags)
                 if s3_shield == 'on' then flags.ret_value = false end
+            end)
+            RegisterScriptCallback('actor_on_update', function()  -- anomalies and radiation around
+                if s3_shield == 'on' then db.actor.health, db.actor.radiation = 1, -1 end
             end)
         end
         rawset(_G, 's3_shield', '{'on' if on else 'off'}')

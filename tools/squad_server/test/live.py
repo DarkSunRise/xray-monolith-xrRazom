@@ -58,7 +58,8 @@ class Live(OnlineLab):
                 client.send("outage")
             else:
                 client.finished = True  # or it had crashed, and a new process continues
-        self.stop()
+        if self.service.poll() is None:  # else an earlier reload failed halfway
+            self.stop()
         if new:
             self.forget_world()
             self.prepare(False)
