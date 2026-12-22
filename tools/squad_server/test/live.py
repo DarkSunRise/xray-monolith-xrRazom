@@ -67,16 +67,25 @@ class Live(OnlineLab):
         self.enter(new)
 
 
-    def gather(self, squad=False):
-        """Both players on Cordon, in one squad or strangers, whatever the last check left behind."""
+    def place(self, second):
+        """The first player to Cordon and the second one to this map, both at once."""
+        away = [(player, level) for player, level in ((self.first, CORDON), (self.second, second))
+                if player.do("observe")["map"] != level]
+        for player, level in away:
+            player.send(*(("guide", CORDON, *CAMP) if level == CORDON else ("cross", level)))
+        for player, level in away:
+            require(player.result()["map"] == level, "wrong map")
+
+    def gather(self, squad=False, second=CORDON):
+        """One squad or strangers, the first on Cordon and the second on this map. A change of
+        maps takes a quarter of a minute, so nobody moves who is already in place."""
         players = self.first, self.second
+        if all(bool(player.do("observe")["mates"]) == squad for player in players):
+            return self.place(second)
         for player in players:
-            seen = player.do("observe")
-            if seen["mates"]:
+            if player.do("observe")["mates"]:
                 player.do("squad", "leave")
-            if seen["map"] != CORDON:
-                player.send("guide", CORDON, *CAMP)
-                player.result()
+        self.place(CORDON)  # an invitation needs both on one map
         self.first.meet(PARTNER)
         self.second.meet(TRAVELLER)
         for player in players:
@@ -85,6 +94,7 @@ class Live(OnlineLab):
             self.first.do("squad", "invite", PARTNER)
             self.second.do("squad", "join")
             self.first.until("in a squad", mates=PARTNER)
+        self.place(second)
 
 
 def learned(client):

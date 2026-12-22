@@ -1,9 +1,8 @@
 """A squadmate on another map hears what the squad has learned, once."""
 NEWS = {"well_dressed", "encyclopedia__notes_letter_letter_to_outside"}
-lab.gather(squad=True)
-second.send("cross", GARBAGE)
-before = second.result()
-require(before["map"] == GARBAGE and not learned(second) & NEWS and not knows_road(second, "jup", "zat"),
+lab.gather(squad=True, second=GARBAGE)
+before = second.do("observe")
+require(not learned(second) & NEWS and not knows_road(second, "jup", "zat"),
         "needs new characters")
 respect = float(before["respect"]) - float(first.do("observe")["respect"])
 

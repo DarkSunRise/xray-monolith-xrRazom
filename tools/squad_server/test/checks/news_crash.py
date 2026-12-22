@@ -22,11 +22,10 @@ def complete(known):
     return NEWS <= set(known.split("+"))
 
 
-lab.gather(squad=True)
+lab.gather(squad=True, second=GARBAGE)
 since = len(lab.lines())
-second.send("cross", GARBAGE)
-before = second.result()
-require(before["map"] == GARBAGE and not learned(second) & NEWS, "needs new characters")
+before = second.do("observe")
+require(not learned(second) & NEWS, "needs new characters")
 lab.said(GARBAGE + " saved", since)  # the next one is far enough away
 respect = float(before["respect"]) - float(first.do("observe")["respect"])
 first.do("earn", "patriarch", NOTE)
