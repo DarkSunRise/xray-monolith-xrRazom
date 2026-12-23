@@ -218,7 +218,8 @@ bool pstor_apply_actor_var(lua_State* L, const char* key, size_t klen, XrrReader
     return xrr_lua_pcall(L, 3, 0, nullptr);
 }
 
-void pstor_read_value(XrrReader& rd, lua_State* L)
+// Pushes one value, always. A table nested past the limit ends the message.
+static void read_value(XrrReader& rd, lua_State* L, int depth_left)
 {
     if (!rd.good()) { lua_pushnil(L); return; }
 
@@ -244,7 +245,13 @@ void pstor_read_value(XrrReader& rd, lua_State* L)
     case PSTOR_TABLE:
     {
         const u16 count = rd.r_u16();
-        lua_createtable(L, 0, count);
+        if (depth_left <= 0 || !lua_checkstack(L, 8))
+        {
+            rd.ok = false;
+            lua_pushnil(L);
+            break;
+        }
+        lua_createtable(L, 0, std::min<int>(count, int(rd.remaining())));
         for (u16 i = 0; i < count && rd.good(); ++i)
         {
             const u8 kt = rd.r_u8();
@@ -256,16 +263,17 @@ void pstor_read_value(XrrReader& rd, lua_State* L)
             else if (kt == PSTOR_NUMBER)
             {
                 u64 bits = rd.r_u64(); double number; std::memcpy(&number, &bits, 8);
-                lua_pushnumber(L, number);
+                if (number == number) lua_pushnumber(L, number);
+                else                  lua_pushnil(L);   // rawset throws on a NaN key
             }
             else
             {
                 lua_pushnil(L);
-                pstor_read_value(rd, L);
+                read_value(rd, L, depth_left - 1);
                 lua_pop(L, 2);
                 break;
             }
-            pstor_read_value(rd, L);
+            read_value(rd, L, depth_left - 1);
             if (!lua_isnil(L, -2))
                 lua_rawset(L, -3);
             else
@@ -277,6 +285,11 @@ void pstor_read_value(XrrReader& rd, lua_State* L)
         lua_pushnil(L);
         break;
     }
+}
+
+void pstor_read_value(XrrReader& rd, lua_State* L)
+{
+    read_value(rd, L, PSTOR_SHAPE_MAX_DEPTH);
 }
 
 // Reader: wire → shape

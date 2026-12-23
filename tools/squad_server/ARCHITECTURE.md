@@ -7,6 +7,7 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | Layer | Owns | Knows nothing about |
 |---|---|---|
 | [Engine server module](../../src/xrGame/xrRazom/server/) | Admission, travel gates, pose relay, idle, arrival points | SQL, other maps, exits in GAMMA |
+| [Trust](../../src/xrGame/xrRazom/server/xrr_server_trust.cpp) | Which messages of a client the server drops because no full client would send them | What an allowed message does |
 | [Frame loop](../../src/xrEngine/xrr_server_frame.cpp) | Ticks without rendering, pacing, counters | Players |
 | [World controller](modxml_squad_server.script) | Boot, save, idle and stop of one map | Travel rules |
 | [Travel, host half](s3_travel_host.script) and [client half](modxml_s3_travel.script) | One player's request at an exit and the reconnect | Databases, the other players |
@@ -180,6 +181,20 @@ A countdown on the screen, such as the one in the bunker under the Radar, belong
 Zones that are also a light, a particle or a cutscene do not work this way. They are in the table of shortcuts.
 
 A task may point at somebody who exists only in another map's process. Then the mark stands at the place where a task creates them.
+
+### Trust
+
+A client simulates its own player, as in the co-op: walking, aiming, damage taken, the contents of the backpack. Moving all of that to the server would mean another game. So there are three kinds of cheating, and three answers.
+
+1. **What no full client sends.** The server drops it and writes `[s3server] refused` into its log. This costs an honest player nothing, however bad the connection. Everything is in one function, `judge`, called once ahead of all handlers.
+   - A hit or a kill of another player as if they were an NPC, past PvP and squads. A hit "on a barrel" that lands on somebody alive.
+   - Taking from the bag of a living player, removing their things, freeing an NPC that talks to somebody else.
+   - A thing with a name that the game does not have or that cannot lie in a bag. Something placed that no item of the game turns into, such as a mutant. A throw of what cannot be thrown. The first of these used to end the server.
+   - Numbers that are not numbers, places that are not on the map, and tables nested without end.
+2. **What an honest player could send on a bad day.** A hit from very far or a very strong one, a kill without a hit, a jump, a reach through a wall, too many shots, more money than one has, a task that nobody offered, a task reported as done. Here a limit has to be generous, and the first step is to count and log, not to refuse. None of it is done.
+3. **What only the client knows.** Damage it ignored, recoil, aim, seeing through walls, endless ammunition. The server cannot tell. Against this there are known players, the owner and a ban.
+
+The check `trust` forges messages of the first kind. Being the last in its world, it also asks that no honest player was refused in the checks before it.
 
 ### When a map stops
 

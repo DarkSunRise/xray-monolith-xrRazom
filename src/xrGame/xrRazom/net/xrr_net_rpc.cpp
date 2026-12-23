@@ -1364,6 +1364,7 @@ static void dispatch_item_intent_down(XrrDown& down)
 
 static void dispatch_up(XrrMsgType type, XrrUp& up)
 {
+    if (!xrr_server_trusts(type, xrr_msg_type_name(static_cast<u8>(type)), up)) return;
     XrrSquadScope scope(type, up);
     if (type == XrrMsgType::ITEM_INTENT)
     {
