@@ -32,7 +32,9 @@ end
 local givers = {}  -- task -> the name of somebody who is on another map
 local function giver_name(id, tsk)
     if not tsk.task_giver_id then return givers[id] or "-" end
-    local squad = get_object_squad(alife_object(tsk.task_giver_id))
+    local giver = alife_object(tsk.task_giver_id)
+    if not giver then return "-" end  -- Stitch gives the last task of Mortal Sin and is gone a second later
+    local squad = get_object_squad(giver)
     return get_object_story_id(tsk.task_giver_id) or squad and get_object_story_id(squad.id)
 end
 

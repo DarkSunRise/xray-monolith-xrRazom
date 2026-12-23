@@ -39,29 +39,59 @@ local ITEMS = {
     lx8_history_2_documents = 5090, lx8_history_3_documents = 5094, wpn_gauss_quest = 4140,
 }
 
-local stories = {}  -- name of a squad -> the place where a task creates it
-local function find_stories()
-    local ini = task_manager.task_ini
+local stories = {}  -- name of a squad -> the places where its stories create it
+local function read_stories(ini)
     ini:section_for_each(function(id)
-        for _, key in ipairs({ "on_init", "on_complete", "on_fail" }) do
-            for squad, smart in (ini:r_string_ex(id, key) or ""):gmatch("=create_squad%(([%w_]+):([%w_]+)") do
+        for i = 0, ini:line_count(id) - 1 do
+            local _, _, value = ini:r_line(id, i, "", "")
+            for squad, smart in (value or ""):gmatch("=create_squad%(([%w_]+):([%w_]+)") do
                 local name = ini_sys:section_exist(squad) and ini_sys:r_string_ex(squad, "story_id")
-                if name then stories[name] = smart end
+                if name then
+                    stories[name] = stories[name] or {}
+                    table.insert(stories[name], smart)
+                end
             end
         end
     end)
 end
 
--- Here if it is here: two stories place the same people on different maps.
+local function find_stories()
+    read_stories(task_manager.task_ini)
+    -- Three zones lead Living Legend and Operation Afterglow on, one on each map.
+    for _, zone in ipairs({ "zaton\\zat_a2_sr_light", "jupiter\\jup_b25_tell_story_control", "pripyat\\pri_a16_sr_light" }) do
+        read_stories(ini_file("scripts\\" .. zone .. ".ltx"))
+    end
+end
+
+-- Stitch waits in Red Forest in one story and in Pripyat in another. A mark in the
+-- journal says where this player's story has put somebody, and goes with the player.
+local function mark(name, smart)
+    return "s3_" .. name .. "_at_" .. smart
+end
+
+local function remember(name, place)
+    for _, smart in ipairs(stories[name] or {}) do disable_info(mark(name, smart)) end
+    if place then give_info(mark(name, place)) end
+end
+
+local function find(name)
+    local places = stories[name] or {}
+    for _, smart in ipairs(places) do
+        if has_alife_info(mark(name, smart)) then return smart end
+    end
+    return places[1]
+end
+
+-- Here if it is here, even if another task has put the same person somewhere else.
 local function at_story(params)
-    return not get_story_squad(params[1]) and at_smart(1)({ stories[params[1]] })
+    return not get_story_squad(params[1]) and at_smart(1)({ find(params[1]) })
 end
 
 -- A task points at people of its story. On other maps nobody has seen them, so there
 -- it points at the place where they are.
 local function show_places()
     local function place(name)
-        return SIMBOARD.smarts_by_names[stories[name]]
+        return SIMBOARD.smarts_by_names[find(name)]
     end
     function task_functor.get_story_object_id(name)
         local id = _G.get_story_object_id(name)
@@ -88,6 +118,12 @@ local function act(name, player, params)
     return original[name](db.actor, db.actor, params)
 end
 
+local function note(effect, params)
+    if effect == "remove_squad" then return remember(params[1]) end
+    local name = effect == "create_squad" and ini_sys:r_string_ex(params[1], "story_id")
+    if name then remember(name, params[2]) end
+end
+
 function install()
     here = level.name()
     find_stories()
@@ -96,6 +132,7 @@ function install()
         original[name] = xr_effects[name]
         xr_effects[name] = function(_, _, params)
             local map, player = place(params or {}), s3_player_host.id()
+            if player ~= s3_player_host.NOBODY then note(name, params) end
             if not map or map == here then return act(name, player, params) end
             s3_news_host.send(map, table.concat({ name, player, unpack(params or {}) }, " "))
         end

@@ -67,6 +67,7 @@ Places where the server does not do what the game means, and what would replace 
 | A client does not remember a switch it has pressed. Whoever comes back to the map sees it on again | It can be pressed again, and nothing happens: the server knows that the squad has done it | The state of its switches for a player who joins |
 | A code lock and the door behind it are the world's | Once somebody has opened it, it is open for everybody | Fine for a door |
 | Companions of a story travel without their health and things | They come as new | The whole creature in the record, as with characters |
+| A deadline of a story task (`set_impending_doom_timer`) stays on the client and never reaches the server | Six timed tasks of the Living Legend and Mortal Sin cannot be failed by waiting | A deadline that only counts while somebody of the squad plays. The clock of the world goes on at night, and a day of it is four hours |
 | Any player may take things from the companion of another, as in the co-op | A stranger can rob them | The name of the player who takes, in the question that the engine asks |
 | A zone that is also a light, a particle or a cutscene belongs to the world, about 20 of those that move progress | The first squad uses it up for everybody | A state of these schemes for each squad |
 | What the story tells each faction at its start is copied from `on_game_load` of `ui_mm_faction_select.script`, where it is local | A faction that GAMMA adds or changes there has to be copied again | The same lists where other scripts can read them |
@@ -150,6 +151,8 @@ GAMMA has one player, so there is one guide and one boss, and a death is a fact 
 - Its death is a step for its owners and their squads, whoever killed it and wherever they are. Strangers who did it get nothing of the story.
 - Two squads on the same step share a squad that has a name. Both get its death, and it leaves when the last of them is done. Enemies without a name come for each squad.
 - If its death fails a task, only its owner and their squad can hurt it, and nobody can while another squad has a share in it. This adds to GAMMA's own rule, which lets a player do 1 to 10% of the damage to such people.
+- What its people do by themselves follows the journals of its owners. Strelok leaves his roof once one of them has spoken to him, and that mark goes to them.
+- A name is not in the world only once. One story wants Strelok in his hideout while another wants him on a roof, so both may be here. Whoever asks for the name gets the one of the player that the server works for.
 
 ### Companions of a story
 

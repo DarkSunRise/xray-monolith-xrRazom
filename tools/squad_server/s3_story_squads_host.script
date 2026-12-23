@@ -2,14 +2,24 @@
 -- GAMMA has one player, so there is one of each, and its death is a fact for
 -- everybody. Here such a squad belongs to the players whose task created it. Its
 -- death is their step of the story, whoever killed it and wherever they are now.
--- A squad with a name exists once. Players on the same step share it, and it
--- leaves when the last of them is done with it.
+-- Players on the same step share it, and it leaves when the last of them is done with it.
+--
+-- GAMMA finds people by a name, and lets a name be in the world once. But one story
+-- wants Strelok in his hideout while another wants him on a roof. So both may be here,
+-- and whoever asks for the name gets the one of the player that the server works for.
 --
 -- Some of them must live, or the task fails. A player's bullet only hurts those
 -- when it is the shooter's own story and no other squad's as well.
+--
+-- What they do by themselves follows the story too: Strelok leaves the roof once he has
+-- been spoken to. So their logic reads the journals of the players whose they are.
 local KEY = "s3_story_squads"
+local PERIOD = 500   -- ms between two looks of one person at the story
+
 local owners = {}    -- squad id -> { section, players = { identity -> true } }
 local precious = {}  -- info portion of a death -> true when it fails a task
+local named = {}     -- name -> { squad id -> true }
+local people = {}    -- id of somebody in such a squad -> squad id
 local creating       -- the player whose task is creating a squad right now
 
 local function record(squad)
@@ -17,17 +27,58 @@ local function record(squad)
     return one and one.section == squad:section_name() and one or nil  -- numbers are used again
 end
 
+local function know(squad)
+    local name = ini_sys:r_string_ex(squad:section_name(), "story_id")
+    if name then
+        named[name] = named[name] or {}
+        named[name][squad.id] = true
+        story_objects.story_id_by_object_id[squad.id] = name
+    end
+    for member in squad:squad_members() do people[member.id] = squad.id end
+end
+
+local function is_with(one, player)
+    if one.players[player] then return true end
+    for _, mate in ipairs(s3_squad_host.mates(player)) do
+        if one.players[mate] then return true end
+    end
+    return false
+end
+
+-- The name's squad for whom the server works now. Somebody else's is not here for them.
+local function find(name)
+    local shared, player = story_objects.object_id_by_story_id[name], s3_player_host.id()
+    local others = false
+    for id in pairs(named[name] or {}) do
+        local squad = alife_object(id)
+        local one = squad and squad:clsid() == clsid.online_offline_group_s and record(squad)
+        if not one then
+            named[name][id] = nil
+        elseif player == s3_player_host.NOBODY then
+            shared = shared or id
+        elseif is_with(one, player) then
+            return id
+        elseif id == shared then
+            others = true
+        end
+    end
+    return not others and shared or nil
+end
+
 local function add(squad, player)
     local one = record(squad) or { section = squad:section_name(), players = {} }
     one.players[player] = true
     owners[squad.id] = one
+    know(squad)
 end
 
 function create(player, params, original)
     if player == s3_player_host.NOBODY then return original(db.actor, db.actor, params) end
     local name = ini_sys:r_string_ex(params[1], "story_id")
-    local squad = name and get_story_squad(name)
-    if squad then return add(squad, player) end
+    for id in pairs(named[name] or {}) do
+        local squad = alife_object(id)
+        if squad and record(squad) and squad:section_name() == params[1] then return add(squad, player) end
+    end
     creating = player
     local ok, why = pcall(original, db.actor, db.actor, params)
     creating = nil
@@ -42,6 +93,7 @@ function remove(player, params, original)
         for _, mate in ipairs(s3_squad_host.mates(player)) do one.players[mate] = nil end
         if next(one.players) then return end
         owners[squad.id] = nil
+        return SIMBOARD:remove_squad(squad)  -- the name may be somebody else's now
     end
     original(db.actor, db.actor, params)
 end
@@ -86,8 +138,72 @@ local function find_precious()
     end)
 end
 
+-- Whose story this person is in, or nil: a game object, a server object or neither.
+function players_with(one)
+    local id = one and one.id
+    if type(id) == "function" then id = one:id() end
+    local squad = id and people[id]
+    if not squad then return end
+    if owners[squad] then return owners[squad].players end
+    people[id] = nil
+end
+
+local asks = {}  -- condition list -> whether it asks for progress
+local function asks_for_progress(list)
+    if asks[list] == nil then
+        asks[list] = false
+        for _, entry in ipairs(list) do
+            for _, check in ipairs(entry[2] or {}) do
+                if check[2] == 1 or check[2] == 2 then asks[list] = true end
+            end
+        end
+    end
+    return asks[list]
+end
+
+local function share_names()
+    _G.get_story_object_id = function(name) return name and find(name) end
+    _G.get_story_se_object = function(name)
+        local id = find(name)
+        return id and alife_object(id)
+    end
+    _G.get_story_object = function(name)
+        local id = find(name)
+        return id and level.object_by_id(id)
+    end
+end
+
+local function follow_story()
+    local player, looked = s3_player_host, {}
+    local pick, try_switch = xr_logic.pick_section_from_condlist, xr_logic.try_switch_to_another_section
+    xr_logic.pick_section_from_condlist = function(actor, one, list)
+        local players = next(people) and not player.busy() and players_with(one)
+        if not players or not list or not asks_for_progress(list) then return pick(actor, one, list) end
+        for id in pairs(players) do
+            local section = player.within(id, pick, actor, one, list)
+            if section then return section end
+        end
+    end
+    -- What somebody has done for one player's story, they still have to do for another's.
+    xr_logic.try_switch_to_another_section = function(npc, st, actor)
+        local players = next(people) and not player.busy() and players_with(npc)
+        if not players then return try_switch(npc, st, actor) end
+        local id, now = npc:id(), time_global()
+        if now < (looked[id] or 0) then return false end
+        looked[id] = now + PERIOD
+        local everybody = {}  -- the squad may leave in between
+        for who in pairs(players) do everybody[#everybody + 1] = who end
+        for _, who in ipairs(everybody) do
+            if player.within(who, try_switch, npc, st, actor) then return true end
+        end
+        return false
+    end
+end
+
 function install()
     find_precious()
+    share_names()
+    follow_story()
     local class = sim_squad_scripted.sim_squad_scripted
     local remove_npc = class.remove_npc
     function class:remove_npc(id, ...)
@@ -106,11 +222,20 @@ end
 
 function ready()
     owners = alife_storage_manager.get_state()[KEY] or {}
+    for id in pairs(owners) do
+        local squad = alife_object(id)
+        if squad and squad:clsid() == clsid.online_offline_group_s and record(squad) then
+            know(squad)
+        end
+    end
 end
 
 function start()
-    RegisterScriptCallback("squad_on_npc_creation", function(squad)
-        if creating then add(squad, creating) end
+    RegisterScriptCallback("squad_on_npc_creation", function(squad, member)
+        if creating then
+            add(squad, creating)
+            people[member.id] = squad.id
+        end
     end)
     RegisterScriptCallback("npc_on_before_hit", on_before_hit)
     RegisterScriptCallback("save_state", function(m_data)
