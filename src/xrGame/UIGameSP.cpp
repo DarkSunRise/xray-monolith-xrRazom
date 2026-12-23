@@ -49,6 +49,16 @@ void CUIGameSP::HideShownDialogs()
 	}
 }
 
+// Both windows keep a plain pointer to the person they are about, and use it every frame.
+void CUIGameSP::CloseWindowsAbout(const CInventoryOwner* person)
+{
+	if (ActorMenu && ActorMenu->IsShown() && ActorMenu->GetPartner() == person
+		&& ActorMenu->GetMenuMode() != mmInventory)
+		ActorMenu->HideDialog();
+	if (TalkMenu->IsShown() && (TalkMenu->OthersInvOwner() == person || TalkMenu->OurInvOwner() == person))
+		TalkMenu->HideDialog();
+}
+
 void CUIGameSP::SetClGame(game_cl_GameState* g)
 {
 	inherited::SetClGame(g);

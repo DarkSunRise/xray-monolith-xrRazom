@@ -168,8 +168,13 @@ BOOL CInventoryOwner::net_Spawn(CSE_Abstract* DC)
 	return TRUE;
 }
 
+#include "UIGameSP.h"
+
 void CInventoryOwner::net_Destroy()
 {
+	if (CUIGameSP* ui_sp = smart_cast<CUIGameSP*>(CurrentGameUI()))
+		ui_sp->CloseWindowsAbout(this);
+
 	CAttachmentOwner::net_Destroy();
 
 	inventory().Clear();
@@ -287,7 +292,6 @@ void CInventoryOwner::StartTalk(CInventoryOwner* talk_partner, bool start_trade)
 	m_pTalkPartner = talk_partner;
 }
 
-#include "UIGameSP.h"
 #include "ui\UITalkWnd.h"
 
 void CInventoryOwner::StopTalk()

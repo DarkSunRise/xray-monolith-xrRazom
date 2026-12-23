@@ -39,6 +39,7 @@ public:
 
 
 	virtual void HideShownDialogs();
+	void CloseWindowsAbout(const CInventoryOwner* person);
 	// xrRazom: kept in release builds for attachable-item tuning overlay
 	virtual void		Render					();
 	CUITalkWnd* TalkMenu;
