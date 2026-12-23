@@ -21,7 +21,8 @@ from .worldclock import WorldClock
 CHARACTERS = 256     # XrrPeerDb::profile_limit, also counts who is offline
 LOGIN_SECONDS = 170  # the engine closes the connection after 180 s
 TRIP_SECONDS = 170   # the source withdraws an unanswered request after 180 s
-START_SECONDS = 300
+START_SECONDS = 90   # it takes 15 to 40 s. One that hangs is started again while travellers still wait
+CREATE_SECONDS = 300  # a map that nobody has played or prepared yet
 FAULTS = RuntimeError, OSError, ValueError  # of one map: no answer, a file, or a damaged save
 BACKUP_SECONDS = 24 * 3600
 ARRIVE_SECONDS = 60  # a player who was sent to a map may need that long to appear there
@@ -186,7 +187,7 @@ class World(Coordinator):
         elif one.state == "starting":
             if one.server.started():
                 self._ready(one)
-            elif now - one.since > START_SECONDS:
+            elif now - one.since > (START_SECONDS if one.server.known() else CREATE_SECONDS):
                 raise HostFailed(one.server, "did not start in time")
         else:
             report = one.server.clock_report()

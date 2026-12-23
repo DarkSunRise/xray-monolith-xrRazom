@@ -258,6 +258,24 @@ class OnlineTests(unittest.TestCase):
                 self.steps()
             self.assertEqual((self.state(GARBAGE), len(self.world.maps[GARBAGE].failures)), ("stopped", 3))
 
+    def test_traveller_gets_through_although_the_map_hangs_at_its_first_start(self):
+        self.settle_in(CORDON, record())
+        hung = []
+
+        def started(server):
+            if server.level == GARBAGE and not hung:
+                hung.append(server)
+            return server not in hung
+        with mock.patch.object(FakeServer, "started", started):
+            self.server(CORDON).trips.append(Departure("Alice", 7, "1", GARBAGE, (1.0, 2.0, 3.0)))
+            self.steps()
+            self.assertEqual(self.state(GARBAGE), "starting")
+            self.now += module.START_SECONDS + 1
+            self.steps(4)
+        self.assertTrue(hung[0].dead)
+        self.assertEqual(set(self.server(GARBAGE).records), {"Alice"})
+        self.assertLess(module.START_SECONDS + 40, module.TRIP_SECONDS)
+
     def test_failed_move_is_settled_without_a_restart(self):
         self.settle_in(CORDON, record(), record(b"Bob", 8, ((41, item()),)))
         self.world._start(self.world.maps[GARBAGE])
