@@ -1,0 +1,40 @@
+-- Only in QA installations. Lua that a driver sends to the main menu of a client,
+-- where neither the test runner nor s3_qa runs.
+local next_look = 0
+buttons = {}    -- name -> what its last handler does
+
+local function look()
+    if level.present() or time_continual() < next_look then return end
+    next_look = time_continual() + 200
+    local path = getFS():update_path("$app_data_root$", "s3-menu.lua")
+    local file = io.open(path, "r")
+    local text = file and file:read("*a") or ""
+    if file then file:close() end
+    if text == "" then return end
+    local ok, result = pcall(s3_qa.run, path)
+    io.open(path, "w"):close()  -- done
+    file = io.open(getFS():update_path("$app_data_root$", "s3-menu-answer.txt"), "w")
+    file:write(ok and "ok " or "error ", tostring(result), "\n")
+    file:close()
+end
+
+function on_xml_read()
+    if (" " .. command_line() .. " "):find("%s%-s3_server%s") then return end
+    local cls = ui_main_menu.main_menu
+    local update, start = cls.Update, xrr_menu.on_main_menu_init
+    xrr_menu.on_main_menu_init = function(menu)
+        if not hooked then
+            hooked = true
+            local add = menu.AddCallback
+            cls.AddCallback = function(self, name, event, fn, of)
+                if event == ui_events.BUTTON_CLICKED then buttons[name] = function() fn(of) end end
+                return add(self, name, event, fn, of)
+            end
+        end
+        start(menu)
+    end
+    cls.Update = function(self, ...)
+        update(self, ...)
+        look()
+    end
+end

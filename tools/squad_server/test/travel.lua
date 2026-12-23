@@ -166,8 +166,8 @@ end
 local commands = {}
 
 -- Everything that has to survive a crossing, as the client sees it.
-function commands.observe(t)
-    live(t)
+function commands.observe(t, fallen_too)
+    if not fallen_too then live(t) end
     local actor = db.actor
     local gun = actor:item_in_slot(2)
     local items = {}
@@ -533,6 +533,15 @@ function commands.outage(t)
     t.wait(1e6)
 end
 
+-- Through the menu's "quit to the main menu". Whoever comes back answers this command.
+function commands.leave(t)
+    t.main(function()
+        XrrNet():EndSession()
+        exec_console_cmd("disconnect")
+    end)
+    t.wait(1e6)
+end
+
 -- A bullet of this player reaches the only other one.
 function commands.shoot(t)
     local p = XrrPlayers()
@@ -557,7 +566,7 @@ end
 -- Lua written by the driver, on the main thread. Its result is "value".
 function commands.lua(t, path)
     local value = t.main(function() return s3_qa.run(path) end)
-    local seen = commands.observe(t)
+    local seen = commands.observe(t, true)
     seen.value = value
     return seen
 end
@@ -688,7 +697,8 @@ local function probe(t)
         number = number + 1
         local line
         t.wait_until(function()
-            live(t)
+            -- Who lies wounded or dead comes back to life by the rules of the game.
+            if not XrrNet():IsConnected() or not XrrPeering then t.fail("expected a connected peer") end
             line = read(prefix .. "-" .. number .. ".cmd")
             return line
         end, patience, "command " .. number)

@@ -44,7 +44,9 @@ def write_settings(base, app, server, qa, port, nick, max_players, interactive):
 def deploy_scripts(game, server, qa, interactive=False):
     scripts = game/'gamedata/scripts'
     shutil.copyfile(tools/'modxml_squad_server.script',scripts/'modxml_squad_server.script')
-    shutil.copyfile(repo/'xrRazom/gamedata/scripts/xrr_patch_pda.script',scripts/'xrr_patch_pda.script')
+    for name in ('xrr_patch_pda.script', 'xrr_patch_quests.script',
+                 'xrr_patch_companions.script'):  # changed since the installed release
+        shutil.copyfile(repo/'xrRazom/gamedata/scripts'/name, scripts/name)
     # Newer than in GAMMA, see X44 in docs/engine/upstream-divergence.md.
     shutil.copyfile(repo/'gamedata/scripts/dxml_core.script', scripts/'dxml_core.script')
     if qa and not interactive:
@@ -57,7 +59,8 @@ def deploy_scripts(game, server, qa, interactive=False):
             assert test.count(hook) == 1
             test = test.replace(hook, hook + b'\n    ' + added)
         (scripts/'modxml_xrr_test.script').write_bytes(test)
-        shutil.copyfile(tools/'test/s3_qa.script',scripts/'s3_qa.script')
+        for name in ('s3_qa.script', 'modxml_s3_qa_menu.script'):
+            shutil.copyfile(tools/'test'/name, scripts/name)
 
 
 def deploy(game, server, qa, interactive=False):

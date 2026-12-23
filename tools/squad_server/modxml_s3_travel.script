@@ -43,7 +43,13 @@ local function read_route()
     local record = file and file:read("*l") or ""
     if file then file:close() end
     local first, second = record:match("^" .. run .. " (%d+) ?(%d*)$")
-    if first then return { port(first), port(second), entry } end  -- after a restart only the entry runs
+    if first == "0" then return {} end  -- the player has left the world, and its button leads back
+    if first then
+        local route = { port(first) }
+        route[#route + 1] = port(second)
+        route[#route + 1] = entry  -- after a restart only the entry runs
+        return route
+    end
     if address then return { entry } end
     -- A test runner owns initial connection only. A manual launch uses the
     -- configured source once, even if the player later returns to this menu.
