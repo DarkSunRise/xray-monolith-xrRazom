@@ -13,6 +13,7 @@
 #include "ActorEffector.h"
 #include "xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
 #include "xrRazom/bridge/xrr_bridge_session.h"  // xrRazom
+#include "xrRazom/bridge/xrr_bridge_social.h"  // xrRazom
 
 #include "../xrphysics/iPHWorld.h"
 #include "../xrphysics/actorcameracollision.h"
@@ -822,6 +823,12 @@ void CActor::net_Relcase(CObject* O)
 	if (GO && m_pObjectWeLookingAt == GO)
 	{
 		m_pObjectWeLookingAt = NULL;
+	}
+	// xrRazom: gone while the peer waited for the host's word to talk to them.
+	if (m_pending_talk_partner && smart_cast<CInventoryOwner*>(O) == m_pending_talk_partner)
+	{
+		m_pending_talk_partner = nullptr;
+		xrr_talk_release_pending();
 	}
 	CHolderCustom* HC = smart_cast<CHolderCustom*>(GO);
 	if (HC && HC == m_pVehicleWeLookingAt)

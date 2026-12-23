@@ -11,6 +11,7 @@
 #include "../../HUDManager.h"
 #include "entity_alive.h"
 #include "Level.h"
+#include "../../InventoryOwner.h"
 
 static constexpr u32 LOCK_TIMEOUT_MS = 300000;
 
@@ -277,8 +278,13 @@ static void host_on_talk_dialog_closed(XrrHost& host, u16 npc_id)
     host_send_npc_unlock(host, static_cast<u32>(npc_id));
 }
 
-static void peer_on_talk_dialog_closed(XrrPeer& peer)
+static void peer_on_talk_dialog_closed(XrrPeer& peer, u16 npc_id)
 {
+    // In solo the partner notices on its next update. A mirror out of range has none: it went on
+    // "talking" until the level unloaded, where vanilla's net_destroy then asks a db.actor that is gone.
+    if (CInventoryOwner* partner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(npc_id)))
+        partner->StopTalk();
+
     // A trade-purpose lock is not this dialog's to give up: the peer can be
     // mid-remote-trade while an unrelated NPC-initiated talk window closes.
     const PeerPendingNpcLock& pending = s_peer_level->pending;
@@ -297,7 +303,7 @@ void xrr_on_talk_dialog_closed(u16 npc_id)
     if (XrrHost* host = xrr_host())
         host_on_talk_dialog_closed(*host, npc_id);
     else if (XrrPeer* peer = xrr_peer())
-        peer_on_talk_dialog_closed(*peer);
+        peer_on_talk_dialog_closed(*peer, npc_id);
 }
 
 // Bridge functions for actor_communication.cpp
