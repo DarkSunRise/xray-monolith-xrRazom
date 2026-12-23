@@ -369,11 +369,8 @@ local function fate_sections_for(task_id)
     if not ini then return nil end
     local args = parse_effect_args(ini:r_string_ex(task_id, "on_job_descr"), "on_init_fate_task")
     if not args then return nil end
-    local secs = {}
-    for i = 2, 3 do  -- param 2: tool (detector_radio), param 3: find (broken_pda)
-        if args[i] and ini_sys:section_exist(args[i]) then secs[#secs + 1] = args[i] end
-    end
-    return #secs > 0 and secs or nil
+    -- param 3: the find (broken_pda). Param 2 is the player's own radio, which vanilla leaves.
+    return args[3] and ini_sys:section_exist(args[3]) and { args[3] } or nil
 end
 
 local function chimera_section_for(task_id)
