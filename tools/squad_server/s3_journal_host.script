@@ -58,6 +58,9 @@ local function task_module(fn)
     return name and (name:match("^tasks_") or name == "axr_task_manager") and name or false
 end
 
+-- Modules that keep their state by task, next to things that are about none.
+local keyed = { tasks_recover_item_on_corpse = true, tasks_veh_destroy = true }
+
 -- The task modules that a task's description names.
 local task_modules = {}
 local function modules_of(id)
@@ -457,6 +460,49 @@ function taken_by(player_id)
     return result
 end
 
+local function same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+
+-- fn(save, fresh, live) for the state of every task module that this task uses. The manager's own
+-- state is about all tasks and is left out.
+local function each_state(id, journal, fn)
+    local used = modules_of(id)
+    for save, fresh in pairs(states) do
+        local name = task_module(save)
+        if name ~= "axr_task_manager" and used[name] then
+            fn(save, fresh, (journal == current and state_of(save) or journal.states[save] or fresh), name)
+        end
+    end
+end
+
+-- Whether its module has noted nothing about it yet, so that it can begin anew elsewhere.
+function is_untouched(id, player_id)
+    for _, journal in pairs(journals) do
+        if journal.owners[id] == player_id and rawget(journal.tasks, id) then
+            local result = true
+            each_state(id, journal, function(_, fresh, live, name)
+                for field, value in pairs(live) do
+                    -- By task, or one state for the only task.
+                    if value[id] ~= nil or not (keyed[name] or same(value, fresh[field] or {})) then result = false end
+                end
+            end)
+            return result
+        end
+    end
+    return false
+end
+
+local function forget(id, journal)
+    each_state(id, journal, function(save, _, live, name)
+        for _, value in pairs(live) do value[id] = nil end
+        if not keyed[name] and not uses(journal, name) then journal.states[save] = nil end
+    end)
+end
+
 -- Without the failure that a cancelled task would bring.
 local function close(id, journal)
     work(journal, journal.owners[id], function()
@@ -468,6 +514,7 @@ local function close(id, journal)
             end
         end
     end)
+    if journal ~= current then forget(id, journal) end
 end
 
 function give_up(id, player_id)

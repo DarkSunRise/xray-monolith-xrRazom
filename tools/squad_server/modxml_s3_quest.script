@@ -30,7 +30,10 @@ end
 local function answer(text, sender)
     if sender ~= "host" or not db.actor then return end
     local kind, id = text:match("^(%a+) ([%w_]+)$")
-    if kind == "drop" then
+    local repute = text:match("^repute (%-?%d+)$")
+    if repute then
+        game_statistics.increment_reputation(tonumber(repute))
+    elseif kind == "drop" then
         forget(id)
     elseif kind == "talk" or kind == "hold" then
         talk(tonumber(id), kind == "talk")

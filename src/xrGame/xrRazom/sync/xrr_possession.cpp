@@ -1552,6 +1552,7 @@ struct PartyCand
     u16       id;
     u16       units;
     bool      belt;
+    bool      mate;   // on a server: of somebody else than the player who hands in
     xr_string nick;   // copied, not referenced: the take loop mutates PeerDb
 };
 }
@@ -1559,7 +1560,8 @@ struct PartyCand
 // Collected before taking anything: a release or a transfer re-enters PeerDb, so
 // nothing may mutate it mid-iteration. Belt last (GAMMA's frar never takes a worn
 // artefact), then smallest first, party-wide: the overshoot stays minimal and
-// nearly-spent items go before fresh ones.
+// nearly-spent items go before fresh ones. On a server, what the player who hands in
+// has goes before anything of the squadmates.
 static void collect_party_candidates(XrrHost& host, pcstr section, bool multiuse,
                                      xr_vector<PartyCand>& cands, u32& unreachable)
 {
@@ -1570,6 +1572,7 @@ static void collect_party_candidates(XrrHost& host, pcstr section, bool multiuse
 
         const u16 avatar_id = host.net.dummies().avatar_id(pd.netid);
         if (avatar_id == u16(-1)) continue;
+        const bool mate = xrr_squad_scope() != 0 && pd.netid != xrr_squad_scope();
 
         for (const auto& item_kv : pd.inventory)
         {
@@ -1584,12 +1587,15 @@ static void collect_party_candidates(XrrHost& host, pcstr section, bool multiuse
                 continue;
             }
             cands.push_back({ id, consume_units_of(itm, rec, multiuse),
-                              itm->CurrPlace() == eItemPlaceBelt, kv.first });
+                              itm->CurrPlace() == eItemPlaceBelt, mate, kv.first });
         }
     }
 
     std::sort(cands.begin(), cands.end(), [](const PartyCand& first, const PartyCand& second)
-              { return first.belt != second.belt ? second.belt : first.units < second.units; });
+              {
+                  if (first.mate != second.mate) return second.mate;
+                  return first.belt != second.belt ? second.belt : first.units < second.units;
+              });
 }
 
 u16 xrr_gather_party_section(pcstr section, u16 want)

@@ -12,6 +12,7 @@ local ANYWHERE = 5  -- a scan mode: near and far, within what the list of maps a
 local AWAY = { on_init_delivery_task = true, dispatch_nta_stash_task_details = true }
 
 local here
+local RETRIES = 5  -- for somebody of a camp, who has one offer at a time and picks it blindly
 
 local function with(space, own)
     return setmetatable(own, { __index = space })
@@ -27,6 +28,48 @@ local function can_be_done(id)
                            effect == "on_init_fate_task" and not (params .. ":"):find(":" .. here .. ":", 1, true))
     end
     return offered[id]
+end
+
+-- GAMMA looks for the victim of a bounty while the offer is on the screen, and may find nobody.
+-- With a whole Zone to look at that is rare. Accepted, such a task fails at once and costs reputation.
+local function has_victim(id)
+    local effect, params = (task_manager.task_ini:r_string_ex(id, "on_job_descr") or ""):match("=([%w_]+)%(([^)]*)")
+    if effect ~= "setup_bounty_task" then return true end
+    xr_effects.setup_bounty_task(nil, nil, str_explode(params, ":"))
+    return axr_task_manager.bounties_by_id[id] ~= nil
+end
+
+local function drop_empty_bounties(generate)
+    return function(npc, is_sim)
+        for _ = 1, RETRIES do
+            generate(npc, is_sim)
+            local all, dropped = axr_task_manager.available_tasks[npc:id()] or {}, false
+            for i = #all, 1, -1 do
+                if not has_victim(all[i]) then table.remove(all, i) dropped = true end
+            end
+            if not (dropped and is_sim) then return end
+            db.storage[npc:id()].dyn_quest_rand = nil
+        end
+    end
+end
+
+-- A task ends in a later frame, and for the whole squad. Its things come first from whoever hands them in.
+local function remember_who_hands_in()
+    local handed, force = {}, _G.OnForcedTaskState
+    local function key(player, id) return s3_player_host.squad_of(player) .. " " .. id end
+    _G.OnForcedTaskState = function(player, id, state)
+        handed[key(player, id)] = player
+        return force(player, id, state)
+    end
+    local manager = task_manager.CRandomTask
+    local complete = manager.task_complete
+    function manager:task_complete(id)
+        local player = handed[key(s3_player_host.id(), id)]
+        if not player or (XrrPlayers():PeerNickByNetid(player) or "") == "" then return complete(self, id) end
+        local done = s3_player_host.within(player, complete, self, id)
+        if done then handed[key(player, id)] = nil end
+        return done
+    end
 end
 
 function offer(id)
@@ -46,6 +89,34 @@ function install()
     -- It insists on another map than the one it is asked on.
     tasks_stash.level = with(level, { name = function() return "" end })
 
+    -- It takes a mutant from anywhere in the Zone.
+    local mutant = xr_conditions.recover_mutant_data_precondition
+    xr_conditions.recover_mutant_data_precondition = function(...)
+        local near = {}
+        for id, squad in pairs(SIMBOARD.squads) do
+            local one = alife_object(id)
+            if one and alife():level_name(game_graph():vertex(one.m_game_vertex_id):level_id()) == here then near[id] = squad end
+        end
+        tasks_recover_mutant_data.SIMBOARD = with(SIMBOARD, { squads = near })
+        return mutant(...)
+    end
+
+    -- A client counts what a task does to its reputation. When GAMMA gives back what the loss of a target
+    -- has cost, it is for everybody who has had the task, and not for the server's actor.
+    tasks_assault.game_statistics = with(game_statistics, {
+        increment_reputation = function(value)
+            local player = s3_player_host.id()
+            if player == s3_player_host.NOBODY then return game_statistics.increment_reputation(value) end
+            for _, one in ipairs({ player, unpack(s3_squad_host.mates(player)) }) do
+                if (XrrPlayers():PeerNickByNetid(one) or "") ~= "" then
+                    xrr_script_event.send("s3_quest", one, "repute " .. value)
+                end
+            end
+        end,
+    })
+
+    remember_who_hands_in()
+    axr_task_manager.generate_available_tasks = drop_empty_bounties(axr_task_manager.generate_available_tasks)
     local allowed = xr_conditions.has_completed_task_prerequisites
     xr_conditions.has_completed_task_prerequisites = function(actor, npc, p)
         return (not p[1] or can_be_done(p[1])) and allowed(actor, npc, p)

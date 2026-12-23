@@ -465,6 +465,7 @@ The fix for a non-unique section is an id plus a section fingerprint, not a retu
 - `XrrAlife():GatherPartyItems` → `xrr_gather_party_section` (`sync/xrr_possession.cpp`) moves
   candidates into the host's actor, in the order below, until the shortfall is covered, with
   `xrr_transfer_item`: vanilla trade events, PeerDb updated.
+- On the dedicated server the things of the player who hands in go first, those of the squad after them.
 - Gather and consume share `collect_party_candidates`: connected peers only, items with a host entity
   under the avatar, belt copies last (GAMMA's frar never takes a worn artefact), then smallest first.
   A multi-use section counts uses; an item that cannot be split moves whole, and its leftover uses
