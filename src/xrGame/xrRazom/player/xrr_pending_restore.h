@@ -4,7 +4,7 @@
 
 struct XrrPlayerSyncState;
 
-struct PendingSlotAssignment { xr_string section; u8 slot; u8 place; };
+struct PendingSlotAssignment { u16 item_id; xr_string section; u8 slot; u8 place; };
 
 // The peer's LOAD_LEVEL gear bundle between its arrival and the world it is
 // for. Every bundle precedes a boot, so the gear is spawned once, at

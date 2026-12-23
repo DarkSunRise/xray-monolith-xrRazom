@@ -180,7 +180,7 @@ void XrrPendingRestore::inject_at_world_create()
         ++adopted;
 
         if (item.place == 1 || item.place == 2) // eItemPlaceSlot / eItemPlaceBelt
-            m_slot_assignments.push_back({item.section, item.slot, item.place});
+            m_slot_assignments.push_back({se->ID, item.section, item.slot, item.place});
     }
 
     Msg("[xrRazom] Gear injected at world-create: %u of %u bundle entries as actor children "
@@ -298,7 +298,7 @@ void XrrPendingRestore::try_deferred_equip(XrrPlayerSyncState& sync_state)
         if (!si) continue;
         bool keep = false;
         for (const auto& assignment : m_slot_assignments)
-            if (assignment.place == 1 && assignment.slot == slot && assignment.section == si->object().cNameSect().c_str())
+            if (assignment.place == 1 && assignment.slot == slot && assignment.item_id == si->object().ID())
             { keep = true; break; }
         if (keep) continue;
         inv.Ruck(si);
@@ -314,7 +314,7 @@ void XrrPendingRestore::try_deferred_equip(XrrPlayerSyncState& sync_state)
         for (PIItem pi : inv.m_all)
         {
             if (!pi) continue;
-            if (assignment.section != pi->object().cNameSect().c_str()) continue;
+            if (assignment.item_id != pi->object().ID()) continue;  // two of a kind differ
             if (pi->CurrPlace() == eItemPlaceSlot) continue;
             if (inv.Slot(assignment.slot, pi, true))
             {
@@ -331,7 +331,7 @@ void XrrPendingRestore::try_deferred_equip(XrrPlayerSyncState& sync_state)
         for (PIItem pi : inv.m_all)
         {
             if (!pi) continue;
-            if (assignment.section != pi->object().cNameSect().c_str()) continue;
+            if (assignment.item_id != pi->object().ID()) continue;  // two of a kind differ
             if (pi->CurrPlace() == eItemPlaceBelt) continue;
             if (inv.Belt(pi))
             {
