@@ -29,7 +29,7 @@ def pick_up_notes(client):
     wait_for(lambda: client.lua(f"""(function()
         local found
         level.iterate_nearest(db.actor:position(), 6, function(one) if one:section() == '{NOTES}' then found = one end end)
-        if found then db.actor:transfer_item(found, db.actor) end
+        if found then db.actor:take_item(found) end
         return db.actor:object('{NOTES}') ~= nil
     end)()""") == "true", "the notes", 30)
 

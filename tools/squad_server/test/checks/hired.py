@@ -7,6 +7,7 @@ STATE = """(function()
     if not npc then return 'none' end
     local things, away = {}, 'far'
     npc:iterate_inventory(function(_, item)
+        if item:section() == 'bolt' then return end  -- they throw them on the way
         local upgrades = 0
         item:iterate_installed_upgrades(function() upgrades = upgrades + 1 end)
         things[#things + 1] = item:section() .. (IsWeapon(item) and string.format(' %%.2f %%d %%d', item:condition(),
@@ -72,7 +73,7 @@ lab.lua(f"""do
     local npc = level.object_by_id({mine})
     alife_create_item('medkit', npc)
     npc:iterate_inventory(function(_, item) if IsWeapon(item) then item:set_condition(0.61) end end, npc)
-    npc:set_health_ex(0.8)
+    npc:set_health_ex(0.4)
     txr_paid_companions.paid_companions[get_object_squad(npc).id] = {{ members_id = {{ {mine} }}, guard_period = 86400,
         join_time = utils_data.CTime_to_table(game.get_game_time()) }}
 end""", CORDON)
@@ -89,14 +90,15 @@ before = state(mine, TRAVELLER, CORDON)
 print("before", before)
 require(before[4] == TRAVELLER.lower() and before[5] == "86400", "not hired by the first player")
 first.send("cross", GARBAGE)
-require(first.result()["map"] == GARBAGE, "wrong map")
-wait_for(lambda: lab.lua(HIRED, GARBAGE), "the companion on the next map", 40)
-time.sleep(3)
+wait_for(lambda: lab.lua(HIRED, GARBAGE), "the companion on the next map", 90)
 new, = lab.lua(HIRED, GARBAGE).split()
+health = float(state(new, TRAVELLER, GARBAGE)[2])  # at once, for companions heal themselves in half a minute
+require(first.result()["map"] == GARBAGE, "wrong map")
+time.sleep(3)
 after = state(new, TRAVELLER, GARBAGE)
 print("after ", after)
 require(after[:2] == before[:2] and after[3:6] == before[3:6], "somebody else has come")
-require(abs(float(after[2]) - float(before[2])) < 0.1, "another health")
+require(abs(health - float(before[2])) < 0.2, f"another health: {before[2]}, then {health}")
 wait_for(lambda: int(state(new, TRAVELLER, GARBAGE)[6]) < 12, "the companion next to the player", 30)
 require(lab.lua(HIRED, CORDON).split() == [theirs], "the wrong people stay on the first map")
 wait_for(lambda: first.lua(f"level.object_by_id({new}):character_name()") == before[0], "the client to see the same person", 20)

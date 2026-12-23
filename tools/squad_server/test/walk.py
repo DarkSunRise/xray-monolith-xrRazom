@@ -175,7 +175,7 @@ class Walk:
         place = self.server(ITEM, section).split()
         require(len(place) == 3, f"no {section} on this map")
         self.move(*place)
-        take = NEAR.format(section, "true", "db.actor:transfer_item(found, db.actor)")
+        take = NEAR.format(section, "true", "db.actor:take_item(found)")
         wait_for(lambda: self.client.lua(take) == "true", f"{section} to lie there", 20)
         self.has(section)
 
