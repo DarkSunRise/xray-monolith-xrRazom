@@ -39,6 +39,9 @@
 	<string id="st_s3_squad_list">
 		<text>Ваш отряд: %s</text>
 	</string>
+	<string id="st_s3_squad_how">
+		<text>С друзьями играют в отряде: до пяти человек, задания общие. Откройте чат (клавиша Enter, если вы её не меняли) и напишите /squad invite ИМЯ. Друг отвечает /squad join. Оба должны быть на одной карте.</text>
+	</string>
 	<string id="st_s3_squad_help">
 		<text>/squad, /squad invite ИМЯ, /squad join, /squad leave</text>
 	</string>

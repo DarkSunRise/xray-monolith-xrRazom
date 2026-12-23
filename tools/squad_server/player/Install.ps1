@@ -72,5 +72,10 @@ if ($Name -ne $current) {
     $settings=@($settings | Where-Object {$_ -notmatch '^xrr_player_name '})+"xrr_player_name $Name"
     [IO.File]::WriteAllLines("$dest\appdata\user.ltx",$settings,$cp1251)
 }
+# The co-op leaves the chat without a key, and squads are made there.
+if (!($settings -match '^bind(_sec)? (xrr_chat .*|\S+ kRETURN\s*)$')) {
+    $settings+='bind xrr_chat kRETURN'
+    [IO.File]::WriteAllLines("$dest\appdata\user.ltx",$settings,$cp1251)
+}
 [IO.File]::WriteAllText("$dest\s3-online.txt",'installed')
 "Ready, $Name. Start $dest\Play.cmd"

@@ -39,6 +39,9 @@
 	<string id="st_s3_squad_list">
 		<text>Your squad: %s</text>
 	</string>
+	<string id="st_s3_squad_how">
+		<text>Friends play in a squad: up to five, with common tasks. Open the chat (Enter, unless you have changed it) and type /squad invite NAME. Your friend answers /squad join. Both of you have to be on the same map.</text>
+	</string>
 	<string id="st_s3_squad_help">
 		<text>/squad, /squad invite NAME, /squad join, /squad leave</text>
 	</string>

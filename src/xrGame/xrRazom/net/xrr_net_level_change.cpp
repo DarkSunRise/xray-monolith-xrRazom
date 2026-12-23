@@ -1114,6 +1114,7 @@ bool xrr_host_save_load_refused(const char* save_name)
 
 void xrr_broadcast_game_saved(const char* save_name)
 {
+    if (xrr_server_ingame()) return;  // a server saves by the clock, no news for its players
     if (XrrHost* host = xrr_host())
         host->net.broadcast_game_saved(save_name);
 }

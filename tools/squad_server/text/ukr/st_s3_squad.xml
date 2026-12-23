@@ -39,6 +39,9 @@
 	<string id="st_s3_squad_list">
 		<text>Ваш загін: %s</text>
 	</string>
+	<string id="st_s3_squad_how">
+		<text>З друзями грають у загоні: до п'яти людей, завдання спільні. Відкрийте чат (клавіша Enter, якщо ви її не змінювали) і напишіть /squad invite ІМ'Я. Друг відповідає /squad join. Обидва мають бути на одній карті.</text>
+	</string>
 	<string id="st_s3_squad_help">
 		<text>/squad, /squad invite ІМ'Я, /squad join, /squad leave</text>
 	</string>
