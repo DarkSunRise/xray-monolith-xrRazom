@@ -9,6 +9,7 @@ local function tell(player, id, what)
 end
 
 local function install()
+    s3_task_travel_host.install()  -- before the journal wraps the same names
     journal.install()
     s3_items_host.install()
     s3_tasks_host.install()
@@ -16,6 +17,7 @@ local function install()
     s3_story_squads_host.install()
     s3_companions_host.install()
     s3_zones_host.install()
+    s3_people_host.install()
     local manager = task_manager.CRandomTask
     local give = manager.give_task
     -- Named before the journal announces the task.

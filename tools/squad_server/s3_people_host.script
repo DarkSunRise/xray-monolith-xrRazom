@@ -1,0 +1,66 @@
+-- People whom somebody's story needs cannot die here: the world is shared and nobody loads a save.
+-- Those are whoever gives work, whoever GAMMA itself keeps alive, and whoever's death only fails a task.
+--
+-- GAMMA keeps a named person alive until its player is their enemy. Here some player always is, so
+-- its rules are read as if nobody was. A rule that asks for progress ("the fight with Strelok has
+-- begun") is the story's own word, and stays. So do deaths that complete a task, and bounties.
+local givers = {}  -- section of somebody who gives work -> true
+local fatal = {}   -- info portion of a death -> true when it fails a task, false when it completes one
+
+local function nobody() return false end
+
+local function find()
+    local ini = task_manager.task_ini
+    ini:section_for_each(function(id)
+        local giver = id:gsub("^drx_sl_", ""):match("^(.-)_task_")
+        if giver then givers[giver] = true end
+        for i = 0, 9 do
+            local list = ini:r_string_ex(id, "condlist_" .. i) or ""
+            for checks, verdict in list:gmatch("{([^}]*)}%s*(%a+)") do
+                for info in checks:gmatch("%+([%w_]+)") do
+                    if verdict == "complete" then
+                        fatal[info] = false
+                    elseif verdict == "fail" and fatal[info] == nil then
+                        fatal[info] = true
+                    end
+                end
+            end
+        end
+    end)
+end
+
+function gives_work(section) return givers[section] or false end
+
+-- true when a story loses by it, false when a story wants it, nil when it is nobody's step
+local function loss(squad)
+    local death = squad and ini_sys:r_string_ex(squad:section_name(), "on_death") or ""
+    return fatal[death:match("%+([%w_]+)") or ""]
+end
+
+function is_kept_alive(npc, by_rules)
+    local id, squad = npc:id(), get_object_squad(npc)
+    local lost = loss(squad)
+    if not (lost or get_object_story_id(id) or squad and get_object_story_id(squad.id)) or lost == false then
+        return by_rules(npc)
+    end
+    local st = db.storage[id]
+    local ini = st and st.ini
+    local list = ini and (ini:r_string_to_condlist(st.section_logic, "invulnerable") or
+                          st.active_section and ini:r_string_to_condlist(st.active_section, "invulnerable"))
+    if list then
+        local enemy, true_enemy = xr_conditions.actor_enemy, xr_conditions.actor_true_enemy
+        xr_conditions.actor_enemy, xr_conditions.actor_true_enemy = nobody, nobody
+        local ok, verdict = pcall(xr_logic.pick_section_from_condlist, db.actor, npc, list)
+        xr_conditions.actor_enemy, xr_conditions.actor_true_enemy = enemy, true_enemy
+        if not ok then error(verdict, 0) end
+        if verdict == "true" then return true end
+        if s3_story_squads_host.asks_for_progress(list) then return false end
+    end
+    return lost or gives_work(npc:section())
+end
+
+function install()
+    find()
+    local by_rules = stalker_generic.is_need_invulnerability
+    stalker_generic.is_need_invulnerability = function(npc) return is_kept_alive(npc, by_rules) end
+end

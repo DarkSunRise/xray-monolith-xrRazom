@@ -8,8 +8,7 @@
 -- wants Strelok in his hideout while another wants him on a roof. So both may be here,
 -- and whoever asks for the name gets the one of the player that the server works for.
 --
--- Some of them must live, or the task fails. A player's bullet only hurts those
--- when it is the shooter's own story and no other squad's as well.
+-- Some of them must live, or the task fails. s3_people_host keeps those alive.
 --
 -- What they do by themselves follows the story too: Strelok leaves the roof once he has
 -- been spoken to. So their logic reads the journals of the players whose they are.
@@ -17,7 +16,6 @@ local KEY = "s3_story_squads"
 local PERIOD = 500   -- ms between two looks of one person at the story
 
 local owners = {}    -- squad id -> { section, players = { identity -> true } }
-local precious = {}  -- info portion of a death -> true when it fails a task
 local named = {}     -- name -> { squad id -> true }
 local people = {}    -- id of somebody in such a squad -> squad id
 local creating       -- the player whose task is creating a squad right now
@@ -98,46 +96,6 @@ function remove(player, params, original)
     original(db.actor, db.actor, params)
 end
 
-local function player_of(id)
-    local players = XrrPlayers()
-    for i = 1, players:GetPeerCount() do
-        if players:GetPeerLocalIdAt(i) == id then return players:GetPeerNetidAt(i) end
-    end
-end
-
--- Whether nobody outside the player's squad has a share in it.
-local function is_own(one, player)
-    local squad = { [player] = true }
-    for _, mate in ipairs(s3_squad_host.mates(player)) do squad[mate] = true end
-    for owner in pairs(one.players) do
-        if not squad[owner] then return false end
-    end
-    return true
-end
-
-function may_hurt(player, squad)
-    local one = record(squad)
-    local death = one and ini_sys:r_string_ex(one.section, "on_death") or ""
-    return not precious[death:match("%+([%w_]+)") or ""] or is_own(one, player)
-end
-
-local function on_before_hit(npc, hit, _, flags)
-    local squad = next(owners) and get_object_squad(npc)
-    local shooter = squad and hit.draftsman and player_of(hit.draftsman:id())
-    if shooter and not may_hurt(shooter, squad) then flags.ret_value = false end
-end
-
-local function find_precious()
-    local ini = task_manager.task_ini
-    ini:section_for_each(function(id)
-        for i = 0, 9 do
-            for info in (ini:r_string_ex(id, "condlist_" .. i) or ""):gmatch("{%+([%w_]+)[^}]*}%s*fail") do
-                precious[info] = true
-            end
-        end
-    end)
-end
-
 -- Whose story this person is in, or nil: a game object, a server object or neither.
 function players_with(one)
     local id = one and one.id
@@ -149,7 +107,7 @@ function players_with(one)
 end
 
 local asks = {}  -- condition list -> whether it asks for progress
-local function asks_for_progress(list)
+function asks_for_progress(list)
     if asks[list] == nil then
         asks[list] = false
         for _, entry in ipairs(list) do
@@ -201,7 +159,6 @@ local function follow_story()
 end
 
 function install()
-    find_precious()
     share_names()
     follow_story()
     local class = sim_squad_scripted.sim_squad_scripted
@@ -237,7 +194,6 @@ function start()
             people[member.id] = squad.id
         end
     end)
-    RegisterScriptCallback("npc_on_before_hit", on_before_hit)
     RegisterScriptCallback("save_state", function(m_data)
         for id in pairs(owners) do
             local squad = alife_object(id)

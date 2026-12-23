@@ -73,10 +73,10 @@ def count(section):
     end)()""", GARBAGE))
 
 
-def may_hurt(client, name):
-    """What our own guard says. GAMMA has more rules about friends and armour."""
-    return lab.lua(f"s3_story_squads_host.may_hurt('{netid(TRAVELLER if client is first else PARTNER)}', "
-                   f"get_story_squad('{name}'))", GARBAGE) == "true"
+def lives(name):
+    """Whether nothing can hurt this one."""
+    return lab.lua(f"(function() local one = level.object_by_id(get_story_squad('{name}'):commander_id()) "
+                   f"return one and one:invulnerable() end)()", GARBAGE) == "true"
 
 
 def beat(client, name):
@@ -100,24 +100,23 @@ protect(second)  # whoever is shot at shoots back, and this is not about that
 require(not knows(first) and not knows(second), "needs new characters")
 effect(first, "create_squad", ENEMY, CAMP_OF_ENEMY)
 effect(first, "create_squad", GUIDE + "_squad", CAMP_OF_GUIDE)
-require(not shoot(second, GUIDE, 0.2), "a stranger hurt somebody whom the story needs")
+shoot(second, GUIDE, 100)
+require(lives(GUIDE) and member(GUIDE)[1] == 1, "a stranger hurt somebody whom the story needs")
 beat(second, ENEMY)
 wait_for(lambda: knows(first), "the owner on Cordon to hear of it", 30)
 require(not knows(second), "the stranger got a step of somebody else's story")
 first.send("cross", GARBAGE)
 require(first.result()["map"] == GARBAGE, "wrong map")
-require(may_hurt(first, GUIDE), "the owner cannot hurt their own guide")
 protect(first)
 
 # The other squad comes to the same step: one guide for both, and a new enemy.
 effect(second, "create_squad", GUIDE + "_squad", CAMP_OF_GUIDE)
 effect(second, "create_squad", ENEMY, CAMP_OF_ENEMY)
 require(count(GUIDE + "_squad") == 1, "two guides with one name")
-require(not may_hurt(first, GUIDE) and not may_hurt(second, GUIDE), "one squad can ruin the story of both")
 effect(first, "remove_squad", GUIDE)
 time.sleep(3)
 require(member(GUIDE), "the guide left before the second squad was done")
-require(may_hurt(second, GUIDE) and not may_hurt(first, GUIDE), "the guide belongs to the second squad now")
+require(lives(GUIDE), "the guide of the second squad can die")
 effect(second, "remove_squad", GUIDE)
 wait_for(lambda: not member(GUIDE), "the guide to leave", 20)
 require(member(ENEMY), "no enemy for the second squad")
