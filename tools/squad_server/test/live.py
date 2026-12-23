@@ -23,7 +23,7 @@ import traceback
 
 import run_online
 from run_online import CORDON, HERE, PARTNER, TRAVELLER, OnlineLab, publish, require, wait_for
-from walk import Walk, press, protect
+import walk
 
 sys.path.insert(0, str(HERE.parent))
 import provision
@@ -128,8 +128,9 @@ def obey(lab, action, text, name):
         lab.reload("new" in text, "clients" in text)
     elif action == "run":
         lab.all_alive()
+        importlib.reload(walk)  # a longer walk often needs a new step
         space = {**vars(run_online), "lab": lab, "first": lab.first, "second": lab.second,
-                 "Walk": Walk, "protect": protect, "press": press,
+                 "Walk": walk.Walk, "protect": walk.protect, "press": walk.press,
                  "learned": learned, "knows_road": knows_road, "__name__": "check"}
         exec(compile(text, name, "exec"), space)
 

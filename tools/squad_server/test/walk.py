@@ -5,7 +5,7 @@ steps follow each other across maps, and not that every phrase is offered.
 """
 import time
 
-from travel.common import require, wait_for
+from travel.common import WaitTimeout, require, wait_for
 from travel.host import publish
 
 # level x y z of a person or a smart, as the process of this map knows it
@@ -14,6 +14,11 @@ PLACE = """(function()
     if not one then return 'none' end
     local level_id, p = game_graph():vertex(one.m_game_vertex_id):level_id(), one.position
     return alife():level_name(level_id) .. ' ' .. p.x .. ' ' .. p.y .. ' ' .. p.z
+end)()"""
+# Somebody with this name, or who leads the squad that has it
+PERSON = """(function()
+    local squad = get_story_squad('{0}')
+    return get_story_object('{0}') or squad and level.object_by_id(squad:commander_id())
 end)()"""
 ITEM = """(function()
     for i = 1, 65534 do
@@ -45,7 +50,8 @@ end)()"""
 # Everybody of a squad that a task created, as if somebody had beaten them. -> how many it had
 FELL = """(function()
     local squad, all = get_story_squad('{0}'), {{}}
-    for one in (squad and squad.squad_members or function() end)(squad) do all[#all + 1] = one.id end
+    if not squad then return 0 end
+    for one in squad:squad_members() do all[#all + 1] = one.id end
     for _, id in ipairs(all) do
         local one = level.object_by_id(id)
         if one and one:alive() then one:kill(one) end
@@ -82,8 +88,10 @@ SHIELD = """do
             end
             return false
         end
-        RegisterScriptCallback('actor_on_update', function()  -- anomalies and radiation around
-            if s3_shield == 'on' then db.actor.health, db.actor.radiation = 1, -1 end
+        RegisterScriptCallback('actor_on_update', function()  -- anomalies, radiation and controllers around
+            if s3_shield ~= 'on' then return end
+            db.actor.health, db.actor.radiation = 1, -1
+            arszi_psy.set_psy_health(1)
         end)
     end
     rawset(_G, 's3_shield', '{0}')
@@ -135,16 +143,26 @@ class Walk:
         require(len(place) == 4, f"nobody knows {name}")
         self.visit(*place)
 
+    def enter(self, zone):
+        """Into a zone of this map."""
+        self.client.lua(f"db.actor:set_actor_position(db.zone_by_name['{zone}']:position())")
+
     def talk(self, name, infos=(), actions=()):
         """Opens the talk window with this person and does what the chosen phrases do. A client's
-        task reaches the server only while that window is open."""
-        wait_for(lambda: self.server("get_story_object('{0}') ~= nil", name) == "true", f"{name} to appear", 30)
-        x, y, z, section = self.server("(function() local one = get_story_object('{0}') local p = one:position() "
+        task reaches the server only while that window is open. An action may name s3_partner."""
+        wait_for(lambda: self.server(PERSON + " ~= nil", name) == "true", f"{name} to appear", 30)
+        x, y, z, section = self.server("(function() local one = " + PERSON + " local p = one:position() "
                                        "return p.x .. ' ' .. p.y .. ' ' .. p.z .. ' ' .. one:section() end)()", name).split()
         self.client.lua(STEP_UP.format(x, y, z))
-        ask = NEAR.format(section, "one:alive()", "db.actor:run_talk_dialog(found, false)")
+        ask = NEAR.format(section, "one:alive()", "rawset(_G, 's3_partner', found) db.actor:run_talk_dialog(found, false)")
         wait_for(lambda: self.client.lua(ask) == "true", f"the client to see {name}", 20)
-        wait_for(lambda: self.client.lua("db.actor:is_talking()") == "true", "the talk window", 20)
+        for _ in range(5):  # the server refuses until it knows that this player stands here now
+            try:
+                wait_for(lambda: self.client.lua("db.actor:is_talking()") == "true", "the talk window", 4)
+                break
+            except WaitTimeout:
+                self.client.lua(ask)
+        require(self.client.lua("db.actor:is_talking()") == "true", f"{name} does not talk")
         for info in infos:
             self.client.lua(f"db.actor:give_info_portion('{info}')")
         for action in actions:
@@ -181,4 +199,7 @@ class Walk:
         """Waits for this task, leading to this target."""
         def found():
             return next((one for one in self.journal() if one.startswith(name + " ") and target in one), None)
-        print(wait_for(found, f"{name} {target}; the journal is {self.journal()}", 30), flush=True)
+        try:
+            print(wait_for(found, f"{name} {target}", 30), flush=True)
+        except WaitTimeout as late:
+            raise WaitTimeout(f"{late}; the journal is {self.journal()}") from None

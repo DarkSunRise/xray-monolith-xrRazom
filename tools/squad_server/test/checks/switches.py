@@ -1,5 +1,6 @@
 """Two strangers press the same switches of the story, those of the Brain Scorcher and of X16. What a
-switch does is the step of whoever pressed it, and the other can still press it.
+switch does is the step of whoever pressed it, and the other can still press it. The countdown in the
+bunker of the Scorcher runs for each until they have switched it off.
 
 Needs new characters."""
 # On the floor below each switch.
@@ -12,6 +13,12 @@ PLACES = {SWITCHES[1]: (-47.1, 3.4, -3.9), SWITCHES[2]: (-52.3, -4.0, -18.6), MA
 
 def knows(client, info):
     return client.lua(f"db.actor:has_info('{info}')") == "true"
+
+
+def countdown(client):
+    """What the player's screen shows, in ms."""
+    text = client.lua("tostring(modxml_s3_zones.countdown())")
+    return None if text == "nil" else float(text)
 
 
 def both_to(place):
@@ -37,7 +44,16 @@ for client in (first, second):
     Walk(lab, client).give("good_psy_helmet")  # whoever enters the depth of X16 without it dies at once
 had = [carried(client) for client in (first, second)]
 both_to(BUNKER)
+for client in (first, second):
+    client.lua("db.actor:set_actor_position(db.zone_by_name['x10_timer_restrictor']:position())")
+    wait_for(lambda: countdown(client), "the countdown on the screen", 15)
+began = countdown(second)
+for client in (first, second):
+    client.lua("db.actor:set_actor_position(vector():set(%s, %s, %s))" % BUNKER[1:])
 first_alone(SCORCHER, "bar_deactivate_radar_done")
+wait_for(lambda: countdown(first) is None, "the end of the first player's countdown", 10)
+time.sleep(1)
+require(began - 60000 < (countdown(second) or 0) < began - 2000, f"from {began} the other's came to {countdown(second)}")
 press(second, SCORCHER)
 wait_for(lambda: knows(second, "bar_deactivate_radar_done"), "the second player's turn", 20)
 print("Each has switched the Brain Scorcher off", flush=True)

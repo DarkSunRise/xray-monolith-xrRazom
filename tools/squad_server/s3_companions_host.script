@@ -85,8 +85,9 @@ local function settle(one, avatar)
         local squad = alife_object(one.squads[i])
         local npc = squad and level.object_by_id(squad:commander_id())
         if npc and db.storage[npc:id()] then
-            local position = avatar:position()
-            TeleportSquad(squad, position, level.vertex_id(position), avatar:game_vertex_id())
+            -- TeleportSquad would take them out of the world for a moment, and they come back
+            -- to where they were.
+            squad:set_squad_position(avatar:position())
             axr_companions.add_special_squad(squad)
         end
         if npc or not squad then table.remove(one.squads, i) end
