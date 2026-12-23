@@ -320,6 +320,7 @@ void IGame_Persistent::destroy_particles(bool all_particles)
 	if (all_particles)
 	{
 		ps_active.clear();
+		ps_active_deffer.clear(); // they would join ps_active in the next frame, without a level to collide with
 	}
 	else
 	{
@@ -329,6 +330,7 @@ void IGame_Persistent::destroy_particles(bool all_particles)
 		};
 
 		ps_active.erase(std::remove_if(ps_active.begin(), ps_active.end(), eraseFunc), ps_active.end());
+		ps_active_deffer.erase(std::remove_if(ps_active_deffer.begin(), ps_active_deffer.end(), eraseFunc), ps_active_deffer.end());
 	}
 
 	VERIFY(ps_needtoplay.empty() && (!all_particles || ps_active.empty()));

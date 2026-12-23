@@ -119,6 +119,7 @@ Correct with no co-op at all; each is portable to upstream as-is.
 | X44 | A DXML search took the attributes of every element apart, twice, before it looked at the name. The 112 searches of one GAMMA mod made `ui\map_spots_16.xml` take 1.7 s at every load of scripts. The name is now compared first | `findElement`, `checkElement` (`gamedata/scripts/dxml_core.script`) |
 | X45 | Taken early from Modded Exes `dev` (#979, #980), the next release makes both disappear here: `alife():register()` freed an object that was registered already, and a fault inside a script call removed the scripts of an object without a line in the log | `reprocess_spawn` (`xrGame/alife_simulator_script.cpp`), `log_fault` (`xrGame/script_binder.cpp`) |
 | X46 | A person who left the world while somebody talked, traded or looked through them stayed in the window as a dangling pointer: the next frame ended in a pure virtual call. The window now closes with them, and a talk also with the player | `CInventoryOwner::net_Destroy` (`InventoryOwner.cpp`), `CUIGameSP::CloseWindowsAbout` (`UIGameSP.cpp`) |
+| X47 | A particle effect started in the last frame of a level waited in a second list that nobody emptied. In the next frame it joined the active ones, and its thread asked a level that was gone for collisions. Seen once on a server that was stopping | `IGame_Persistent::destroy_particles` (`xrEngine/IGame_Persistent.cpp`) |
 
 ## Owed
 
