@@ -1,0 +1,141 @@
+-- People of a story who go along with a player: Rogue on the road to Pripyat, Strelok
+-- and Stitch on the way to the power plant. In GAMMA they change the map together
+-- with their player. Here every map is a world of its own, so such a squad leaves this
+-- one and appears next to the player in the other. On the way it lies in the
+-- character's record, as the tasks do.
+--
+-- Whoever has called them leads them. When the story of somebody else needs the same
+-- person, one stays here for them.
+--
+-- Health and things do not travel. Companions whom a player has hired stay on their map.
+local KEY = "s3_companions"
+local leaders = {}  -- squad id -> { section, player }
+local coming = {}   -- { player, nick, sections, squads }
+local next_look = 0
+
+local function squad_of(id, one)
+    local squad = alife_object(id)  -- numbers are used again
+    return squad and squad:clsid() == clsid.online_offline_group_s and squad:section_name() == one.section and squad or nil
+end
+
+local function name_of(section)
+    return ini_sys:r_string_ex(section, "story_id")
+end
+
+-- The player leaves for another map. The record is saved right after this.
+function depart(player, nick)
+    local words = {}
+    for section in (XrrPlayers():GetPeerVarOf(nick, KEY) or ""):gmatch("%S+") do words[#words + 1] = section end
+    for i = #coming, 1, -1 do
+        if coming[i].player == player then table.remove(coming, i) end
+    end
+    for id, one in pairs(leaders) do
+        local squad = one.player == player and squad_of(id, one)
+        if squad and axr_companions.companion_squads[id] and axr_companions.companion_squad_can_teleport(squad) then
+            words[#words + 1] = one.section
+            leaders[id] = nil
+            s3_player_host.within(player, xr_effects.remove_squad, db.actor, db.actor, { name_of(one.section) })
+            if squad_of(id, one) then axr_companions.dismiss_special_squad(squad) end
+        end
+    end
+    XrrPlayers():SetPeerVarOf(nick, KEY, table.concat(words, " "))
+    if #words > 0 then log("[s3server] companions left with their player: " .. table.concat(words, " ")) end
+end
+
+-- Called while a player enters. The rest waits until the player stands on the map.
+function arrive(player, nick)
+    local text = XrrPlayers():GetPeerVarOf(nick, KEY) or ""
+    if text == "" then return end
+    local sections = {}
+    for section in text:gmatch("%S+") do
+        if ini_sys:section_exist(section) and name_of(section) then sections[#sections + 1] = section end
+    end
+    coming[#coming + 1] = { player = player, nick = nick, sections = sections }
+end
+
+local function nearest_smart(position)
+    local best, least
+    for _, smart in pairs(SIMBOARD.smarts_by_names) do
+        local away = simulation_objects.is_on_the_actor_level(smart) and smart.position:distance_to_sqr(position)
+        if away and (not least or away < least) then best, least = smart, away end
+    end
+    return best
+end
+
+-- Somebody whom another player leads here stays with that player.
+local function appear(one, avatar)
+    local place = alife_object(avatar:id())
+    local smart = nearest_smart(place.position)
+    one.squads = {}
+    for _, section in ipairs(one.sections) do
+        xr_effects.create_squad(db.actor, db.actor, { section, smart:name() })
+        local squad = get_story_squad(name_of(section))
+        if squad and not (leaders[squad.id] and squad_of(squad.id, leaders[squad.id])) then
+            one.squads[#one.squads + 1] = squad.id
+        end
+    end
+    XrrPlayers():SetPeerVarOf(one.nick, KEY, "")
+    log("[s3server] companions came with their player: " .. table.concat(one.sections, " "))
+end
+
+-- They come and follow as soon as they are in the world, before that the game puts them into the
+-- camp. Whether nothing is left to do.
+local function settle(one, avatar)
+    for i = #one.squads, 1, -1 do
+        local squad = alife_object(one.squads[i])
+        local npc = squad and level.object_by_id(squad:commander_id())
+        if npc and db.storage[npc:id()] then
+            local position = avatar:position()
+            TeleportSquad(squad, position, level.vertex_id(position), avatar:game_vertex_id())
+            axr_companions.add_special_squad(squad)
+        end
+        if npc or not squad then table.remove(one.squads, i) end
+    end
+    return #one.squads == 0
+end
+
+local function look()
+    if time_global() < next_look or #coming == 0 then return end
+    next_look = time_global() + 500
+    for i = #coming, 1, -1 do
+        local one, players = coming[i], XrrPlayers()
+        local id = players:PeerAvatarId(one.player)
+        local avatar = id ~= -1 and level.object_by_id(id)
+        if avatar and avatar:alive() then
+            s3_player_host.within(one.player, function()
+                if not one.squads then appear(one, avatar) end
+                if settle(one, avatar) then table.remove(coming, i) end
+            end)
+        end
+    end
+end
+
+function install()
+    local add, dismiss = axr_companions.add_special_squad, axr_companions.dismiss_special_squad
+    function axr_companions.add_special_squad(squad, ...)
+        add(squad, ...)
+        local player = s3_player_host.id()
+        if not squad or player == s3_player_host.NOBODY or not name_of(squad:section_name()) then return end
+        leaders[squad.id] = { section = squad:section_name(), player = player }
+        -- The co-op would let them follow the server's own actor. This is the player's order to follow.
+        xrr_use_intent.dispatch("xrr_comp", squad:commander_id(), 0, "set|set_companion_to_follow_state", player)
+    end
+    function axr_companions.dismiss_special_squad(squad)
+        if squad then leaders[squad.id] = nil end
+        return dismiss(squad)
+    end
+end
+
+function ready()
+    leaders = alife_storage_manager.get_state()[KEY] or {}
+end
+
+function start()
+    RegisterScriptCallback("actor_on_update", look)
+    RegisterScriptCallback("save_state", function(m_data)
+        for id, one in pairs(leaders) do
+            if not squad_of(id, one) then leaders[id] = nil end
+        end
+        m_data[KEY] = leaders
+    end)
+end

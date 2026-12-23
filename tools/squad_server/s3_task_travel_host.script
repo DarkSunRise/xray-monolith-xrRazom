@@ -63,6 +63,7 @@ end
 
 -- Called by the engine while a player enters, before the player gets the journal.
 function arrive(player, nick)
+    s3_companions_host.arrive(player, nick)
     local text = XrrPlayers():GetPeerVarOf(nick, KEY) or ""
     if text == "" then return end
     XrrPlayers():SetPeerVarOf(nick, KEY, "")
