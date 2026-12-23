@@ -28,7 +28,7 @@ WORLDS = {
                    "daily", "hired", "close_up"],
     "lab-full": ["switches", "story_mode", "story_task", "story_squads", "companions", "pvp", "underground", "zones"],
 }
-BAD = re.compile(r"LUA error|FATAL ERROR|!\[s3server\]|stack trace")
+BAD = re.compile(r"LUA error|FATAL ERROR|^! \[[\d:.]+\] +\[s3|stack trace")
 
 
 def live(*args, out):

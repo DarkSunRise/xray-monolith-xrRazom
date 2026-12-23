@@ -8,6 +8,14 @@ import time
 from travel.common import WaitTimeout, require, wait_for
 from travel.host import publish
 
+FOR_PLAYER = """(function()
+    for i = 1, XrrPlayers():GetPeerCount() do
+        if XrrPlayers():GetPeerNicknameAt(i) == '{0}' then
+            return s3_player_host.within(XrrPlayers():GetPeerNetidAt(i), function() return {1} end)
+        end
+    end
+    error('{0} is not here')
+end)()"""
 # level x y z of a person or a smart, as the process of this map knows it
 PLACE = """(function()
     local one = get_story_se_object('{0}') or SIMBOARD.smarts_by_names['{0}']
@@ -57,6 +65,19 @@ FELL = """(function()
         if one and one:alive() then one:kill(one) end
     end
     return #all
+end)()"""
+DEFEND = """(function()
+    local one = """ + PERSON + """
+    local foe = one and one:best_enemy()
+    if foe and foe:alive() and foe:position():distance_to(one:position()) < 60 then foe:kill(foe) end
+    if not one then return 99 end
+    local at, best, least = one:position()
+    for vertex in pairs(level.get_nearby_vertices(at, 8)) do  -- not on top of them, that throws them off their way
+        local place = level.vertex_position(vertex)
+        local miss = math.abs(place:distance_to(at) - 5) + math.abs(place.y - at.y)
+        if not least or miss < least then best, least = place, miss end
+    end
+    return s3_player_host.distance(at) .. (best and ' ' .. best.x .. ' ' .. best.y .. ' ' .. best.z or '')
 end)()"""
 # To the free place around a person that is nearest to an arm's length.
 STEP_UP = """do
@@ -123,7 +144,8 @@ class Walk:
         return self.client.do("observe")["map"]
 
     def server(self, code, *values):
-        return self.lab.lua(code.format(*values), self.level())
+        """The world as the server sees it for this player: Strelok is not the same for everybody."""
+        return self.lab.lua(FOR_PLAYER.format(self.client.nickname, code.format(*values)), self.level())
 
     def move(self, x, y, z):
         self.client.lua(f"db.actor:set_actor_position(vector():set({x}, {y}, {z}))")
@@ -145,7 +167,26 @@ class Walk:
 
     def enter(self, zone):
         """Into a zone of this map."""
+        wait_for(lambda: self.client.lua(f"db.zone_by_name['{zone}'] ~= nil") == "true", f"the zone {zone}", 20)
         self.client.lua(f"db.actor:set_actor_position(db.zone_by_name['{zone}']:position())")
+
+    def escort(self, name, info, seconds):
+        """This person walks somewhere, and the player along with them: left alone they turn back. Whoever
+        attacks them on the way falls, as if the player shot."""
+        def there():
+            away, *place = map(float, self.server(DEFEND, name).split())
+            if away > 30:
+                self.move(*place) if place else self.go(name)
+            return self.server(f"has_alife_info('{info}')") == "true"
+        wait_for(there, f"{name} to bring {info}", seconds, 2)
+
+    def spoken_to(self, name):
+        """This person starts the talk when a player comes near, and may still be on the way to their place."""
+        def speaks():
+            if self.client.lua("db.actor:is_talking()") == "true":
+                return True
+            self.go(name)
+        wait_for(speaks, f"{name} to speak first", 90, 4)
 
     def talk(self, name, infos=(), actions=()):
         """Opens the talk window with this person and does what the chosen phrases do. A client's
@@ -163,10 +204,8 @@ class Walk:
             except WaitTimeout:
                 self.client.lua(ask)
         require(self.client.lua("db.actor:is_talking()") == "true", f"{name} does not talk")
-        for info in infos:
-            self.client.lua(f"db.actor:give_info_portion('{info}')")
-        for action in actions:
-            self.client.lua(action)
+        # In one go, as a phrase does it: what an earlier step sets off must not come between.
+        self.client.lua(" ".join([f"db.actor:give_info_portion('{info}')" for info in infos] + list(actions)))
         time.sleep(1)
         self.client.lua("db.actor:stop_talk()")
 
@@ -177,7 +216,11 @@ class Walk:
         self.move(*place)
         take = NEAR.format(section, "true", "db.actor:take_item(found)")
         wait_for(lambda: self.client.lua(take) == "true", f"{section} to lie there", 20)
-        self.has(section)
+        try:
+            self.has(section, 5)
+        except WaitTimeout:  # refused: after a jump the server has not brought it to life yet
+            self.client.lua(take)
+            self.has(section)
 
     def beat(self, squad):
         """Whoever a task wants dead. The fight itself is not what a walk is about."""
@@ -189,17 +232,17 @@ class Walk:
         self.client.lua(f"alife_create_item('{section}', db.actor)")
         self.has(section)
 
-    def has(self, section):
-        wait_for(lambda: self.client.lua(f"db.actor:object('{section}') ~= nil") == "true", section, 20)
+    def has(self, section, seconds=20):
+        wait_for(lambda: self.client.lua(f"db.actor:object('{section}') ~= nil") == "true", section, seconds)
 
     def journal(self):
         return self.client.lua(JOURNAL).split(";")
 
-    def task(self, name, target=""):
+    def task(self, name, target="", seconds=30):
         """Waits for this task, leading to this target."""
         def found():
             return next((one for one in self.journal() if one.startswith(name + " ") and target in one), None)
         try:
-            print(wait_for(found, f"{name} {target}", 30), flush=True)
+            print(wait_for(found, f"{name} {target}", seconds), flush=True)
         except WaitTimeout as late:
             raise WaitTimeout(f"{late}; the journal is {self.journal()}") from None

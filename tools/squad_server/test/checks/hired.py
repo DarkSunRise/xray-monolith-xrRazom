@@ -90,7 +90,19 @@ before = state(mine, TRAVELLER, CORDON)
 print("before", before)
 require(before[4] == TRAVELLER.lower() and before[5] == "86400", "not hired by the first player")
 first.send("cross", GARBAGE)
-wait_for(lambda: lab.lua(HIRED, GARBAGE), "the companion on the next map", 90)
+left = float(before[2])  # companions heal themselves while the next map opens
+
+
+def has_left():
+    global left
+    seen = state(mine, TRAVELLER, CORDON)
+    if seen != ["none"]:
+        left = float(seen[2])
+    return seen == ["none"]
+
+
+wait_for(has_left, "the companion to leave", 90)
+wait_for(lambda: lab.lua(HIRED, GARBAGE), "the companion on the next map", 30)
 new, = lab.lua(HIRED, GARBAGE).split()
 health = float(state(new, TRAVELLER, GARBAGE)[2])  # at once, for companions heal themselves in half a minute
 require(first.result()["map"] == GARBAGE, "wrong map")
@@ -98,7 +110,7 @@ time.sleep(3)
 after = state(new, TRAVELLER, GARBAGE)
 print("after ", after)
 require(after[:2] == before[:2] and after[3:6] == before[3:6], "somebody else has come")
-require(abs(health - float(before[2])) < 0.2, f"another health: {before[2]}, then {health}")
+require(left < 0.9 and abs(health - left) < 0.2, f"another health: {left}, then {health}")
 wait_for(lambda: int(state(new, TRAVELLER, GARBAGE)[6]) < 12, "the companion next to the player", 30)
 require(lab.lua(HIRED, CORDON).split() == [theirs], "the wrong people stay on the first map")
 wait_for(lambda: first.lua(f"level.object_by_id({new}):character_name()") == before[0], "the client to see the same person", 20)

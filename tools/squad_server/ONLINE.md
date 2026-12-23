@@ -79,7 +79,7 @@ A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in 
 
 - **A client is trusted** with its inventory, health and hits, as in the co-op. The server checks who somebody is and where they may go, not whether they cheat. Play with people you know.
 - A player on the same map as many others receives 20 to 80 KiB per second. Sixty in one village need about 40 Mbit/s of upload from the server, spread over maps about 12.
-- **Tasks stay on the map where they were taken**, and so do their journals. Every map simulates a Zone of its own, so the NPC that a task points to on another map does not exist there. The server therefore picks targets on the same map and does not offer deliveries to other maps. Story tasks with a fixed place on another map cannot be finished yet.
+- **Generated tasks stay on the map where they were taken.** Every map simulates a Zone of its own, so the server picks targets on the same map and does not offer deliveries to other maps. [Story tasks go with their player](ARCHITECTURE.md#a-task-that-leads-to-another-map).
 - **Undergrounds and laboratories are open but hardly tried.** Two clients went down to the Agroprom underground and up again. Nobody has played through a laboratory.
 - **NPCs of the northern factions** disappear from the south, as in GAMMA, also when a player belongs to such a faction. The stock of traders does not depend on who buys.
 - A map knows at most 256 characters, including those that are offline there.
@@ -135,7 +135,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `close_up` | The camera of a player who walks into a stalker, another player or a mutant does not jump |
 | `underground` | A learnt road, a door down and one up |
 
-[stories](test/stories) are longer: a story of GAMMA walked from map to map with [walk.py](test/walk.py). They need the world of all 33 maps.
+[stories](test/stories) are longer: Living Legend, Mortal Sin and Operation Afterglow for a loner, walked from map to map with [walk.py](test/walk.py), 10 to 12 minutes each and in this order. The walker says what the phrases say and goes where the tasks point. It does not fight: whoever a task wants dead falls by itself. They need the world of all 33 maps.
 
 A check brings both players back to Cordon by itself, so the order does not matter. The ones about learning work once per character, then need `reload ROOT --new`.
 
