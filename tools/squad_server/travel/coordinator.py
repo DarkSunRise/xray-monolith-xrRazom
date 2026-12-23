@@ -115,6 +115,8 @@ class Coordinator:
         self.store, self.capacity, self.clock = store, capacity, clock
         self.hosts = {}
         self.leaving = []
+        # Heard from the maps, which say it once. It stays here until it is done, whatever fails.
+        self.asked, self.changes, self.told = [], [], []
         self.squads = {one.netid: one.squad for one in store.squads()}
 
     def attach(self, host: Host):
@@ -126,8 +128,7 @@ class Coordinator:
         self.reconcile(host)
         self.open_gates(host)
         self.hosts[host.level] = host
-        if self.squads:
-            host.share_squads(self.store.squads())
+        host.share_squads(self.store.squads())  # also none: its save can remember a squad that has ended
 
     def reconcile(self, host: Host):
         """Make the last save of this map and the database agree on who is here.
@@ -178,33 +179,39 @@ class Coordinator:
         # Until there are no more. A squadmate can ask while the first one is
         # being granted, and must be known before anybody moves.
         for _ in range(3):  # nor keep the others waiting
-            asked = [(source, trip) for source in self.hosts.values() if source.alive()
-                     for trip in source.departures()]
-            if not asked:
+            for source in self.hosts.values():
+                if source.alive():
+                    self.asked += [(source, trip) for trip in source.departures()]
+            if not self.asked:
                 break
-            for source, trip in asked:
-                self._request(source, trip)
+            while self.asked:
+                source, trip = self.asked.pop(0)
+                if source.alive():
+                    self._request(source, trip)
         for one in list(self.leaving):
             self._follow(one)
         party = self._ready_party()
         return self._cross(party) if party else None
 
     def _change_squads(self):
-        requests = [one for host in self.hosts.values() if host.alive() for one in host.squad_requests()]
-        for one in requests:
+        for host in self.hosts.values():
+            if host.alive():
+                self.changes += host.squad_requests()
+        if not self.changes:
+            return
+        for one in self.changes:  # asking twice for the same does no harm
             if one.leader:
                 result = self.store.join_squad(*one, SQUAD_LIMIT)
             else:
                 result = self.store.leave_squad(one.netid)
             print("squad change:", result)
-        if not requests:
-            return
         # Also after a refusal. It is how the server learns that nothing changed.
         members = self.store.squads()
         self.squads = {one.netid: one.squad for one in members}
         for host in self.hosts.values():
             if host.alive():
                 host.share_squads(members)
+        self.changes = []
 
     def _pass_news(self):
         """Nobody has to know who is where: a map asks for whoever arrives and for
@@ -212,13 +219,17 @@ class Coordinator:
         running = [host for host in self.hosts.values() if host.alive()]
         fresh = []
         for host in running:
-            for to, words in host.news():
-                verb, *rest = words.split()
-                errand = isinstance(to, str)
-                if verb != "want":
-                    fresh.append((self.store.add_errand if errand else self.store.add_news)(to, words))
-                elif waiting := self.store.errands(to, rest[0]) if errand else self.store.news(to):
+            self.told += [(host, *one) for one in host.news()]
+        while self.told:
+            host, to, words = self.told[0]
+            verb, *rest = words.split()
+            errand = isinstance(to, str)
+            if verb != "want":
+                fresh.append((self.store.add_errand if errand else self.store.add_news)(to, words))
+            elif waiting := self.store.errands(to, rest[0]) if errand else self.store.news(to):
+                if host.alive():
                     host.share_news(waiting)
+            self.told.pop(0)
         for host in running if fresh else ():
             host.share_news(fresh)
 

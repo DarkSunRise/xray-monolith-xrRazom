@@ -205,6 +205,19 @@ class DatabaseTests(unittest.TestCase):
         with mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("docker", 1)):
             self.assertRaises(DatabaseLost, Database("x").docker, "ps")
 
+    def test_unfinished_backup_does_not_take_the_place_of_a_good_one(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder, database = Path(name), Database("x")
+            good = folder / "characters-20260101-000000.dump"
+            good.touch()
+            with mock.patch.object(database, "docker", side_effect=DatabaseLost("gone")):
+                self.assertRaises(DatabaseLost, database.backup, folder, 1)
+            self.assertEqual(list(folder.glob("*.dump")), [good])
+            with mock.patch.object(database, "docker"):
+                database.backup(folder, 1)
+            self.assertEqual(len(list(folder.iterdir())), 1)
+            self.assertFalse(good.exists())
+
 
 class FakeHost:
     """The engine's admission gate, reduced to what the coordinator can see."""
@@ -404,6 +417,20 @@ class CoordinatorTests(unittest.TestCase):
         self.coordinator.poll()
         self.assertEqual(self.cordon.squads, {"Bob": 7})
         self.assertEqual(self.where(), ({"Bob"}, {"Alice", "Carol"}))
+
+    def test_map_forgets_a_squad_that_ended_while_it_slept(self):
+        self.assertEqual(self.garbage.squads, {})
+
+    def test_what_a_player_asked_survives_a_lost_database(self):
+        self.cordon.squad_changes.append(SquadRequest(8, "Bob", 7, "Alice"))
+        self.cordon.told.append((9, "road agr agr_u"))
+        with mock.patch.object(self.store, "join_squad", side_effect=DatabaseLost("gone")):
+            self.assertRaises(DatabaseLost, self.coordinator.poll)
+        with mock.patch.object(self.store, "add_news", side_effect=DatabaseLost("gone")):
+            self.assertRaises(DatabaseLost, self.coordinator.poll)
+        self.coordinator.poll()
+        self.assertEqual(self.garbage.squads, {"Alice": 7, "Bob": 7})
+        self.assertEqual(self.garbage.heard, [News(1, 9, "road agr agr_u")])
 
     def test_news_waits_until_a_saved_character_has_heard_it(self):
         self.cordon.told.append((9, "road agr agr_u"))

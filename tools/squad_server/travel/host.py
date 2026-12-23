@@ -9,6 +9,8 @@ from .common import WaitTimeout, insist, require, wait_for
 from .roster import parse_roster
 
 WORLD = "s3_world"
+# Everybody at an exit or a door waits for a map that does not answer, and they have 170 s.
+TAKE_SECONDS, ANSWER_SECONDS = 30, 45
 
 
 class Refused(RuntimeError):
@@ -79,7 +81,7 @@ class Host:
                 self._lines += fresh[0].decode("ascii").replace("\r", "").split("\n")
         return self._lines
 
-    def expect(self, event, offset=0, timeout=90, refusal=None):
+    def expect(self, event, offset=0, timeout=ANSWER_SECONDS, refusal=None):
         def received():
             lines = self.events()[offset:]
             if refusal and refusal in lines:
@@ -108,7 +110,7 @@ class Host:
         before = len(self.events())
         publish(path, command.encode("ascii"))
         # The server also saves by itself. Only what it says after taking the command is the answer.
-        until = time.monotonic() + 90
+        until = time.monotonic() + TAKE_SECONDS
         while self.alive():
             count = len(self.events())
             if not path.read_bytes():

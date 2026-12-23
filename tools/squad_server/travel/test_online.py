@@ -148,6 +148,20 @@ class OnlineTests(unittest.TestCase):
         self.assertFalse(self.server(CORDON).records)
         self.assertEqual(self.knock(GARBAGE), [(5, "open")])
 
+    def test_map_that_stops_answering_costs_nobody_a_trip(self):
+        self.settle_in(CORDON, record(), record(b"Bob", 8, ((41, item()),)))
+        self.knock(GARBAGE if self.state(GARBAGE) == "running" else CORDON)
+        cordon = self.server(CORDON)
+        self.world._start(self.world.maps[GARBAGE])
+        self.steps(2)
+        broken = self.server(GARBAGE)
+        cordon.trips += [Departure("Alice", 7, "1", GARBAGE), Departure("Bob", 8, "1", GARBAGE)]
+        with mock.patch.object(broken, "gate", side_effect=HostFailed(broken, "no answer")):
+            self.steps(1)
+        self.steps(4)
+        self.assertIsNot(self.server(GARBAGE), broken)
+        self.assertEqual(set(self.server(GARBAGE).records), {"Alice", "Bob"})
+
     def test_player_between_maps_waits_at_the_door(self):
         self.settle_in(CORDON, record())
         self.world._start(self.world.maps[GARBAGE])

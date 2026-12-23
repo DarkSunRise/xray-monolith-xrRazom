@@ -277,8 +277,13 @@ class World(Coordinator):
         if target and target.state != "running":
             self._start(target)
             self.trips.append((source, trip, self.clock() + TRIP_SECONDS))
-        else:
+            return
+        try:
             super()._request(source, trip)
+        except HostFailed as error:
+            if error.host is not source:  # it is started again, and the player still waits
+                self.trips.append((source, trip, self.clock() + TRIP_SECONDS))
+            raise
 
     def _trips(self):
         for one in list(self.trips):

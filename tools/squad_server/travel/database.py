@@ -69,6 +69,8 @@ class Database:
         require(version <= len(SCHEMAS), "this database belongs to a newer version of the server")
         for step in SCHEMAS[version:]:
             self.sql(step.read_text(encoding="utf-8"))
+        # A script that fails halfway ends with a COMMIT that undoes it, and psql calls that a success.
+        require(int(self.sql("SELECT number FROM s3.version;")) == len(SCHEMAS), "the database could not be updated")
 
     @staticmethod
     def _pump(session, answers):
@@ -98,9 +100,11 @@ class Database:
     def backup(self, folder: Path, keep=14):
         folder.mkdir(exist_ok=True)
         path = folder / time.strftime("characters-%Y%m%d-%H%M%S.dump")
-        with path.open("wb") as file:
+        part = folder / "unfinished.tmp"
+        with part.open("wb") as file:
             self.docker("exec", "-u", "postgres", self.name, "pg_dump", "-U", "postgres", "-Fc", "postgres",
                         stdout=file, timeout=300)
+        part.replace(path)
         for old in sorted(folder.glob("characters-*.dump"))[:-keep]:
             old.unlink()
 
