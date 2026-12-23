@@ -4,6 +4,38 @@
 
 local distance, near = s3_player_host.distance, s3_player_host.near
 
+local ARRIVAL = 15000  -- ms in which everybody around somebody new may appear
+local JUMP = 60        -- m in one look, which nobody walks
+
+-- GAMMA lets no squad appear right in front of the player. In its own world everybody near is there
+-- when the map has loaded, before that rule is asked. Here a player comes into a world that runs, and
+-- the camp around them would stay empty until they walk away. So they get the same first moment.
+local arrived = {}     -- player -> { at, position }
+local next_look = 0
+local function look()
+    local now, all, players = time_global(), {}, XrrPlayers()
+    if now < next_look then return end
+    next_look = now + 500
+    for i = 1, players:GetPeerCount() do
+        local body = level.object_by_id(players:GetPeerLocalIdAt(i))
+        if body then
+            local id, position = players:GetPeerNetidAt(i), body:position()
+            local before = arrived[id]
+            local jumped = not before or before.position:distance_to(position) > JUMP
+            all[id] = { at = jumped and now or before.at, position = vector():set(position) }
+        end
+    end
+    arrived = all
+end
+
+local function has_just_arrived(position)
+    local now = time_global()
+    for _, one in pairs(arrived) do
+        if now - one.at < ARRIVAL and one.position:distance_to(position) < alife():switch_distance() then return true end
+    end
+    return false
+end
+
 -- Squads appear away from every player.
 local function respawns()
     local smart = smart_terrain.se_smart_terrain
@@ -20,6 +52,11 @@ local function respawns()
     function squad:check_online_status()
         if self.online then return check(self) end
         near(self.position, check, self)
+        -- Nobody misses the monsters.
+        if self.forced_online_status == false and not (self.__lock or is_squad_monster[self.player_id])
+           and has_just_arrived(self.position) then
+            self.forced_online_status = nil
+        end
     end
 end
 
@@ -82,5 +119,6 @@ function start()
     level_environment.is_actor_immune = function() return true end
     -- The engine's own actor is not one of the players.
     xrr_patch_common.alive_players = xrr_patch_common.alive_proxies
+    RegisterScriptCallback("actor_on_update", look)
     RegisterScriptCallback("actor_on_first_update", install)
 end
