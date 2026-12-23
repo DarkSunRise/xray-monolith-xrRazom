@@ -56,6 +56,12 @@ struct XrrServerPose
 };
 void xrr_server_relay_pose(XrrUp& up, const XrrServerPose& sample, const xr_vector<u8>& relay);
 
+// Trust. False when no full client would send this, and the message is dropped.
+bool xrr_server_trusts(XrrMsgType type, pcstr name, const XrrUp& up);
+bool xrr_server_is_item(pcstr section);  // something that can lie in a bag
+// Client, automatic checks only: TYPE and the message's bytes in hex, to the server as they are.
+void xrr_client_test_send(pcstr args);
+
 // Squads. Without -s3_ingame everybody on the map is one party, as upstream has it.
 bool xrr_squad_shares(u64 first, u64 second);  // server: may one see the other's marks, pings and target
 // Whether one cannot hurt the other, wherever players may fight each other.

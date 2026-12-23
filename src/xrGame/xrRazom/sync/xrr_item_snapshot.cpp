@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "pch_script.h"
 #include "xrr_item_snapshot.h"
+#include "../server/xrr_server_hooks.h"
 #include "xrr_item_se_data.h"
 #include "xrr_world_rows.h"
 #include "xrr_entity_release.h"
@@ -672,6 +673,11 @@ CSE_Abstract* xrr_spawn_item_with_snapshot(CALifeSimulator* alife,
                                            u16 xrr_requested_id)
 {
     if (!alife) return nullptr;
+    if (xrr_server_mode() && !xrr_server_is_item(snap.section.c_str()))
+    {
+        Msg("![s3server] refused to create [%s]: not an item", snap.section.c_str());
+        return nullptr;
+    }
 
     CSE_ALifeDynamicObject* parent = (parent_id != ALife::_OBJECT_ID(-1))
         ? ai().alife().objects().object(parent_id, true)

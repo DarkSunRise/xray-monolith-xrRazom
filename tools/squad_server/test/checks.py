@@ -22,10 +22,11 @@ import lua_check
 BUILD = HERE.parents[3] / "build"
 # Neighbours leave the players where the next one needs them. The first world saves every
 # 20 seconds, and "errand", "news_crash" and "owner" wait for that. "zones" shows both players
-# the road that "underground" wants to be unknown.
+# the road that "underground" wants to be unknown. "trust" is the last: it asks whether the server has
+# refused an honest player in any check before it.
 WORLDS = {
     "lab-online": ["errand", "story", "news", "news_crash", "scopes", "magazine", "unlocks", "owner", "menu",
-                   "daily", "hired", "close_up"],
+                   "daily", "hired", "close_up", "trust"],
     "lab-full": ["switches", "story_mode", "story_task", "story_squads", "companions", "pvp", "underground", "zones"],
 }
 BAD = re.compile(r"LUA error|FATAL ERROR|^! \[[\d:.]+\] +\[s3|stack trace")
@@ -67,6 +68,8 @@ def run(world, names, keep):
             break  # the players may be anywhere now
     bad = {line.split("] ", 1)[-1].strip()[:200] for log in root.glob("maps/*/appdata/logs/xray_*.log")
            for line in log.read_text("cp1251", "replace").splitlines() if BAD.search(line)}
+    if "trust" in names:  # it forges messages, and has looked at the earlier refusals itself
+        bad = {line for line in bad if "[s3server] refused" not in line}
     if (root / "live.json").exists() and not (keep or was_open):
         live("stop", root, out=out)
     return good, table, sorted(bad)

@@ -9,6 +9,7 @@
 #include "../net/xrr_perf_probe.h"
 #include "../net/xrr_phase.h"
 #include "../net/xrr_transport.h"
+#include "../server/xrr_server_hooks.h"
 #include "../player/xrr_player_sync.h"
 #include "../sync/xrr_corpse_sync.h"
 #include "../sync/xrr_item_facts_host.h"
@@ -28,6 +29,14 @@ class CCC_S3Idle : public IConsole_Command
 public:
     explicit CCC_S3Idle(LPCSTR name) : IConsole_Command(name) { bEmptyArgsHandled = TRUE; }
     void Execute(LPCSTR) override { xrr_server_idle(); }
+};
+
+class CCC_S3TestSend : public IConsole_Command
+{
+public:
+    explicit CCC_S3TestSend(LPCSTR name) : IConsole_Command(name) {}
+    void Execute(LPCSTR args) override { xrr_client_test_send(args); }
+    void Save(IWriter*) override {}
 };
 
 // Wounded/rescue solo test gate + forced enter/exit.
@@ -351,6 +360,7 @@ void xrr_register_console_commands()
     // The scripted-test runner's hooks; absent from a normal launch.
     if (strstr(Core.Params, "-xrr_test ") || strstr(Core.Params, "-xrr_suite "))
     {
+        CMD1(CCC_S3TestSend, "s3_test_send");
         CMD1(CCC_XrrTestClaimHold, "xrr_test_claim_hold");
         CMD2(CCC_XrrTestReserveId, "xrr_test_reserve_id", true);
         CMD2(CCC_XrrTestReserveId, "xrr_test_free_id", false);
