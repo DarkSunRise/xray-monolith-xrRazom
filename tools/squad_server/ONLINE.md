@@ -128,7 +128,10 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `switches` | Two strangers press the switches of the Brain Scorcher and of X16, each for their own story. The countdown in the bunker is each player's own too |
 | `story_mode` | The Living Legend is offered, the installations run, the north is closed, and what a faction knows from the start is its own |
 | `story_task`, `errand` | A story task that leads to another map, and what a task creates there |
-| `story_squads` | Whose step a killed squad is, and that two squads with one story cannot ruin it for each other |
+| `far_task` | Ordinary tasks with a fixed place on another map go there, do not fail away from their giver, and are handed in at home. Reputation that GAMMA returns with a cancelled task reaches the player |
+| `same_step` | Two who have come to one step apart become a squad: one does it, both have the step and the pay, also after they part |
+| `people` | Whoever gives work is there when a player arrives next to them, and nothing can kill them |
+| `story_squads` | Whose step a killed squad is, and that nobody can kill the one whom two stories need |
 | `companions` | Somebody of a story follows the player who called them to the next map, and stays for a stranger on the same step |
 | `zones` | Two strangers get the next task from the same zone of the story, each their own |
 | `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
@@ -137,6 +140,8 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `trust` | Forged messages are refused, broken ones do no harm, and no honest player was refused in the checks before |
 
 [stories](test/stories) are longer: Living Legend, Mortal Sin and Operation Afterglow for a loner, walked from map to map with [walk.py](test/walk.py), 10 to 12 minutes each and in this order. The walker says what the phrases say and goes where the tasks point. It does not fight: whoever a task wants dead falls by itself. They need the world of all 33 maps.
+
+[every_task.py](test/every_task.py) walks the ordinary tasks: two clients on different maps ask everybody for work, take each task, bring or kill what it wants, hand it in and look at the pay. `factions=` does it for the people who are enemies of a loner, and `squad=True` once more with one player who takes a task and a mate who does it. Things and deaths come from the script, so this tests tasks and not fights. A result is a line of `tasks.jsonl` in the world's folder, and a second run goes on where the first one ended. A loner takes about 25 minutes, all factions an hour, and the squad half an hour more.
 
 A check brings both players back to Cordon by itself, so the order does not matter. The ones about learning work once per character, then need `reload ROOT --new`.
 
