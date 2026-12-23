@@ -432,6 +432,12 @@ static void handle_player_grenade_throw(XrrUp& up)
     // Inbound grenade_id is vestigial on the host: the thrower destroyed its fake.
     avatar->drive_throw_pose(sec_buf);
 
+    if (!pSettings->section_exist(sec_buf))
+    {
+        Msg("![xrRazom][grenade] throw by peer %llu of an unknown item dropped", sender_netid);
+        return;
+    }
+
     // Nothing retries a failure below; the thrower has already spent its missile.
     CALifeSimulator* alife = const_cast<CALifeSimulator*>(ai().get_alife());
     if (!alife)
