@@ -15,6 +15,25 @@ local function client()
         self.forced = self.forced or self.time_track:GetIValue()
         return press(self, ...)
     end
+    -- The co-op has one company for everybody. Here it is the player's own, as the server names it.
+    local patch, last, named, mine = xrr_patch_companions, nil, nil, {}
+    local everybody = patch.peer_roster
+    function patch.peer_roster()
+        local all, party = everybody(), XrrPlayers():GetPeerVar("s3_party") or ""
+        if all ~= last or party ~= named then
+            last, named, mine = all, party, {}
+            for _, npc in ipairs(all) do
+                if (" " .. party .. " "):find(" " .. npc:id() .. " ", 1, true) then mine[#mine + 1] = npc end
+            end
+        end
+        return mine
+    end
+    CreateTimeEvent("s3_online", "company", 0, function()  -- the co-op sets its own after this
+        axr_companions.get_companion_count = function()
+            return select(2, (XrrPlayers():GetPeerVar("s3_party") or ""):gsub("%d+", ""))
+        end
+        return true
+    end)
     -- The owner's own words, or a string of ours with a number.
     xrr_script_event.register("s3_say", function(text, sender)
         if sender ~= "host" then return end

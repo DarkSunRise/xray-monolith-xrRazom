@@ -1,0 +1,316 @@
+-- Companions whom a player has hired go along to the next map. In GAMMA they are part of
+-- the one world and walk after the player. Here every map is a world of its own, so each
+-- of them leaves this one as a description in the player's record: who they are, how they
+-- feel, what they carry and until when they are paid. The other map makes them again.
+--
+-- Whoever was told to wait or to patrol stays, as in GAMMA.
+--
+-- The co-op has one company for everybody. Here strangers meet, so an order reaches the
+-- companions of whoever gives it. A mate can order somebody by name, and take them over.
+local PARTY = "s3_party"  -- a player's own companions here, for their client
+local KINDS = { "combat", "move", "stealth", "loot", "distance" }
+local KEY = "s3_hired"   -- one variable for each companion, as its size is limited
+local MOST, ROOM = 9, 4000
+local WHO = { "specific_character", "character_profile", "character_name", "visual_name",
+              "rank", "reputation", "community_index", "money" }
+local coming = {}
+local next_look = 0
+
+local function split(text, mark)
+    local parts = {}
+    for part in (text .. mark):gmatch("([^" .. mark .. "]*)" .. mark) do parts[#parts + 1] = part end
+    return parts
+end
+
+-- Whose
+
+local function leader_of(squad)
+    local id = squad and squad.commander_id and squad:commander_id()
+    return id and xrr_patch_companions.leader_of(id)
+end
+
+local function may_order(nick, squad)
+    local leader, players = leader_of(squad), XrrPlayers()
+    if not leader or leader == nick:lower() then return true end
+    local mine, theirs
+    for i = 1, players:GetPeerCount() do
+        local name = players:GetPeerNicknameAt(i):lower()
+        local key = s3_player_host.squad_of(players:GetPeerNetidAt(i))
+        if name == nick:lower() then mine = key elseif name == leader then theirs = key end
+    end
+    return mine and mine == theirs or false
+end
+
+-- GAMMA walks over all companions and keeps the last mode for the next one who is hired.
+-- Both have to end with these squads.
+local function only(squads, fn, ...)
+    local all, before, modes = axr_companions.companion_squads, {}, {}
+    for id in pairs(squads) do before[id] = true end
+    for _, kind in ipairs(KINDS) do modes[kind] = axr_companions["get_companion_" .. kind .. "_mode"]() end
+    axr_companions.companion_squads = squads
+    local ok, why = pcall(fn, ...)
+    axr_companions.companion_squads = {}
+    for kind, mode in pairs(modes) do axr_companions["cycle_companions_" .. kind .. "_mode"](mode, true) end
+    axr_companions.companion_squads = all
+    for id in pairs(before) do all[id] = squads[id] end
+    for id, squad in pairs(squads) do all[id] = squad end
+    if not ok then error(why, 0) end
+end
+
+local function of(nick)
+    local squads = {}
+    for id, squad in pairs(axr_companions.companion_squads) do
+        if leader_of(squad) == nick:lower() then squads[id] = squad end
+    end
+    return squads
+end
+
+local function guard()
+    local use = _G.OnWorldUseIntent
+    _G.OnWorldUseIntent = function(verb, id, state, args, sender)
+        if verb ~= "xrr_comp" then return use(verb, id, state, args, sender) end
+        local nick, npc = XrrPlayers():PeerNickByNetid(sender) or "", level.object_by_id(id)
+        if not npc then return only(of(nick), use, verb, id, state, args, sender) end
+        if may_order(nick, get_object_squad(npc)) then return use(verb, id, state, args, sender) end
+        log("[s3server] " .. nick .. " cannot order the companion of somebody else")
+    end
+    for _, name in ipairs({ "__companion_add", "__companion_remove" }) do
+        local handle = _G.xrr_story_quest_handlers[name]
+        _G.xrr_story_quest_handlers[name] = function(id)
+            local npc, nick = level.object_by_id(id), XrrPlayers():PeerNickByConn(_G.xrr_quest_accept_conn) or ""
+            if npc and may_order(nick, get_object_squad(npc)) then return handle(id) end
+        end
+    end
+    local add = axr_companions.add_to_actor_squad
+    function axr_companions.add_to_actor_squad(npc)
+        local squad = get_object_squad(npc)
+        only(squad and { [squad.id] = squad } or {}, add, npc)
+    end
+end
+
+local next_party = 0
+
+local function tell_parties()
+    if time_global() < next_party then return end
+    next_party = time_global() + 1000
+    local players = XrrPlayers()
+    for i = 1, players:GetPeerCount() do
+        local nick, ids = players:GetPeerNicknameAt(i), {}
+        for _, squad in pairs(of(nick)) do
+            for one in squad:squad_members() do ids[#ids + 1] = one.id end
+        end
+        table.sort(ids)
+        local text = table.concat(ids, " ")
+        if (players:GetPeerVarOf(nick, PARTY) or "") ~= text then players:SetPeerVarOf(nick, PARTY, text) end
+    end
+end
+
+-- Things
+
+local function describe_thing(item)
+    local rounds, kind, addons, upgrades = 0, 0, 0, {}
+    if IsAmmo(item) then
+        rounds = item:ammo_get_count()
+    elseif IsWeapon(item) then
+        local data = utils_stpk.get_weapon_data(alife_object(item:id()))
+        rounds, kind, addons = item:get_ammo_in_magazine(), item:get_ammo_type(), data.addon_flags
+    end
+    item:iterate_installed_upgrades(function(name) upgrades[#upgrades + 1] = name end)
+    return table.concat({ item:section(), string.format("%.3f", item:condition()), rounds, kind, addons,
+                          table.concat(upgrades, ",") }, ":")
+end
+
+local function make_thing(text, npc)
+    local section, condition, rounds, kind, addons, upgrades = unpack(split(text, ":"))
+    if not ini_sys:section_exist(section) then return end
+    if IsItem("ammo", section) then
+        return alife_create_item(section, npc, { ammo = tonumber(rounds) })
+    end
+    local thing = alife_create(section, npc, true, false)
+    if not thing then return end
+    local weapon = IsWeapon(nil, thing:clsid())
+    local read = weapon and utils_stpk.get_weapon_data or utils_stpk.get_item_data
+    local write = weapon and utils_stpk.set_weapon_data or utils_stpk.set_item_data
+    local outfit = IsOutfit(nil, thing:clsid()) or IsHeadgear(nil, thing:clsid())
+    if weapon or outfit then
+        local data = read(thing)
+        data.condition = tonumber(condition)
+        data.upgrades = upgrades ~= "" and split(upgrades, ",") or {}
+        if weapon then
+            data.ammo_elapsed, data.ammo_type, data.addon_flags = tonumber(rounds), tonumber(kind), tonumber(addons)
+        end
+        write(data, thing)
+    end
+    alife():register(thing)
+end
+
+-- People
+
+local function describe(npc, number, squad)
+    local data = utils_stpk.get_stalker_data(alife_object(npc:id()))
+    local who = {}
+    for i, field in ipairs(WHO) do who[i] = data[field] end
+    local contract = txr_paid_companions.paid_companions[squad.id]
+    local since = contract and contract.join_time
+    local paid = contract and table.concat({ since.Y, since.M, since.D, since.h, since.m, since.s, contract.guard_period }, " ")
+    local text = table.concat({ number, squad:section_name(), paid or "", npc:section(),
+                                string.format("%.3f", npc.health), table.concat(who, "|") }, "|") .. "|"
+    local things = {}
+    npc:iterate_inventory(function(_, item)
+        local weight = (IsWeapon(item) or IsOutfit(item) or IsHeadgear(item)) and 1 or IsAmmo(item) and 2 or 3
+        if item:section() ~= "bolt" then  -- everybody comes with those
+            things[#things + 1] = { weight = weight, text = describe_thing(item) }
+        end
+    end, npc)
+    table.sort(things, function(a, b) return a.weight < b.weight end)
+    for _, thing in ipairs(things) do  -- when somebody carries too much, small things are lost
+        if #text + #thing.text < ROOM then text = text .. thing.text .. ";" end
+    end
+    return text
+end
+
+local function hired(squad)
+    local id = squad and squad.commander_id and squad:commander_id()
+    return id and axr_companions.non_task_companions[id] and not get_object_story_id(squad.id)
+end
+
+-- The player leaves for another map. The record is saved right after this.
+function depart(nick)
+    local count, number, leaving = 0, 0, {}
+    for _, squad in pairs(axr_companions.companion_squads) do
+        if hired(squad) and leader_of(squad) == nick:lower() and axr_companions.companion_squad_can_teleport(squad) then
+            leaving[#leaving + 1] = squad
+        end
+    end
+    for _, squad in ipairs(leaving) do
+        local people = {}
+        for one in squad:squad_members() do people[#people + 1] = level.object_by_id(one.id) end
+        if #people > 0 and count + #people <= MOST then
+            number = number + 1
+            for _, npc in ipairs(people) do
+                if npc:alive() then
+                    count = count + 1
+                    XrrPlayers():SetPeerVarOf(nick, KEY .. count, describe(npc, number, squad))
+                end
+            end
+            txr_paid_companions.paid_companions[squad.id] = nil
+            axr_companions.companion_squads[squad.id] = nil
+            for _, npc in ipairs(people) do axr_companions.non_task_companions[npc:id()] = nil end
+            SIMBOARD:remove_squad(squad)
+        end
+    end
+    if count > 0 then log("[s3server] hired companions left with " .. nick .. ": " .. count) end
+end
+
+-- Called while a player enters. The rest waits until the player stands on the map.
+function arrive(player, nick)
+    for i = #coming, 1, -1 do
+        if coming[i].player == player then table.remove(coming, i) end
+    end
+    local people = {}
+    for i = 1, MOST do
+        local text = XrrPlayers():GetPeerVarOf(nick, KEY .. i) or ""
+        if text ~= "" then people[#people + 1] = split(text, "|") end
+    end
+    if #people > 0 then coming[#coming + 1] = { player = player, nick = nick, people = people } end
+end
+
+local function appear(one, avatar)
+    local place = alife_object(avatar:id())
+    one.squads = {}
+    for _, words in ipairs(one.people) do
+        local number, squad_section, paid, section, health = unpack(words)
+        local group = one.squads[number]
+        if not group and ini_sys:section_exist(squad_section) then
+            local squad = alife_create(squad_section, place.position, place.m_level_vertex_id, place.m_game_vertex_id)
+            group = { id = squad.id, paid = paid, people = {} }
+            one.squads[number] = group
+        end
+        if group and ini_sys:section_exist(section) then
+            local squad = alife_object(group.id)
+            local id = squad:add_squad_member(section, place.position, place.m_level_vertex_id, place.m_game_vertex_id)
+            local npc = alife_object(id)
+            local data = utils_stpk.get_stalker_data(npc)
+            for i, field in ipairs(WHO) do
+                local value = words[5 + i]
+                data[field] = type(data[field]) == "number" and tonumber(value) or value
+            end
+            data.health = tonumber(health)
+            utils_stpk.set_stalker_data(data, npc)
+            SIMBOARD:setup_squad_and_group(npc)
+            group.people[id] = { health = data.health, things = split(words[6 + #WHO], ";") }
+        end
+    end
+    for _, group in pairs(one.squads) do SIMBOARD:assign_squad_to_smart(alife_object(group.id), nil) end
+    for i = 1, MOST do XrrPlayers():SetPeerVarOf(one.nick, KEY .. i, "") end
+    log("[s3server] hired companions came with " .. one.nick .. ": " .. #one.people)
+end
+
+local function furnish(npc, person)
+    local own = {}
+    npc:iterate_inventory(function(_, item) own[#own + 1] = item:section() ~= "bolt" and item:id() or nil end, npc)
+    for _, id in ipairs(own) do
+        if alife_object(id) then alife_release_id(id) end
+    end
+    for _, thing in ipairs(person.things) do
+        if thing ~= "" then make_thing(thing, npc) end
+    end
+    npc:set_health_ex(person.health)
+end
+
+-- Whether everybody of this squad follows. They get the usual things of their kind when they
+-- come into the world, which is why their own things have to wait for that.
+local function settle(one, group)
+    local squad = alife_object(group.id)
+    if not squad then return true end
+    for id in pairs(group.people) do
+        local npc = level.object_by_id(id)
+        if not (npc and db.storage[id] and db.storage[id].object) then return false end
+    end
+    if not group.at then group.at = time_global() + 1500 end
+    if time_global() < group.at then return false end
+    for id, person in pairs(group.people) do furnish(level.object_by_id(id), person) end
+    local first = level.object_by_id(squad:commander_id())
+    dialogs_axr_companion.become_actor_companion(db.actor, first)
+    -- The co-op would let them follow the server's own actor. This is the player's order to follow.
+    xrr_use_intent.dispatch("xrr_comp", first:id(), 0, "set|set_companion_to_follow_state", one.player)
+    if group.paid ~= "" then
+        local Y, M, D, h, m, s, period = unpack(split(group.paid, " "))
+        local members = {}
+        for id in pairs(group.people) do members[#members + 1] = id end
+        txr_paid_companions.paid_companions[group.id] = {
+            members_id = members, guard_period = tonumber(period),
+            join_time = { Y = tonumber(Y), M = tonumber(M), D = tonumber(D), h = tonumber(h), m = tonumber(m),
+                          s = tonumber(s), ms = 0 },
+        }
+    end
+    return true
+end
+
+local function look()
+    if time_global() < next_look or #coming == 0 then return end
+    next_look = time_global() + 500
+    for i = #coming, 1, -1 do
+        local one, players = coming[i], XrrPlayers()
+        local id = players:PeerAvatarId(one.player)
+        local avatar = id ~= -1 and level.object_by_id(id)
+        if avatar and avatar:alive() then
+            s3_player_host.within(one.player, function()
+                if not one.squads then appear(one, avatar) end
+                for number, group in pairs(one.squads) do
+                    if settle(one, group) then one.squads[number] = nil end
+                end
+                if not next(one.squads) then table.remove(coming, i) end
+            end)
+        end
+    end
+end
+
+function install()
+    guard()
+end
+
+function start()
+    RegisterScriptCallback("actor_on_update", look)
+    RegisterScriptCallback("actor_on_update", tell_parties)
+end

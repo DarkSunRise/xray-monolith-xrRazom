@@ -25,7 +25,8 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Travelling tasks](s3_task_travel_host.script) | Which tasks mean the same on every map, and that they go there with their player | Stages, rewards |
 | [Errands](s3_errand_host.script) | That a squad or an item of a task appears on the map of its place, once | Why it is needed |
 | [Story squads](s3_story_squads_host.script) | Whose story a created squad is part of, who gets its death as a step, and who may hurt those who must live | Where and when a squad is created |
-| [Companions of a story](s3_companions_host.script) | Who has called whom, and who is on the way | Hired companions |
+| [Companions of a story](s3_companions_host.script) | Who has called whom, and who is on the way | Whom a player has hired |
+| [Hired companions](s3_hired_host.script) | Whose each of them is, and who is on the way | How they fight and walk, which is GAMMA |
 | Zones of a story, [host half](s3_zones_host.script) and [client half](modxml_s3_zones.script) | How far each squad is in every zone that moves a story on | Lights, particles and cutscenes of zones |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
@@ -65,7 +66,8 @@ Places where the server does not do what the game means, and what would replace 
 | A story squad that no task created, such as people of a base, belongs to the world | Its death still counts for everybody, and can fail a task of others | Ownership for each player who talks to them |
 | A client does not remember a switch it has pressed. Whoever comes back to the map sees it on again | It can be pressed again, and nothing happens: the server knows that the squad has done it | The state of its switches for a player who joins |
 | A code lock and the door behind it are the world's | Once somebody has opened it, it is open for everybody | Fine for a door |
-| Hired companions stay on their map. Those of a story travel without their health and things | A player loses the company at every exit | The whole creature in the record, as with characters |
+| Companions of a story travel without their health and things | They come as new | The whole creature in the record, as with characters |
+| Any player may take things from the companion of another, as in the co-op | A stranger can rob them | The name of the player who takes, in the question that the engine asks |
 | A zone that is also a light, a particle or a cutscene belongs to the world, about 20 of those that move progress | The first squad uses it up for everybody | A state of these schemes for each squad |
 | What the story tells each faction at its start is copied from `on_game_load` of `ui_mm_faction_select.script`, where it is local | A faction that GAMMA adds or changes there has to be copied again | The same lists where other scripts can read them |
 | What the world itself asks of the story, such as how many mutants a smart terrain gets once the Brain Scorcher is off, is true as soon as one player known on that map has done it, or began as Monolith, Sin or a zombie | The south changes for everybody after the first of them | A choice: the world as its most advanced player left it, or as most of them did |
@@ -152,6 +154,12 @@ GAMMA has one player, so there is one guide and one boss, and a death is a fact 
 ### Companions of a story
 
 Some people of a story go along with the player: Rogue to Pripyat, Strelok and Stitch to the power plant. In GAMMA they change the map with their player. Here [their module](s3_companions_host.script) takes such a squad out of the old map and lets it appear next to the player on the new one. On the way it lies in the character's record. They follow whoever has called them. When somebody else's story needs the same person, one stays behind for them.
+
+### Hired companions
+
+Whom a player has hired goes along as a description in the character's record: name, looks, rank, health, things with their wear and upgrades, and until when they are paid. [Their module](s3_hired_host.script) takes them out of the old map after the player has left it, and the new map makes the same person again next to the player. Whoever was told to wait stays.
+
+The co-op has one company for all players. In a world of strangers each has their own. The server carries out an order only for the player whom that companion follows, or for a mate who names one. It tells every client who belongs to its player (`s3_party`), and the client counts only those against the limit of the game.
 
 ### Zones of a story
 

@@ -118,7 +118,10 @@ python -B tools\squad_server\test\live.py stop ROOT
 
 | Check | What it asks |
 |---|---|
-| `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves |
+| `daily` | Trade, looting, food, a stash of one's own, a repaired gun, and a mate who lifts the wounded. All through the windows of the game |
+| `hired` | A hired companion goes along to the next map with the same things and contract, and does not listen to strangers |
+| `menu` | A player leaves to the main menu, stays there, and comes back with the multiplayer button |
+| `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves, an unloaded gun, and two guns of a kind on the road |
 | `unlocks`, `news`, `news_crash`, `story` | What the squad learns together, across maps, and across a crash |
 | `switches` | Two strangers press the switches of the Brain Scorcher and of X16, each for their own story. The countdown in the bunker is each player's own too |
 | `story_mode` | The Living Legend is offered, the installations run, the north is closed, and what a faction knows from the start is its own |

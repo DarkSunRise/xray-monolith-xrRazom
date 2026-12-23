@@ -7,7 +7,8 @@
 -- Whoever has called them leads them. When the story of somebody else needs the same
 -- person, one stays here for them.
 --
--- Health and things do not travel. Companions whom a player has hired stay on their map.
+-- Health and things of these do not travel. Companions whom a player has hired do so
+-- with both, see s3_hired_host.script.
 local KEY = "s3_companions"
 local leaders = {}  -- squad id -> { section, player }
 local coming = {}   -- { player, nick, sections, squads }
@@ -38,12 +39,14 @@ function depart(player, nick)
             if squad_of(id, one) then axr_companions.dismiss_special_squad(squad) end
         end
     end
+    s3_hired_host.depart(nick)
     XrrPlayers():SetPeerVarOf(nick, KEY, table.concat(words, " "))
     if #words > 0 then log("[s3server] companions left with their player: " .. table.concat(words, " ")) end
 end
 
 -- Called while a player enters. The rest waits until the player stands on the map.
 function arrive(player, nick)
+    s3_hired_host.arrive(player, nick)
     local text = XrrPlayers():GetPeerVarOf(nick, KEY) or ""
     if text == "" then return end
     local sections = {}
@@ -112,6 +115,7 @@ local function look()
 end
 
 function install()
+    s3_hired_host.install()
     local add, dismiss = axr_companions.add_special_squad, axr_companions.dismiss_special_squad
     function axr_companions.add_special_squad(squad, ...)
         add(squad, ...)
@@ -132,6 +136,7 @@ function ready()
 end
 
 function start()
+    s3_hired_host.start()
     RegisterScriptCallback("actor_on_update", look)
     RegisterScriptCallback("save_state", function(m_data)
         for id, one in pairs(leaders) do

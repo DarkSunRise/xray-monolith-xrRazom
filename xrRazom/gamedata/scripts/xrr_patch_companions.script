@@ -126,6 +126,11 @@ function assign_follow_leader(npc)
     assign_leader(npc, issuer)
 end
 
+-- The lowercase nick of whom this companion follows, nil for the host.
+function leader_of(id)
+    return leaders[id]
+end
+
 function applying_order()
     return applying
 end
