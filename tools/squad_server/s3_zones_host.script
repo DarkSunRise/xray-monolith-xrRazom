@@ -5,15 +5,21 @@
 --
 -- So does a switch that a player presses, as those of X16 and of the Brain Scorcher.
 --
--- Only zones that are nothing but conditions and effects. Those that also are a
--- light, a particle, a timer on the screen or a cutscene exist once, like the place
+-- And a countdown on the screen: it runs for one squad, stands still while nobody of
+-- them is on the map, and only they see it.
+--
+-- Zones that also are a light, a particle or a cutscene exist once, like the place
 -- itself, and so does the arena with its one fight.
 local KEY = "s3_zones"
 local PERIOD = 200     -- ms between two looks
+local AWAY = 1000      -- ms without a look: the squad was not here
+local COUNTDOWN = 200  -- our own effect of a zone, for modxml_s3_zones.script
 
 local zones = {}       -- object id -> { active, sections = { name -> conditions } }
 local memory = {}      -- name of a zone -> player -> { section, time = when it began }
 local began = setmetatable({}, { __mode = "k" })  -- one of these -> ms
+local looked = setmetatable({}, { __mode = "k" }) -- one of these -> ms, for a countdown
+local told = setmetatable({}, { __mode = "k" })   -- and when the squad last heard of it
 local party            -- living avatars of the squad for whom a zone works right now
 local next_look = 0
 
@@ -37,6 +43,7 @@ local HOLDS = {
     on_actor_in_zone = function(condition) return inside(db.zone_by_name[condition.v1]) end,
     on_actor_not_in_zone = function(condition) return not inside(db.zone_by_name[condition.v1]) end,
     on_press = function() return false end,  -- only when somebody does, see press()
+    on_value = function() return false end,  -- of a countdown, see count()
 }
 
 -- How far a squad is with these.
@@ -51,7 +58,7 @@ local function is_story(zone, ini)
     local acts, plain = false, true
     ini:section_for_each(function(section)
         local scheme = utils_data.get_scheme_by_section(section)
-        if scheme and scheme:find("^sr_") and scheme ~= "sr_idle" then plain = false end
+        if scheme and scheme:find("^sr_") and scheme ~= "sr_idle" and scheme ~= "sr_timer" then plain = false end
         for i = 0, ini:line_count(section) - 1 do
             local _, key, value = ini:r_line_ex(section, i, "", "")
             local name = key:gsub("%d*$", "")
@@ -68,7 +75,7 @@ local function adopt(zone)
     zones[zone:id()] = nil
     local kind = kind_of(st)
     if not kind or kind == "zone" and st.xrr_local ~= false or not is_story(zone, st.ini) then return end
-    zones[zone:id()] = { sections = {}, active = xr_logic.cfg_get_condlist(st.ini, "logic", "active", zone).condlist }
+    zones[zone:id()] = { sections = {}, timers = {}, active = xr_logic.cfg_get_condlist(st.ini, "logic", "active", zone).condlist }
     if kind == "zone" and not st.active_scheme then
         -- An older save has used it up for everybody.
         for _, name in ipairs({ "sr_idle@wait", "sr_idle" }) do
@@ -113,8 +120,37 @@ local function move(zone, state, known, everybody, condlist)
     return true
 end
 
+local function timer_of(zone, ini, section)
+    if utils_data.get_scheme_by_section(section) ~= "sr_timer" then return false end
+    return {
+        up = ini:r_string_ex(section, "type") == "inc", start = ini:r_float_ex(section, "start_value") or 0,
+        text = ini:r_string_ex(section, "string") or "",
+        values = sr_timer.parse_data(zone, ini:r_string_ex(section, "on_value")),
+    }
+end
+
+-- A countdown goes on. Whether it has led to another section.
+local function count(zone, state, known, everybody, timer)
+    local now, before = time_global(), state.passed
+    state.passed = (before or 0) + math.min(now - (looked[state] or now), AWAY)
+    looked[state] = now
+    if now >= (told[state] or 0) then
+        told[state] = now + AWAY
+        local args = table.concat({ timer.up and 1 or -1, math.floor(timer.start), math.floor(state.passed), timer.text }, ":")
+        for _, avatar in ipairs(party) do XrrWorld():SendRestrictorEffect(avatar:id(), zone:id(), COUNTDOWN, args) end
+    end
+    for _, value in ipairs(timer.values) do
+        local at = timer.up and value.dist - timer.start or timer.start - value.dist
+        if state.passed >= at and (before or -1) < at and move(zone, state, known, everybody, value.state) then return true end
+    end
+end
+
 local function step(zone, id, st, everybody)
     local state, known = state_of(zone, id, everybody)
+    local timers = zones[id].timers
+    if timers[state.section] == nil then timers[state.section] = timer_of(zone, st.ini, state.section) end
+    local timer = timers[state.section]
+    if timer and count(zone, state, known, everybody, timer) then return end
     local sections = zones[id].sections
     sections[state.section] = sections[state.section] or
         xr_logic.cfg_get_switch_conditions(st.ini, state.section, zone)
@@ -141,7 +177,7 @@ local function work(squad, step, only)
         local st = db.storage[id]
         if st and st.object then
             local before, scene = st.xrr_audience, st.xrr_scene
-            st.xrr_audience, st.xrr_scene = audience, true
+            st.xrr_audience, st.xrr_scene, st.xrr_kill_relay_at = audience, true, nil
             local ok, why = pcall(step, st.object, id, st, everybody)
             st.xrr_audience, st.xrr_scene = before, scene
             if not ok then
@@ -186,7 +222,7 @@ local function press(id)
     if squad then work(squad, pressed, { [id] = true }) end
 end
 
--- Conditions about places ask for this squad, and distances for its first player.
+-- Conditions about places ask for this squad, distances and factions for its first player.
 local function scope_conditions()
     for _, name in ipairs({ "actor_in_zone", "actor_inside_zone" }) do
         local original = xr_conditions[name]
@@ -198,7 +234,8 @@ local function scope_conditions()
             return false
         end
     end
-    for _, name in ipairs({ "distance_to_obj_ge", "distance_to_obj_le", "dist_to_story_obj_ge", "dist_to_story_obj_le" }) do
+    for _, name in ipairs({ "distance_to_obj_ge", "distance_to_obj_le", "dist_to_story_obj_ge", "dist_to_story_obj_le",
+                            "actor_community" }) do
         local original = xr_conditions[name]
         xr_conditions[name] = function(actor, npc, params)
             if not party then return original(actor, npc, params) end

@@ -2,6 +2,11 @@
 -- the Brain Scorcher, runs in every game by itself. It comes with the state in which the
 -- server has saved it, and that is about whoever was first: the field is gone for
 -- everybody once one player has switched it off. So it begins anew, for this player.
+--
+-- And the countdown that the server runs for this squad, on the screen as GAMMA shows it.
+local COUNTDOWN = 200  -- as in s3_zones_host.script
+local FRESH = 3000     -- ms after which a countdown that nobody mentions is over
+local STATICS = { "hud_timer", "hud_timer_text" }
 local args = " " .. command_line() .. " "
 local enabled = args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
 
@@ -16,6 +21,37 @@ local function begin_own()
     end
 end
 
+local shown  -- { sign, start, passed, text, at = when it came }
+
+local function show()
+    if not shown then return end
+    local hud, since = get_hud(), time_global() - shown.at
+    if since > FRESH then
+        for _, name in ipairs(STATICS) do hud:RemoveCustomStatic(name) end
+        shown = nil
+        return
+    end
+    local seconds = math.floor(math.max(0, shown.start + shown.sign * (shown.passed + since)) / 1000)
+    local time = string.format("%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    for i, text in ipairs({ time, shown.text }) do
+        if not hud:GetCustomStatic(STATICS[i]) then hud:AddCustomStatic(STATICS[i], true) end
+        hud:GetCustomStatic(STATICS[i]):wnd():TextControl():SetTextST(text)
+    end
+end
+
+local function hear_countdown()
+    local other = _G.OnRestrictorEffect
+    _G.OnRestrictorEffect = function(id, code, words)
+        if code ~= COUNTDOWN then return other(id, code, words) end
+        local sign, start, passed, text = words:match("^(%-?%d+):(%d+):(%d+):(.*)$")
+        shown = { sign = tonumber(sign), start = tonumber(start), passed = tonumber(passed), text = text, at = time_global() }
+    end
+    RegisterScriptCallback("actor_on_update", show)
+end
+
+-- For the checks.
+function countdown() return shown and shown.start + shown.sign * shown.passed end
+
 function on_game_start()
     if not enabled then return end
     -- It decides which zones these are, so it has to be asked first.
@@ -23,5 +59,6 @@ function on_game_start()
     xrr_patch_restrictor_logic.apply = function(...)
         apply(...)
         begin_own()
+        hear_countdown()
     end
 end

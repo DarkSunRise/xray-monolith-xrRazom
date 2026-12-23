@@ -25,7 +25,8 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Travelling tasks](s3_task_travel_host.script) | Which tasks mean the same on every map, and that they go there with their player | Stages, rewards |
 | [Errands](s3_errand_host.script) | That a squad or an item of a task appears on the map of its place, once | Why it is needed |
 | [Story squads](s3_story_squads_host.script) | Whose story a created squad is part of, who gets its death as a step, and who may hurt those who must live | Where and when a squad is created |
-| Zones of a story, [host half](s3_zones_host.script) and [client half](modxml_s3_zones.script) | How far each squad is in every zone that moves a story on | Lights, timers and cutscenes of zones |
+| [Companions of a story](s3_companions_host.script) | Who has called whom, and who is on the way | Hired companions |
+| Zones of a story, [host half](s3_zones_host.script) and [client half](modxml_s3_zones.script) | How far each squad is in every zone that moves a story on | Lights, particles and cutscenes of zones |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
 | [Coordinator](travel/coordinator.py) | Which character may enter which map, and when. Passes squad changes to every map | Record format, SQL |
@@ -64,7 +65,8 @@ Places where the server does not do what the game means, and what would replace 
 | A story squad that no task created, such as people of a base, belongs to the world | Its death still counts for everybody, and can fail a task of others | Ownership for each player who talks to them |
 | A client does not remember a switch it has pressed. Whoever comes back to the map sees it on again | It can be pressed again, and nothing happens: the server knows that the squad has done it | The state of its switches for a player who joins |
 | A code lock and the door behind it are the world's | Once somebody has opened it, it is open for everybody | Fine for a door |
-| A zone that is also a light, a particle, a timer or a cutscene belongs to the world, 24 of those that move progress | The first squad uses it up for everybody | A state of these schemes for each squad |
+| Hired companions stay on their map. Those of a story travel without their health and things | A player loses the company at every exit | The whole creature in the record, as with characters |
+| A zone that is also a light, a particle or a cutscene belongs to the world, about 20 of those that move progress | The first squad uses it up for everybody | A state of these schemes for each squad |
 | What the story tells each faction at its start is copied from `on_game_load` of `ui_mm_faction_select.script`, where it is local | A faction that GAMMA adds or changes there has to be copied again | The same lists where other scripts can read them |
 | What the world itself asks of the story, such as how many mutants a smart terrain gets once the Brain Scorcher is off, is true as soon as one player known on that map has done it, or began as Monolith, Sin or a zombie | The south changes for everybody after the first of them | A choice: the world as its most advanced player left it, or as most of them did |
 | Only the client checks that the road through an exit is known, and it writes the list itself | A changed client can use every exit of its map | The server carries out the sale of a road, then checks it at the exit |
@@ -147,6 +149,10 @@ GAMMA has one player, so there is one guide and one boss, and a death is a fact 
 - Two squads on the same step share a squad that has a name. Both get its death, and it leaves when the last of them is done. Enemies without a name come for each squad.
 - If its death fails a task, only its owner and their squad can hurt it, and nobody can while another squad has a share in it. This adds to GAMMA's own rule, which lets a player do 1 to 10% of the damage to such people.
 
+### Companions of a story
+
+Some people of a story go along with the player: Rogue to Pripyat, Strelok and Stitch to the power plant. In GAMMA they change the map with their player. Here [their module](s3_companions_host.script) takes such a squad out of the old map and lets it appear next to the player on the new one. On the way it lies in the character's record. They follow whoever has called them. When somebody else's story needs the same person, one stays behind for them.
+
 ### Zones of a story
 
 A zone of GAMMA goes through its sections once: somebody enters, a voice speaks, the next task begins, and it is used up. On the server every squad goes through it on its own. The place of each player is saved with the map. Info portions, tasks and sounds go to that squad. What the zone puts into the world, such as an ambush, comes once for each squad.
@@ -155,7 +161,9 @@ A switch that a player presses, such as the one of the Brain Scorcher or the fou
 
 A zone that only looks at one player, such as the field of the Brain Scorcher, runs in each client by itself. The client half starts it anew on every arrival, because the state that comes with the map is that of whoever was first.
 
-Only zones that are nothing but conditions and effects work this way. The others are in the table of shortcuts.
+A countdown on the screen, such as the one in the bunker under the Radar, belongs to one squad as well. It stands still while nobody of them is on the map. The server counts and tells that squad's players every second, the client half draws it.
+
+Zones that are also a light, a particle or a cutscene do not work this way. They are in the table of shortcuts.
 
 A task may point at somebody who exists only in another map's process. Then the mark stands at the place where a task creates them.
 
