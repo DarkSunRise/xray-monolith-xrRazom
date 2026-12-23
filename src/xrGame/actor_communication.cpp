@@ -32,6 +32,7 @@
 #include "Flashlight.h"
 #include "xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
 #include "xrRazom/bridge/xrr_bridge_social.h"  // xrRazom
+#include "xrRazom/server/xrr_server_hooks.h"  // xrRazom
 
 void CActor::AddGameNews(GAME_NEWS_DATA& news_data)
 {
@@ -131,6 +132,10 @@ void CActor::TryToTalk()
 void CActor::RunTalkDialog(CInventoryOwner* talk_partner, bool disable_break)
 {
 	CGameObject* GO = smart_cast<CGameObject*>(talk_partner);
+
+	// xrRazom: nobody plays the dedicated server's actor, so a player talks instead.
+	if (GO && xrr_server_invites_to_talk(GO->ID(), !talk_partner->bDisableBreakDialog))
+		return;
 
 	// xrRazom: peer must request NPC lock from host before opening dialog.
 	if (GO)

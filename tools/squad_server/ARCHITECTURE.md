@@ -26,6 +26,7 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 | [Errands](s3_errand_host.script) | That a squad or an item of a task appears on the map of its place, once | Why it is needed |
 | [Story squads](s3_story_squads_host.script) | Whose story a created squad is part of, who gets its death as a step, and who may hurt those who must live | Where and when a squad is created |
 | [Companions of a story](s3_companions_host.script) | Who has called whom, and who is on the way | Whom a player has hired |
+| [People who speak first](s3_talk_host.script) | Which player they talk to | When they want to, which is their logic |
 | [Hired companions](s3_hired_host.script) | Whose each of them is, and who is on the way | How they fight and walk, which is GAMMA |
 | Zones of a story, [host half](s3_zones_host.script) and [client half](modxml_s3_zones.script) | How far each squad is in every zone that moves a story on | Lights, particles and cutscenes of zones |
 | [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
@@ -153,6 +154,8 @@ GAMMA has one player, so there is one guide and one boss, and a death is a fact 
 - If its death fails a task, only its owner and their squad can hurt it, and nobody can while another squad has a share in it. This adds to GAMMA's own rule, which lets a player do 1 to 10% of the damage to such people.
 - What its people do by themselves follows the journals of its owners. Strelok leaves his roof once one of them has spoken to him, and that mark goes to them.
 - A name is not in the world only once. One story wants Strelok in his hideout while another wants him on a roof, so both may be here. Whoever asks for the name gets the one of the player that the server works for.
+- Some start a talk by themselves, as Sabaoth does. The game opens the window for its actor, and here such a person would talk to nobody for ever and be busy for everybody. The nearest player of that story gets the window.
+- Some phrases end the talk and then give a task or money, as Stitch does. A client's work reaches the server only while it talks, so there the talk ends when its phrase is done.
 
 ### Companions of a story
 

@@ -1,0 +1,18 @@
+-- Some people start a talk by themselves: "use = self" in their logic, the effect
+-- force_talk. The game then opens the window for db.actor, here the actor that nobody
+-- plays, and the person would talk to it for ever. A player answers instead: the one
+-- the server works for, or the nearest. In a story it is the nearest of that story.
+function invite(id, may_leave)
+    local npc = level.object_by_id(id)
+    if not npc then return end
+    local players, owners = XrrPlayers(), s3_story_squads_host.players_with(npc)
+    local best, near
+    for i = 1, players:GetPeerCount() do
+        local player, avatar = players:GetPeerNetidAt(i), level.object_by_id(players:GetPeerLocalIdAt(i))
+        if avatar and avatar:alive() and (not owners or owners[player]) then
+            local away = player == s3_player_host.id() and -1 or avatar:position():distance_to(npc:position())
+            if not near or away < near then best, near = player, away end
+        end
+    end
+    if best then xrr_script_event.send("s3_quest", best, (may_leave and "talk " or "hold ") .. id) end
+end

@@ -1,4 +1,4 @@
--- Client half of quests: the server says when a task is no longer this player's.
+-- Client half of quests: the server says when a task is no longer this player's, and who wants to talk.
 local args = " " .. command_line() .. " "
 local enabled = args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
 
@@ -14,11 +14,26 @@ local function forget(id)
     return true
 end
 
+-- Somebody speaks to this player first. They wait for the end of another talk.
+local function talk(id, may_leave)
+    CreateTimeEvent("s3_quest", "talk", 0, function()
+        if db.actor:is_talking() then return false end
+        local npc = level.object_by_id(id)
+        if npc and npc:alive() and db.actor:alive() then
+            npc:allow_break_talk_dialog(may_leave)
+            db.actor:run_talk_dialog(npc, not may_leave)
+        end
+        return true
+    end)
+end
+
 local function answer(text, sender)
     if sender ~= "host" or not db.actor then return end
     local kind, id = text:match("^(%a+) ([%w_]+)$")
     if kind == "drop" then
         forget(id)
+    elseif kind == "talk" or kind == "hold" then
+        talk(tonumber(id), kind == "talk")
     elseif kind == "same" then
         local title = task_manager.task_ini:r_string_ex(id, "title") or id
         news_manager.send_tip(db.actor, game.translate_string(title) .. ": "
@@ -26,6 +41,28 @@ local function answer(text, sender)
     end
 end
 
+-- Some phrases end the talk first and give a task or money after that, as Stitch does.
+-- What a client does reaches the server only while it talks. So the talk ends when the
+-- phrase has done everything.
+local function leave_last(module, name)
+    local leave = module[name]
+    module[name] = function(a, b)
+        local first, second = a:id(), b:id()
+        CreateTimeEvent("s3_quest", "leave", 0, function()
+            local one, other = level.object_by_id(first), level.object_by_id(second)
+            if one and other then
+                leave(one, other)
+            else
+                db.actor:stop_talk()  -- they have gone in the meantime
+            end
+            return true
+        end)
+    end
+end
+
 function on_game_start()
-    if enabled then xrr_script_event.register("s3_quest", answer) end
+    if not enabled then return end
+    xrr_script_event.register("s3_quest", answer)
+    leave_last(dialogs_lostzone, "end_conversation")
+    leave_last(dialogs, "break_dialog")
 end

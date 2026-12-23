@@ -30,6 +30,9 @@ void xrr_server_on_goodbye(lua_State* L, u64 netid, HSteamNetConnection conn);
 // The game takes one player to another map without an exit: a guide, fast travel, a door.
 void xrr_server_on_level_request(XrrUp& up, u16 gvid, const Fvector& pos);
 
+// Somebody starts a talk by themselves. True when the server has asked a player to answer.
+bool xrr_server_invites_to_talk(u16 npc, bool may_leave);
+
 // Client, after the session has ended. True when the server only sent it to another map.
 bool xrr_client_on_lost(pcstr reason);
 

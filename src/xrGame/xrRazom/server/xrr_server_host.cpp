@@ -18,6 +18,8 @@
 #include "../sync/xrr_entity_release.h"
 #include "Actor.h"
 #include "Level.h"
+#include "ai_space.h"
+#include "script_engine.h"
 #include <unordered_map>
 #include <unordered_set>
 
@@ -176,6 +178,15 @@ void xrr_server_on_goodbye(lua_State* L, u64 netid, HSteamNetConnection conn)
     xrr_lua_push_u64_str(L, netid);
     xrr_lua_push_u64_str(L, conn);
     xrr_lua_call_safe(L, "OnS3TravelGoodbye", 2);
+}
+
+bool xrr_server_invites_to_talk(u16 npc, bool may_leave)
+{
+    if (!xrr_server_ingame()) return false;
+    luabind::functor<void> invite;
+    R_ASSERT(ai().script_engine().functor("s3_talk_host.invite", invite));
+    invite(npc, may_leave);
+    return true;
 }
 
 void xrr_server_hold_joins(xr_vector<XrrRawMessage>& deferred, xr_vector<XrrRawMessage>& msgs, u8 join_type)
