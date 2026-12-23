@@ -234,7 +234,10 @@ that buffer are in [NPC refresh and interpolation](../engine/mirror-npcs.md#npc-
   ([physics.md](../engine/physics.md#physics)); without a follow it stays where
   the mirror spawned. `xrr_mirror_follow_capsule` (`mirror/xrr_mirror_apply.cpp`) runs from the
   live-mirror branch of `CAI_Stalker::UpdateCL` and `CBaseMonster::UpdateCL`: it feeds the stream's XZ
-  velocity, keeps the body enabled and `SetPosition`s it to `Position()`. A dormant or stale mirror,
+  velocity, stops the body's fall, keeps it enabled and `SetPosition`s it to `Position()`. The fall has
+  to be stopped because a pose drawn a little above the ground never lands: gravity then adds up over
+  the steps, and between two frames the capsule was a metre below its creature, which shook the camera
+  of a player standing beside it. A dormant or stale mirror,
   posed by the apply above, keeps its old capsule †.
 
 **The torch.** `ITEM_STATE`'s `INV_F_ATTACHED` owns the torch's attach; the stream's torch bit only

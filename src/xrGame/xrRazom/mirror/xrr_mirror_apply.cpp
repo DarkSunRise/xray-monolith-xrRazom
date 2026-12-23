@@ -196,9 +196,7 @@ void xrr_mirror_follow_capsule(CCustomMonster* mon)
     if (!cps || !cps->movement()->CharacterExist()) return;
     CPHMovementControl* mc = cps->movement();
 
-    // The stream's own velocity, so a prop the capsule touches takes real momentum. XZ
-    // only: overwriting Y each frame cancels gravity, and the disabling tracker then
-    // sleeps the body, which stops its contacts.
+    // The stream's own velocity, so a prop the capsule touches takes real momentum.
     const auto& net = mon->NET;
     if (net.size() >= 2)
     {
@@ -214,6 +212,14 @@ void xrr_mirror_follow_capsule(CCustomMonster* mon)
         }
     }
     mc->EnableCharacter();
+
+    // SetPosition leaves the speed of a fall alone. A pose drawn a little above the ground never
+    // lands, so without this the body falls faster every step: soon a metre between two frames,
+    // and the camera of a player beside it jumps with it.
+    Fvector velocity;
+    mc->GetCharacterVelocity(velocity);
+    velocity.y = 0.f;
+    mc->SetCharacterVelocity(velocity);
 
     // Not TryPosition: its DoCollideObj guard holds the body while any dynamic contact exists.
     mc->SetPosition(mon->Position());
