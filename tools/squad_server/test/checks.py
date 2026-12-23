@@ -25,7 +25,7 @@ BUILD = HERE.parents[3] / "build"
 # the road that "underground" wants to be unknown.
 WORLDS = {
     "lab-online": ["errand", "story", "news", "news_crash", "scopes", "magazine", "unlocks", "owner", "menu",
-                   "daily", "hired"],
+                   "daily", "hired", "close_up"],
     "lab-full": ["switches", "story_mode", "story_task", "story_squads", "companions", "pvp", "underground", "zones"],
 }
 BAD = re.compile(r"LUA error|FATAL ERROR|!\[s3server\]|stack trace")

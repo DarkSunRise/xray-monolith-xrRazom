@@ -132,6 +132,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `companions` | Somebody of a story follows the player who called them to the next map, and stays for a stranger on the same step |
 | `zones` | Two strangers get the next task from the same zone of the story, each their own |
 | `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
+| `close_up` | The camera of a player who walks into a stalker, another player or a mutant does not jump |
 | `underground` | A learnt road, a door down and one up |
 
 [stories](test/stories) are longer: a story of GAMMA walked from map to map with [walk.py](test/walk.py). They need the world of all 33 maps.
