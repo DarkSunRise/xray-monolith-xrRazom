@@ -27,21 +27,31 @@ local function is_plain(id)
     return plain[id]
 end
 
--- The giver's name, or "-" for none. Nil for somebody whom only this map knows.
-local function giver_name(tsk)
-    if not tsk.task_giver_id then return "-" end
-    return get_object_story_id(tsk.task_giver_id)
+-- The giver's name, or "-" for none. Nil for somebody whom only this map knows. People
+-- like Strelok have no name of their own, only the squad that they are alone in has one.
+local givers = {}  -- task -> the name of somebody who is on another map
+local function giver_name(id, tsk)
+    if not tsk.task_giver_id then return givers[id] or "-" end
+    local squad = get_object_squad(alife_object(tsk.task_giver_id))
+    return get_object_story_id(tsk.task_giver_id) or squad and get_object_story_id(squad.id)
+end
+
+local function giver_id(name)
+    local one = get_story_se_object(name)
+    if one and one:clsid() == clsid.online_offline_group_s then return one:commander_id() end
+    return one and one.id
 end
 
 -- The player leaves for another map. The record is saved right after this.
 function depart(player, nick)
     local change, words, size = s3_quest_host.before_squads(), {}, 0
     for id, tsk in pairs(journal.taken_by(player)) do
-        local giver = is_plain(id) and not tsk.forced_status and not tsk.last_check_task and giver_name(tsk)
+        local giver = is_plain(id) and not tsk.forced_status and not tsk.last_check_task and giver_name(id, tsk)
         local word = giver and table.concat({ id, tsk.stage, giver }, ":")
         if word and size + #word < LIMIT then
             words[#words + 1], size = word, size + #word + 1
             journal.give_up(id, player)
+            givers[id] = nil
         end
     end
     XrrPlayers():SetPeerVarOf(nick, KEY, table.concat(words, " "))
@@ -58,7 +68,8 @@ local function take(id, stage, giver)
     manager.task_info[id] = tsk
     tsk:give_task()
     tsk.stage = stage
-    tsk.task_giver_id = giver ~= "-" and get_story_object_id(giver) or nil
+    tsk.task_giver_id = giver ~= "-" and giver_id(giver) or nil
+    givers[id] = giver ~= "-" and giver or nil
 end
 
 -- Called by the engine while a player enters, before the player gets the journal.
