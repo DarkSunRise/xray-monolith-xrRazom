@@ -471,7 +471,9 @@ local function close(id, journal)
 end
 
 function give_up(id, player_id)
-    close(id, journals[player.squad_of(player_id)])
+    for _, journal in pairs(journals) do
+        if journal.owners[id] == player_id and rawget(journal.tasks, id) then return close(id, journal) end
+    end
 end
 
 -- id -> true for the tasks in progress of one journal.
@@ -515,8 +517,9 @@ function regroup()
     for _, item in ipairs(moves) do
         local to = journal_of(player.squad_of(item.owner))
         local own, theirs = item.from.tasks[item.id], rawget(to.tasks, item.id)
-        if theirs and own.stage ~= 255 and theirs.stage == 255 then
-            -- They only wait for the giver to offer it again.
+        if theirs and own.stage ~= 255 and (theirs.stage == 255 or own.stage > theirs.stage) then
+            -- They are behind, or only wait for the giver to offer it again.
+            if theirs.stage ~= 255 then merged[#merged + 1] = { id = item.id, owner = to.owners[item.id] } end
             close(item.id, to)
             theirs = nil
         end

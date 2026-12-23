@@ -113,7 +113,9 @@ function hear(map, number, words)
     if map ~= here or number <= done then return end
     log("[s3server] errand " .. number .. ": " .. table.concat(words, " "))
     done = number
-    act(table.remove(words, 1), table.remove(words, 1), words)
+    -- One that cannot be done would come again at every start.
+    local ok, why = pcall(act, table.remove(words, 1), table.remove(words, 1), words)
+    if not ok then log("![s3server] errand " .. number .. ": " .. tostring(why)) end
 end
 
 function start()

@@ -93,16 +93,24 @@ local function begin(section)
     return state
 end
 
--- Where this squad is. Progress is shared, so a mate's step is everybody's.
+-- Where this squad is. Progress is shared, so a mate's step is everybody's. Somebody
+-- who has just joined can be behind, and then the one who is furthest counts.
+local function ahead(one, other)
+    if one.moved ~= other.moved then return one.moved == true end
+    return utils_data.CTime_from_table(one.time):diffSec(utils_data.CTime_from_table(other.time)) > 0
+end
+
 local function state_of(zone, id, everybody)
     local known = memory[zone:name()] or {}
     memory[zone:name()] = known
+    local best
     for _, player in ipairs(everybody) do
         local state = known[player]
-        if state then
-            began[state] = began[state] or time_global()
-            return state, known
-        end
+        if state and state ~= best and (not best or ahead(state, best)) then best = state end
+    end
+    if best then
+        began[best] = began[best] or time_global()
+        return best, known
     end
     local section = xr_logic.pick_section_from_condlist(db.actor, zone, zones[id].active) or "nil"
     known[everybody[1]] = begin(section)
