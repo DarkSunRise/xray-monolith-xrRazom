@@ -31,7 +31,7 @@ local function look()
     if time_global() < next_look then return end
     next_look = time_global() + 100
     local path = getFS():update_path("$app_data_root$", request)
-    local id = (read(path) or ""):match("^%-%-(%d+)\n")
+    local id = (read(path) or ""):match("^%-%-(%w+)\n")
     if not id or id == last then return end
     last = id
     local ok, result = pcall(run, path)

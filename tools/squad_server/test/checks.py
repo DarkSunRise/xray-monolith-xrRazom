@@ -25,9 +25,9 @@ BUILD = HERE.parents[3] / "build"
 # the road that "underground" wants to be unknown. "trust" is the last: it asks whether the server has
 # refused an honest player in any check before it.
 WORLDS = {
-    "lab-online": ["errand", "story", "news", "news_crash", "scopes", "magazine", "unlocks", "owner", "menu",
+    "lab-online": ["errand", "same_step", "story", "news", "news_crash", "scopes", "magazine", "unlocks", "owner", "menu",
                    "daily", "hired", "close_up", "trust"],
-    "lab-full": ["switches", "story_mode", "story_task", "story_squads", "companions", "pvp", "underground", "zones"],
+    "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "zones"],
 }
 BAD = re.compile(r"LUA error|FATAL ERROR|^! \[[\d:.]+\] +\[s3|stack trace")
 

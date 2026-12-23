@@ -33,12 +33,13 @@ CAMP = -221.0, -19.9, -168.2  # where a loner begins on Cordon
 
 class Live(OnlineLab):
     first = second = None
+    factions = {}  # of the next new characters, by role. Loners otherwise.
 
     def enter(self, new):
         """Both players in the running world."""
         for role in ("peer1", "peer2"):
             if role not in self.clients or self.clients[role].finished:
-                self.client(role)
+                self.client(role, self.factions.get(role, "stalker"))
         self.first, self.second = self.clients["peer1"], self.clients["peer2"]
         for client, cash in ((self.first, 1301), (self.second, 2702)):
             client.result(fresh=new)
@@ -150,7 +151,11 @@ def start(root, gpu):
             print("Ready", flush=True)
             action = ""
             while action != "stop":
-                with door.accept() as connection:
+                try:
+                    connection = door.accept()
+                except (OSError, EOFError):  # whoever wanted to ask has gone
+                    continue
+                with connection:
                     action, text, name = connection.recv()
                     began = time.monotonic()
                     remote, good = Remote(connection), True

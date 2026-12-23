@@ -27,7 +27,7 @@ class OnlineLab(Lab):
         require(self.config["database"].endswith("-qa"), "not a QA world")
         self.port, self.ingame = self.config["port"], True
         self.processes, self.clients, self.hosts, self.service = [], {}, {}, None
-        self.client_flags, self.questions = ["-s3_headless"], 0
+        self.client_flags = ["-s3_headless"]
         self.outputs, self.pristine = 0, root / "pristine"
         for one in self.config["maps"]:
             running = self.server(one["level"])
@@ -125,13 +125,13 @@ class OnlineLab(Lab):
         """Run an expression or statements in the process of a map."""
         app = self.root / "maps" / level / "appdata"
         request, answer = app / "s3-lua.txt", app / "s3-lua-answer.txt"
-        self.questions += 1
-        publish(request, f"--{self.questions}\n{text}".encode("cp1251"))
+        number = uuid4().hex  # two threads may ask two maps at once
+        publish(request, f"--{number}\n{text}".encode("cp1251"))
 
         def answered():
             self.all_alive()
             lines = answer.read_text("cp1251", "replace").splitlines() if answer.exists() else []
-            return len(lines) == 4 and lines[0] == str(self.questions) and lines
+            return len(lines) == 4 and lines[0] == number and lines
         try:
             _, verdict, result, _ = wait_for(answered, level + " to answer", 30, 0.05)
         finally:
