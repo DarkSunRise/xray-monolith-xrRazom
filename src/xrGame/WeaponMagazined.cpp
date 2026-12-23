@@ -474,6 +474,11 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
 	}
 #endif
 
+	// xrRazom: no reload follows, so nothing else tells the host that this magazine is empty now.
+	const bool tells_host = xrr_is_peer_session() && ParentIsLocalActor();
+	if (tells_host)
+		xrr_on_item_ammo_set(ID());
+
 	if (!spawn_ammo)
 		return;
 
@@ -488,6 +493,8 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
 				u16 l_free = l_pA->m_boxSize - l_pA->m_boxCurr;
 				l_pA->m_boxCurr = l_pA->m_boxCurr + (l_free < l_it->second ? l_free : l_it->second);
 				l_it->second = l_it->second - (l_free < l_it->second ? l_free : l_it->second);
+				if (tells_host)
+					xrr_on_item_ammo_set(l_pA->cast_inventory_item()->object().ID());  // xrRazom
 			}
 		}
 		if (l_it->second /*&& !unlimited_ammo()*/) SpawnAmmo(l_it->second, l_it->first);
