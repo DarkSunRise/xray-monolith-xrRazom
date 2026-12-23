@@ -1,5 +1,7 @@
 -- Unattended LAN world. Inert on clients, including the host's local test peers.
--- The engine needs a local actor for A-Life and the GAMMA scripts.
+-- The engine needs a local actor for A-Life and the scripts of the game.
+--
+-- What this game adds is up to s3_game.script, one for each game, see ARCHITECTURE.md.
 local args = " " .. command_line() .. " "
 local enabled = args:find("%s%-s3_server%s") ~= nil
 local online = args:find("%s%-s3_online%s")  -- a map of a lasting world, run by travel/service.py
@@ -109,7 +111,7 @@ local function read_command()
     clear:close()
     if cmd == "save" or cmd == "stop" then return cmd end
     if online and cmd == "say" then return say() end
-    if online and (s3_login_host.command(line) or s3_clock_host.command(line)) then return end
+    if online and (s3_login_host.command(line) or s3_game.command(line)) then return end
     if ingame and (s3_squad_host.command(line) or s3_news_host.command(line)) then return end
     if travel then
         local op, ok = s3_travel_host.command(line)
@@ -160,7 +162,7 @@ local function tick()
     if not ready then
         ready = true
         idle_at = now + 5000
-        if ingame then s3_quest_host.ready() end
+        if ingame then s3_game.ready() end
         event("ready")
         if travel then
             XrrTravel():KeepLevel()
@@ -188,7 +190,7 @@ local function tick()
         s3_travel_host.poll(now)
         s3_news_host.poll(now)
     end
-    if online then s3_clock_host.poll(now) end
+    if online then s3_game.poll(now) end
     if pending then
         if complete(pending.before) then
             event("saved " .. slot)
@@ -243,14 +245,11 @@ function on_game_start()
     end
     if online then
         s3_login_host.start({ event = event, path = path })
-        s3_clock_host.start({ event = event })
-        s3_start_host.start()
     end
     if ingame then
         s3_squad_host.start({ event = event, path = path })
         s3_news_host.start({ event = event, path = path })
-        s3_quest_host.start()
-        s3_world_host.start()
+        s3_game.start({ event = event, path = path, online = online })
     end
     RegisterScriptCallback("actor_on_first_update", first_update)
     RegisterScriptCallback("actor_on_update", tick)

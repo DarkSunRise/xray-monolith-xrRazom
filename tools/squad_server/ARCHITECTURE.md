@@ -4,39 +4,82 @@ What each layer owns, how two independent squads fit in, and how to take upstrea
 
 ## Layers
 
-| Layer | Owns | Knows nothing about |
+The scripts of the server are three layers, a folder each. A lower one never names a script of a higher one, and [lua_check.py](lua_check.py) refuses it.
+
+| Folder | What is in it | Changes for another game |
+|---|---|---|
+| [core](core/) | Login, squads, travel, news, for whom the server works | Nothing |
+| [anomaly](anomaly/) | What any game on Anomaly needs: journals, tasks that travel, the clock, people, companions, roads, population | Nothing. A game leaves out what it has no use for |
+| [games/NAME](games/) | One game: what of `anomaly` it starts and in which order, and its own rules | All of it |
+
+`"game"` in `world.json` names the game, GAMMA when it says nothing. A game is a folder with these files:
+
+| File | What it is |
+|---|---|
+| `s3_game.script` | The one name the core knows. Also on the clients |
+| `*_host.script`, other `*.script` | Go to the servers only, and to servers and clients |
+| `configs/` | Laid over the configs of the servers |
+| `setup.py` | Optional. `setup(game, server, repo)` prepares files of the installation that a script cannot |
+
+The core and the engine ask `s3_game` for: `routes()`, the exits of a map; `start(options)` while the scripts load; `ready()` once the map has loaded and nobody is in; `poll(now)`; `command(line)`, true for a line of the coordinator that was about this game; `arrive(player, nick)` and `depart(player, nick)` with a character; `before_squads()`, which returns what to do after squads have changed. [GAMMA's](games/gamma/s3_game.script) is the example. `lua_check.py` refuses a game without one of them.
+
+A module that has to hear of something in a lower layer registers itself there: `s3_news_host.hear` takes the news of roads, achievements and articles, `s3_news_host.on_errand` the errands for a map.
+
+### Engine
+
+| Part | Owns | Knows nothing about |
 |---|---|---|
 | [Engine server module](../../src/xrGame/xrRazom/server/) | Admission, travel gates, pose relay, idle, arrival points | SQL, other maps, exits in GAMMA |
 | [Trust](../../src/xrGame/xrRazom/server/xrr_server_trust.cpp) | Which messages of a client the server drops because no full client would send them | What an allowed message does |
 | [Frame loop](../../src/xrEngine/xrr_server_frame.cpp) | Ticks without rendering, pacing, counters | Players |
-| [World controller](modxml_squad_server.script) | Boot, save, idle and stop of one map | Travel rules |
-| [Travel, host half](s3_travel_host.script) and [client half](modxml_s3_travel.script) | One player's request at an exit and the reconnect | Databases, the other players |
-| [Player scope](s3_player_host.script) | For whom the server works right now, and which player is nearest to a place | What the work is |
-| Journals, [scripts](s3_journal_host.script) and [engine half](../../src/xrGame/xrRazom/server/xrr_squad_journal.cpp) | A journal per squad, put in place as the player scope changes | How a task is generated or checked |
 | [Progress](../../src/xrGame/xrRazom/server/xrr_squad_progress.cpp) | Who knows which info portion and which stash spot | What an info portion means |
-| [Items](s3_items_host.script) | What the server's own actor was given, and whose it is | Tasks |
-| [The world's own life](s3_world_host.script) | That spawns, corpses, loot and emissions look at the players, not at the server's own actor, and that a camp is there for whoever arrives in it | Squads, tasks |
-| [People who live](s3_people_host.script) | Who cannot be killed, because the stories and the work of everybody need them | Whose story it is |
-| [Local work](s3_tasks_host.script) | That a map only offers tasks within itself, and no bounty without a victim | How a task picks its target |
-| Quests, [host half](s3_quest_host.script) and [client half](modxml_s3_quest.script) | News to the players about their tasks | Everything else |
-| Squads, [host half](s3_squad_host.script), [client half](modxml_s3_squad.script) and [engine filter](../../src/xrGame/xrRazom/server/xrr_squads.cpp) | Invitations between two players of a map, and who is shown to whom | Databases, other maps |
-| [Start of a character](s3_start_host.script) | In which camp of the faction a new character appears, and what the story tells that faction at its start | How the story goes on |
-| [Roads](s3_roads.script) | Which roads a character knows, in a variable of its profile. A new one reaches the squad | Exits, other maps |
-| [Unlocks](s3_unlocks_host.script) | Which achievements and PDA articles a character has, in its profile. A new one reaches the squad | What an achievement gives |
-| [Squad news](s3_news_host.script) | That members on other maps, or offline, hear of a road, an achievement, an article and a new standing with a faction, once each | How each of them is earned |
-| [Travelling tasks](s3_task_travel_host.script) | Which tasks mean the same on every map, and that they go there with their player | Stages, rewards |
-| [Errands](s3_errand_host.script) | That a squad or an item of a task appears on the map of its place, once | Why it is needed |
-| [Story squads](s3_story_squads_host.script) | Whose story a created squad is part of, and who gets its death as a step | Where and when a squad is created |
-| [Companions of a story](s3_companions_host.script) | Who has called whom, and who is on the way | Whom a player has hired |
-| [People who speak first](s3_talk_host.script) | Which player they talk to | When they want to, which is their logic |
-| [Hired companions](s3_hired_host.script) | Whose each of them is, and who is on the way | How they fight and walk, which is GAMMA |
-| Zones of a story, [host half](s3_zones_host.script) and [client half](modxml_s3_zones.script) | How far each squad is in every zone that moves a story on | Lights, particles and cutscenes of zones |
-| [Routes](s3_routes.script) | Exits of the current map, read from GAMMA | Everything else |
+
+### Core
+
+| Part | Owns | Knows nothing about |
+|---|---|---|
+| [World controller](core/modxml_squad_server.script) | Boot, save, idle and stop of one map | Travel rules |
+| [Travel, host half](core/s3_travel_host.script) and [client half](core/modxml_s3_travel.script) | One player's request at an exit and the reconnect | Databases, the other players |
+| [Player scope](core/s3_player_host.script) | For whom the server works right now, and which player is nearest to a place | What the work is |
+| Squads, [host half](core/s3_squad_host.script), [client half](core/modxml_s3_squad.script) and [engine filter](../../src/xrGame/xrRazom/server/xrr_squads.cpp) | Invitations between two players of a map, and who is shown to whom | Databases, other maps |
+| [Squad news](core/s3_news_host.script) | That members on other maps, or offline, hear of a road, an achievement, an article and a new standing with a faction, once each | How each of them is earned |
+
+### Anomaly
+
+| Part | Owns | Knows nothing about |
+|---|---|---|
+| Journals, [scripts](anomaly/s3_journal_host.script) and [engine half](../../src/xrGame/xrRazom/server/xrr_squad_journal.cpp) | A journal per squad, put in place as the player scope changes | How a task is generated or checked |
+| [Items](anomaly/s3_items_host.script) | What the server's own actor was given, and whose it is | Tasks |
+| [The world's own life](anomaly/s3_world_host.script) | That spawns, corpses, loot and emissions look at the players, not at the server's own actor, and that a camp is there for whoever arrives in it | Squads, tasks |
+| [People who live](anomaly/s3_people_host.script) | Who cannot be killed, because the stories and the work of everybody need them | Whose story it is |
+| Quests, [host half](anomaly/s3_quest_host.script) and [client half](anomaly/modxml_s3_quest.script) | News to the players about their tasks | Everything else |
+| [Start of a character](anomaly/s3_start_host.script) | In which camp of the faction a new character appears, and what the story tells that faction at its start | How the story goes on |
+| [Roads](anomaly/s3_roads.script) | Which roads a character knows, in a variable of its profile. A new one reaches the squad | Exits, other maps |
+| [Unlocks](anomaly/s3_unlocks_host.script) | Which achievements and PDA articles a character has, in its profile. A new one reaches the squad | What an achievement gives |
+| [Travelling tasks](anomaly/s3_task_travel_host.script) | Which tasks mean the same on every map, and that they go there with their player | Stages, rewards |
+| [Errands](anomaly/s3_errand_host.script) | That a squad or an item of a task appears on the map of its place, once | Why it is needed |
+| [Story squads](anomaly/s3_story_squads_host.script) | Whose story a created squad is part of, and who gets its death as a step | Where and when a squad is created |
+| [Companions of a story](anomaly/s3_companions_host.script) | Who has called whom, and who is on the way | Whom a player has hired |
+| [People who speak first](anomaly/s3_talk_host.script) | Which player they talk to | When they want to, which is their logic |
+| [Hired companions](anomaly/s3_hired_host.script) | Whose each of them is, and who is on the way | How they fight and walk, which is GAMMA |
+| Zones of a story, [host half](anomaly/s3_zones_host.script) and [client half](anomaly/modxml_s3_zones.script) | How far each squad is in every zone that moves a story on | Lights, particles and cutscenes of zones |
+| [Routes](anomaly/s3_routes.script) | Exits of the current map, read from `txr_routes` | Everything else |
+
+### GAMMA
+
+| Part | Owns | Knows nothing about |
+|---|---|---|
+| [Local work](games/gamma/s3_tasks_host.script) | That a map only offers tasks within itself, and no bounty without a victim | How a task picks its target |
+| [Placed tasks](games/gamma/s3_placed_tasks_host.script) | Which tasks of GAMMA wait for the player at a fixed place | How a task travels |
+
+### Coordinator
+
+| Part | Owns | Knows nothing about |
+|---|---|---|
 | [Host channel](travel/host.py) | Commands and events of one server process | What they mean together |
 | [Coordinator](travel/coordinator.py) | Which character may enter which map, and when. Passes squad changes to every map | Record format, SQL |
 | [Roster](travel/roster.py) | The v20 record format | Processes |
 | [Store](travel/store.py), [schema](travel/schema.sql) and its [migrations](travel/migrations) | One owner per character, slots, decisions, squad membership, waiting news | Files, processes |
-
 | [Online world](travel/online.py) | Which maps run, login, reconciliation, autosave and backups | The rules of one crossing |
 | [Map process](travel/mapserver.py) | Start, stop, checkpoint and restore of one map | Players |
 | [World clock](travel/worldclock.py) | One time, one next emission and psi storm for all maps | Everything else |
@@ -49,7 +92,7 @@ The split between a map process, the coordinator and the store is sound: adding 
 
 The engine and GAMMA cannot run without an actor. A-Life starts with it, and scripts keep the world's state in `db.actor`. So it stays, as an object that owns that state and plays no part in the game: no body, no hits, unseen by NPCs, not in any list of players, unable to change the level.
 
-Code that asks where "the actor" is has to ask for the players instead. In C++ use `xrr_nearest_actor_distance` or `xrr_nearest_peer_dist_sq`, in Lua `XrrPlayers():NearestPlayerDistSqr`. A script that needs a whole player runs inside `XrrPlayerIdentityCall`. Our own scripts have one place for this, [s3_player_host](s3_player_host.script): `within(player, fn)` works for a player and brings the journal of their squad, `near(position, fn)` makes `db.actor` the nearest player for the length of a call. Do not swap `db.actor` anywhere else.
+Code that asks where "the actor" is has to ask for the players instead. In C++ use `xrr_nearest_actor_distance` or `xrr_nearest_peer_dist_sq`, in Lua `XrrPlayers():NearestPlayerDistSqr`. A script that needs a whole player runs inside `XrrPlayerIdentityCall`. Our own scripts have one place for this, [s3_player_host](core/s3_player_host.script): `within(player, fn)` works for a player and brings the journal of their squad, `near(position, fn)` makes `db.actor` the nearest player for the length of a call. Do not swap `db.actor` anywhere else.
 
 The server has no picture either. It creates a software device, loads no textures and submits no frames once the world runs. Skeletons stay, because hits and NPC motion need them.
 
@@ -60,7 +103,7 @@ Places where the server does not do what the game means, and what would replace 
 | Shortcut | What it costs | The proper way |
 |---|---|---|
 | The server keeps an actor of its own | Every script that asks for "the actor" gets it unless somebody redirects that script | GAMMA's scripts would have to name a player. Around 4,600 lines use `db.actor`, so redirect them where it matters |
-| [The world's own life](s3_world_host.script) puts the nearest player into `db.actor`, or their rank on the server's actor, for the length of a call | Breaks silently when GAMMA renames these functions | Conditions that take the player as an argument |
+| [The world's own life](anomaly/s3_world_host.script) puts the nearest player into `db.actor`, or their rank on the server's actor, for the length of a call | Breaks silently when GAMMA renames these functions | Conditions that take the player as an argument |
 | `grok_dynamic_despawner` is off | A crowded place keeps all of its NPCs | A limit that counts from every player |
 | The goodwill of the server's actor is the sum of what all players earned | Radio packages of the factions come as if for one very popular player, and anybody may find them | Packages by the goodwill of each player |
 | Traders stock by the goodwill of the server's actor | The same goods for everybody | Stock by the player who trades |
@@ -164,7 +207,7 @@ GAMMA has one player, so there is one guide and one boss, and a death is a fact 
 
 ### People who live
 
-In GAMMA whoever loses the wrong person loads a save. Nobody can do that here, and the person is everybody's. So [their module](s3_people_host.script) keeps alive every named person who gives work, whom GAMMA itself keeps alive, or whose death only fails a task. It reads this from GAMMA's own files and has no list of names.
+In GAMMA whoever loses the wrong person loads a save. Nobody can do that here, and the person is everybody's. So [their module](anomaly/s3_people_host.script) keeps alive every named person who gives work, whom GAMMA itself keeps alive, or whose death only fails a task. It reads this from GAMMA's own files and has no list of names.
 
 - GAMMA writes "invulnerable until the player is an enemy" for most of them. On the server some player always is, so the rule is read as if nobody was.
 - A rule that asks for progress, such as the fight that a player chooses with Strelok, is the story's own word and stays.
@@ -174,11 +217,11 @@ GAMMA also lets no squad appear within a short distance of the player, so that n
 
 ### Companions of a story
 
-Some people of a story go along with the player: Rogue to Pripyat, Strelok and Stitch to the power plant. In GAMMA they change the map with their player. Here [their module](s3_companions_host.script) takes such a squad out of the old map and lets it appear next to the player on the new one. On the way it lies in the character's record. They follow whoever has called them. When somebody else's story needs the same person, one stays behind for them.
+Some people of a story go along with the player: Rogue to Pripyat, Strelok and Stitch to the power plant. In GAMMA they change the map with their player. Here [their module](anomaly/s3_companions_host.script) takes such a squad out of the old map and lets it appear next to the player on the new one. On the way it lies in the character's record. They follow whoever has called them. When somebody else's story needs the same person, one stays behind for them.
 
 ### Hired companions
 
-Whom a player has hired goes along as a description in the character's record: name, looks, rank, health, things with their wear and upgrades, and until when they are paid. [Their module](s3_hired_host.script) takes them out of the old map after the player has left it, and the new map makes the same person again next to the player. Whoever was told to wait stays.
+Whom a player has hired goes along as a description in the character's record: name, looks, rank, health, things with their wear and upgrades, and until when they are paid. [Their module](anomaly/s3_hired_host.script) takes them out of the old map after the player has left it, and the new map makes the same person again next to the player. Whoever was told to wait stays.
 
 The co-op has one company for all players. In a world of strangers each has their own. The server carries out an order only for the player whom that companion follows, or for a mate who names one. It tells every client who belongs to its player (`s3_party`), and the client counts only those against the limit of the game.
 

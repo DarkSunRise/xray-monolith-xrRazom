@@ -4,7 +4,7 @@ local INI = "plugins\\new_game_start_locations.ltx"
 
 -- Camps on this map first, then in the order of the file, which begins with the
 -- main base. An ini_file would sort them by name.
-local function camps(faction)
+function camps(faction)
     local ini, here, away, found = ini_file(INI), {}, {}, false
     for line in io.lines(getFS():update_path("$game_config$", INI)) do
         local section = line:match("^%[([%w_]+)%]")
@@ -56,11 +56,12 @@ function begin_story(faction)
     for _, info in ipairs(STORY[faction] or {}) do give_info(info) end
 end
 
-function start()
+-- places(faction) lists where such a character may begin, begin(faction) tells its story.
+function start(places, begin)
     RegisterScriptCallback("xrr_on_peer_new_character", function(avatar_id)
         local id = XrrPlayers():PlayerDummyPeerNetid(avatar_id)
         local faction = XrrPlayers():GetPeerFaction(XrrPlayers():PeerNickByNetid(id))
-        s3_player_host.within(id, begin_story, faction)
-        lead(id, camps(faction), 1)
+        if begin then s3_player_host.within(id, begin, faction) end
+        lead(id, places(faction), 1)
     end)
 end

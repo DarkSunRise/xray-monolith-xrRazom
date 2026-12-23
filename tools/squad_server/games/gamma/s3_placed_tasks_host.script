@@ -1,0 +1,65 @@
+-- Tasks of GAMMA with a fixed place, which can lie on another map than their giver. A module
+-- of GAMMA runs each of them. s3_task_travel_host lets them go to that place and back.
+
+-- Their code, by status functor.
+PLACED = {
+    hold_the_ground_task_status_functor = true, no_step_back_task_status_functor = true,
+    baba_yaga_task_status_functor = true, house_of_horrors_task_status_functor = true,
+    big_game_task_status_functor = true, dead_night_task_status_functor = true,
+    skyfall_task_status_functor = true, mirage_task_status_functor = true,
+    recover_item_on_corpse_status_functor = true, veh_destroy_sf = true,
+}
+
+-- A body to search or a car to blow up is put down by the process that has the task, so only on
+-- its own map. -> a smart of that map if it is another one
+local marks = {}
+local function elsewhere(id)
+    if marks[id] == nil then
+        local ini, graph = task_manager.task_ini, game_graph()
+        local vertex = (ini:r_string_ex(id, "coordinate_1") or ""):match("(%d+)%s*$") or
+                       (ini:r_string_ex(id, "veh_1") or ""):match("(%d+)%s*,%s*veh_")
+        local place = vertex and graph:vertex(tonumber(vertex))
+        marks[id] = false
+        if place and alife():level_name(place:level_id()) ~= level.name() then
+            local least
+            for _, smart in pairs(SIMBOARD.smarts_by_names) do
+                local at = graph:vertex(smart.m_game_vertex_id)
+                local far = at:level_id() == place:level_id() and at:level_point():distance_to_sqr(place:level_point())
+                if far and (not least or far < least) then marks[id], least = smart.id, far end
+            end
+        end
+    end
+    return marks[id]
+end
+
+function install()
+    for status, target in pairs({ recover_item_on_corpse_status_functor = "recover_item_on_corpse_target_functor",
+                                  veh_destroy_sf = "veh_destroy_tf" }) do
+        local work, point = task_status_functor[status], task_functor[target]
+        task_status_functor[status] = function(tsk, id)
+            if tsk and tsk.stage == 0 and elsewhere(id) then return end
+            return work(tsk, id)
+        end
+        -- The mark leads to the right map even where GAMMA names a wrong one.
+        task_functor[target] = function(id, field, p, tsk)
+            return tsk and tsk.stage == 0 and elsewhere(id) or point(id, field, p, tsk)
+        end
+    end
+    -- The end asks for what the search has noted. The body has stayed on its map.
+    local finish = tasks_recover_item_on_corpse.cleanup_recover_item_on_corpse
+    tasks_recover_item_on_corpse.cleanup_recover_item_on_corpse = function(actor, npc, params)
+        local bodies, id = {}, params[1]
+        tasks_recover_item_on_corpse.save_state(bodies)
+        bodies = bodies.tasks_rioc
+        local body = bodies[id] or { settings = tasks_recover_item_on_corpse.parse_settings(id) }
+        bodies[id] = body
+        if not body.item_id then
+            -- The turn-in has moved the thing to the server's actor. Its number is new on this map.
+            for section in body.settings.item_section:gmatch("[^,%s]+") do
+                local item = level.object_by_id(AC_ID):object(section)
+                if item then body.item_id = item:id() end
+            end
+        end
+        return finish(actor, npc, params)
+    end
+end

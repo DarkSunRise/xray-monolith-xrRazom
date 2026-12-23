@@ -1,5 +1,6 @@
 """Provision isolated Squad3 instances on the same NTFS volume as a clean MT installation."""
 import argparse
+import importlib
 import json
 import os
 from pathlib import Path
@@ -43,7 +44,7 @@ def write_settings(base, app, server, qa, port, nick, max_players, interactive):
 
 def deploy_scripts(game, server, qa, interactive=False):
     scripts = game/'gamedata/scripts'
-    shutil.copyfile(tools/'modxml_squad_server.script',scripts/'modxml_squad_server.script')
+    shutil.copyfile(tools/'core/modxml_squad_server.script',scripts/'modxml_squad_server.script')
     for name in ('xrr_patch_pda.script', 'xrr_patch_quests.script',
                  'xrr_patch_companions.script'):  # changed since the installed release
         shutil.copyfile(repo/'xrRazom/gamedata/scripts'/name, scripts/name)
@@ -76,17 +77,19 @@ def deploy(game, server, qa, interactive=False):
         sound.write_text('[general]\nfrequency = 8000\nperiod_size = 800\nperiods = 3\nresampler = point\n', 'ascii')
 
 
-def deploy_travel(game, server, play):
-    half = ([path.name for path in tools.glob('s3_*_host.script')] if server else
-            ('modxml_s3_travel.script', 'modxml_s3_squad.script', 'modxml_s3_quest.script',
-             'modxml_s3_zones.script'))
-    for name in ('s3_routes.script', 's3_roads.script', 'modxml_s3_online.script', *half):
-        shutil.copyfile(tools/name, game/'gamedata/scripts'/name)
+def deploy_travel(game, server, play, name='gamma'):
+    """The layers of the server with the adapter of one game, see ARCHITECTURE.md."""
+    adapter = tools/'games'/name
+    for layer in (tools/'core', tools/'anomaly', adapter):
+        for path in layer.glob('*.script'):
+            if server or not path.stem.endswith('_host'):
+                shutil.copyfile(path, game/'gamedata/scripts'/path.name)
     for text in (tools/'text').glob('*/*.xml'):
         shutil.copyfile(text, game/'gamedata/configs/text'/text.parent.name/text.name)
-    if server:
-        name = 'mod_new_game_start_locations_s3.ltx'
-        shutil.copyfile(tools/name, game/'gamedata/configs/plugins'/name)
+    if server and (adapter/'configs').is_dir():
+        shutil.copytree(adapter/'configs', game/'gamedata/configs', dirs_exist_ok=True)
+    if (adapter/'setup.py').is_file():
+        importlib.import_module(f'games.{name}.setup').setup(game, server, repo)
     if server and not play:
         shutil.copyfile(tools/'test/s3_test_host.script', game/'gamedata/scripts/s3_test_host.script')
 
@@ -180,15 +183,24 @@ def deploy_server_qa(game):
         shutil.copyfile(tools/'test'/name, game/'gamedata/scripts'/name)
 
 
+def game_of(root):
+    """Which adapter a world runs, a folder of games."""
+    name = json.loads((root/'world.json').read_text('utf-8')).get('game', 'gamma')
+    if not (tools/'games'/name/'s3_game.script').is_file():
+        raise SystemExit(f'world.json asks for a game that is not in games: {name}')
+    return name
+
+
 def redeploy(root, clients):
     """Put changes into a QA world whose maps are stopped. Clients that still run keep the build they have."""
+    name = game_of(root)
     for game in root.glob('maps/*'):
         deploy(game, True, True, interactive=True)
-        deploy_travel(game, True, play=True)
+        deploy_travel(game, True, play=True, name=name)
         deploy_server_qa(game)
     for game in root.glob('peer*/'):
         (deploy if clients else deploy_scripts)(game, False, True)
-        deploy_travel(game, False, play=True)
+        deploy_travel(game, False, play=True, name=name)
 
 
 def prepare_world(base, root, config, clients):
@@ -200,7 +212,7 @@ def prepare_world(base, root, config, clients):
     root.mkdir(parents=True, exist_ok=True)
     if not (root/'world.json').exists():
         shutil.copyfile(config or tools/'travel/world.json', root/'world.json')
-    world = json.loads((root/'world.json').read_text('utf-8'))
+    world, name = json.loads((root/'world.json').read_text('utf-8')), game_of(root)
     games = [(root/'maps'/one['level'], 'server', world['port'] + index, 'S3World')
              for index, one in enumerate(world['maps'])]
     games += [(root/f'peer{number}', f'peer{number}', world['port'], f'SquadQA{number}')
@@ -219,7 +231,7 @@ def prepare_world(base, root, config, clients):
             install(base, game, role, True, port, nick, world['players'], interactive=server)
         if server:
             allow_pvp(game/'appdata', world['pvp'])
-        deploy_travel(game, server, play=True)
+        deploy_travel(game, server, play=True, name=name)
         if server and clients:
             deploy_server_qa(game)
         (game/'s3-instance.txt').write_text(f'{role}\nonline\n', 'ascii')

@@ -1,5 +1,5 @@
 -- Run with LuaJIT from the repository root. No game files are opened.
-local source = assert(loadfile("tools/squad_server/modxml_squad_server.script"))
+local source = assert(loadfile("tools/squad_server/core/modxml_squad_server.script"))
 local function word(n)
     local function byte(i) return math.floor(n / 256^i) % 256 end
     return string.char(byte(0), byte(1), byte(2), byte(3))

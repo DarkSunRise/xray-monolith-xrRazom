@@ -1,6 +1,6 @@
 -- One journal of tasks for every squad, and for every player without one.
 --
--- GAMMA and upstream keep the journal in many places, all made for one player:
+-- The game and the co-op keep the journal in many places, all made for one player:
 -- the task manager, the engine's list, variables of the host actor, and tables
 -- inside the task modules. This module keeps one set of them per journal and puts
 -- the right one in place while somebody's task is being worked on. The scripts
@@ -59,7 +59,7 @@ local function task_module(fn)
 end
 
 -- Modules that keep their state by task, next to things that are about none.
-local keyed = { tasks_recover_item_on_corpse = true, tasks_veh_destroy = true }
+local keyed = {}
 
 -- The task modules that a task's description names.
 local task_modules = {}
@@ -344,8 +344,9 @@ local function spread_callbacks()
     return #found
 end
 
--- On the world's first update, after all other patches.
-function install()
+-- On the world's first update, after all other patches. The game names its keyed modules.
+function install(by_task)
+    keyed = by_task or {}
     local manager = task_manager.CRandomTask
     find_modules()
     mark("watched", manager.give_task, "task_watch")

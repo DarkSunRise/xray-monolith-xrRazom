@@ -7,10 +7,10 @@ This is a trusted loopback prototype. Both servers run GAMMA and independent A-L
 | Component | Responsibility |
 |---|---|
 | [Engine](../../../src/xrGame/xrRazom/server/) | Authorize HELLO before ensure changes the stored identity. Reject rename and replacement character creation. Read one offline v20 record and reserve real local IDs on the game thread. |
-| [Server controller](../modxml_squad_server.script) | Boot, save, idle and stop. Hands travel lines to the module below and knows nothing else about travel. |
-| [Host half](../s3_travel_host.script) | Validate each player's exit independently, answer the client and run the coordinator's local commands between simulation ticks. |
-| [Client half](../modxml_s3_travel.script) | Intercept the native exits, ask the current server for a route and reconnect from the main menu. Works without the test runner. |
-| [Routes](../s3_routes.script) | Resolve the exits of the current level from GAMMA's own `txr_routes`. There is no second route table. |
+| [Server controller](../core/modxml_squad_server.script) | Boot, save, idle and stop. Hands travel lines to the module below and knows nothing else about travel. |
+| [Host half](../core/s3_travel_host.script) | Validate each player's exit independently, answer the client and run the coordinator's local commands between simulation ticks. |
+| [Client half](../core/modxml_s3_travel.script) | Intercept the native exits, ask the current server for a route and reconnect from the main menu. Works without the test runner. |
+| [Routes](../anomaly/s3_routes.script) | Resolve the exits of the current level from GAMMA's own `txr_routes`. There is no second route table. |
 | [Coordinator](../travel/coordinator.py) | Serve exits from any attached server. `Crossing` moves the frozen characters of one route and orders retirement and activation. No SQL in the frame loop. |
 | [Host channel](../travel/host.py) | Publish one command at a time and wait for its own acknowledgement. |
 | [Store](../travel/store.py) and [ownership rules](../travel/schema.sql) | Hold the write lease of each character, enforce one owner, reserve a slot and decide the result for a ticket. Each new server process has a distinct boot ID. |

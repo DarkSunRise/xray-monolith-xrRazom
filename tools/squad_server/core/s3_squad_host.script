@@ -161,7 +161,7 @@ local function load_members()
         local id = players:GetPeerNetidAt(i)
         before[id] = roster(id)
     end
-    local old, change = members, s3_quest_host.before_squads()
+    local old, change = members, s3_game.before_squads()
     members = fresh
     for id, line in pairs(before) do
         if roster(id) ~= line then

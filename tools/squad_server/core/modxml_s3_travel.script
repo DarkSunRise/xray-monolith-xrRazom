@@ -186,7 +186,7 @@ end
 local function inside()
     local pos = db.actor:position()
     for name in pairs(exits) do
-        local zone = s3_routes.zone(name)
+        local zone = s3_game.routes().zone(name)
         if zone and zone:inside(pos) then return name end
     end
 end
@@ -228,7 +228,7 @@ end
 
 local function first_update()
     if not XrrPeering then return end
-    exits = s3_routes.exits()  -- an underground has none, its native transitions ask the server
+    exits = s3_game.routes().exits()  -- an underground has none, its native transitions ask the server
     -- Install outside xrr_patch_common's OnMsgOk wrapper. Calling through for
     -- an exit would announce a party-wide fade before the host's decision.
     local cls = ui_sr_teleport.msg_box_ui

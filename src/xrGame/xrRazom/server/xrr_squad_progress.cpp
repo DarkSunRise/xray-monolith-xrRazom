@@ -334,9 +334,9 @@ void xrr_squad_arrive(XrrHost& host, u64 netid)
     if (!record) return;
     const xr_string nickname = record->nickname;
     bring_progress(host, netid, *record);
-    // The tasks follow, for they look at the progress.
+    // What the game brings along follows, for its tasks look at the progress.
     luabind::functor<void> arrive;
-    R_ASSERT(ai().script_engine().functor("s3_task_travel_host.arrive", arrive));
+    R_ASSERT(ai().script_engine().functor("s3_game.arrive", arrive));
     string32 player;
     xr_sprintf(player, "%llu", static_cast<unsigned long long>(netid));
     arrive(static_cast<pcstr>(player), nickname.c_str());

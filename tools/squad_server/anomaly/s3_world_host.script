@@ -1,4 +1,4 @@
--- Server half of the world's own life. GAMMA's scripts know one player, db.actor.
+-- Server half of the world's own life. The scripts of the game know one player, db.actor.
 -- On the server that is only the engine's own actor, which nobody plays. Here
 -- they look at the players on the map instead.
 
@@ -7,7 +7,7 @@ local distance, near = s3_player_host.distance, s3_player_host.near
 local ARRIVAL = 15000  -- ms in which everybody around somebody new may appear
 local JUMP = 60        -- m in one look, which nobody walks
 
--- GAMMA lets no squad appear right in front of the player. In its own world everybody near is there
+-- The game lets no squad appear right in front of the player. In its own world everybody near is there
 -- when the map has loaded, before that rule is asked. Here a player comes into a world that runs, and
 -- the camp around them would stay empty until they walk away. So they get the same first moment.
 local arrived = {}     -- player -> { at, position }
@@ -107,11 +107,6 @@ local function install()
     respawns()
     bodies()
     loot()
-    -- It keeps 40 NPCs in one player's sight and deletes others at random. Here
-    -- everybody's surroundings are on one map.
-    grok_dynamic_despawner.enabled = false
-    s3_roads.start_host()
-    s3_unlocks_host.start()
 end
 
 function start()

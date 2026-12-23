@@ -1,0 +1,83 @@
+-- GAMMA: which parts of the Anomaly layer it needs, in which order, and what only it has.
+-- The core calls the functions below and knows nothing else about the game. Another game
+-- brings its own file of this name, see "Layers" in ARCHITECTURE.md.
+
+-- Modules that keep their state by task, next to things that are about none.
+local BY_TASK = { tasks_recover_item_on_corpse = true, tasks_veh_destroy = true }
+
+-- The exits of a map. Also on the clients.
+function routes()
+    return s3_routes
+end
+
+-- On the first update of a map, after every patch of the co-op. Whoever wraps a name later is
+-- asked first, so the order matters.
+local function install()
+    s3_placed_tasks_host.install()
+    s3_task_travel_host.install(s3_placed_tasks_host.PLACED)
+    s3_journal_host.install(BY_TASK)
+    s3_items_host.install()
+    s3_tasks_host.install()
+    s3_errand_host.install()
+    s3_story_squads_host.install()
+    s3_companions_host.install()
+    s3_zones_host.install()
+    s3_people_host.install()
+    s3_quest_host.install()
+    -- It keeps 40 NPCs in one player's sight and deletes others at random. Here
+    -- everybody's surroundings are on one map.
+    grok_dynamic_despawner.enabled = false
+    s3_roads.start_host()
+    s3_unlocks_host.start()
+end
+
+-- While the scripts load. options: event(line), path(name), online
+function start(options)
+    if options.online then
+        s3_clock_host.start(options)
+        s3_start_host.start(s3_start_host.camps, s3_start_host.begin_story)
+    end
+    s3_journal_host.start()
+    s3_items_host.start()
+    s3_errand_host.start()
+    s3_story_squads_host.start()
+    s3_companions_host.start()
+    s3_zones_host.start()
+    s3_world_host.start()
+    RegisterScriptCallback("actor_on_first_update", install)
+end
+
+-- The map has loaded, and nobody can enter yet.
+function ready()
+    s3_journal_host.ready()
+    s3_story_squads_host.ready()
+    s3_companions_host.ready()
+    s3_zones_host.ready()
+    s3_errand_host.ready()
+end
+
+-- True for a line of the coordinator that is about this game.
+function command(line)
+    return s3_clock_host.command(line)
+end
+
+function poll(now)
+    s3_clock_host.poll(now)
+end
+
+-- The engine calls it while a player enters, before the player gets the journal.
+function arrive(player, nick)
+    s3_companions_host.arrive(player, nick)
+    s3_task_travel_host.arrive(player, nick)
+end
+
+-- A player leaves for another map. The record is saved right after this.
+function depart(player, nick)
+    s3_companions_host.depart(player, nick)
+    s3_task_travel_host.depart(player, nick)
+end
+
+-- Before squads change. What it returns is called after that.
+function before_squads()
+    return s3_quest_host.before_squads()
+end

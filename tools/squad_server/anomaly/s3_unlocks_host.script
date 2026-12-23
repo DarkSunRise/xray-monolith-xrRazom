@@ -42,14 +42,14 @@ local function remember(key, name)
     end
 end
 
--- From a squadmate on another map. False when the player knows it.
-local function hear(key, name)
-    if has(s3_player_host.nick(), key, name) then return false end
-    remember(key, name)
-    return true
+-- From a squadmate on another map.
+local function hear(key, announce)
+    return function(_, name)
+        if has(s3_player_host.nick(), key, name) then return end
+        remember(key, name)
+        announce(name)
+    end
 end
-function achievement(name) return hear(ACHIEVEMENTS, name) end
-function article(name) return hear(ARTICLES, name) end
 
 local function own(key)
     local nick = s3_player_host.nick()
@@ -57,6 +57,8 @@ local function own(key)
 end
 
 function start()
+    s3_news_host.hear.achievement = hear(ACHIEVEMENTS, function(name) XrrPda():SendAchievementEarned(name) end)
+    s3_news_host.hear.article = hear(ARTICLES, function(name) XrrPda():SendEncyclopediaUnlocked(name) end)
     -- Some rewards are the server's work, such as the stashes of the tourist. The
     -- server itself has no achievements, or the next player would not be rewarded.
     local reward = OnPeerAchievementEarned

@@ -1,4 +1,5 @@
 {
+  "game": "gamma",
   "port": 28780,
   "players": 64,
   "pvp": false,

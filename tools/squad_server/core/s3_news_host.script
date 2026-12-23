@@ -1,7 +1,9 @@
--- News for squadmates who are not on this map. A road, an achievement, an article,
--- a step of a story or a new standing with a faction belongs to the whole squad. Whoever is here
--- hears of it at once. For the others the coordinator keeps it, and hands it to
--- the map where they play next.
+-- News for squadmates who are not on this map. What one of them finds out or achieves
+-- belongs to the whole squad. Whoever is here hears of it at once. For the others the
+-- coordinator keeps it, and hands it to the map where they play next.
+--
+-- A step of a story and a standing with a faction are the engine's, so they are here. Other
+-- modules add their own kinds to "hear" and send them with tell().
 --
 -- The number of the last news lies in the character's own record, saved together
 -- with what the news brought. So it counts once, whichever map fails in between.
@@ -15,6 +17,7 @@ local standing = {}   -- identity -> faction -> { value, delta }
 local stories = {}    -- identity -> info portion -> known, or done with
 local arrived = {}    -- identity -> when this map first saw the player
 local waiting = {}    -- identity -> list of { number, words }
+local errand = function() end
 
 local function submit(lines)
     nonce = nonce + 1
@@ -24,9 +27,13 @@ local function submit(lines)
     event("news told " .. nonce)
 end
 
--- To a map, see s3_errand_host.
+-- To a map and not to a player. There fn(map, number, words) of on_errand gets it.
 function send(map, text)
     submit({ "@" .. map .. " " .. text })
+end
+
+function on_errand(fn)
+    errand = fn
 end
 
 -- From work for a player, see s3_player_host.
@@ -70,19 +77,7 @@ local function flush()
     submit(lines)
 end
 
-local hear = {}
-
-function hear.road(_, from, to)
-    XrrPda():SendRouteOpened(from, to, false)
-end
-
-function hear.achievement(_, name)
-    if s3_unlocks_host.achievement(name) then XrrPda():SendAchievementEarned(name) end
-end
-
-function hear.article(_, name)
-    if s3_unlocks_host.article(name) then XrrPda():SendEncyclopediaUnlocked(name) end
-end
+hear = {}  -- kind -> fn(identity, words...), called as work for that player
 
 function hear.goodwill(id, community, value, how)
     XrrSquad():ChangeGoodwill(id, community, tonumber(value), how == "more")
@@ -126,7 +121,7 @@ function command(line)
     for text in io.lines(path("s3-news.txt")) do
         local number, id, words = text:match("^(%d+) (%S+) (.+)$")
         if id:sub(1, 1) == "@" then
-            s3_errand_host.hear(id:sub(2), tonumber(number), str_explode(words, " "))
+            errand(id:sub(2), tonumber(number), str_explode(words, " "))
         elseif arrived[id] then
             waiting[id] = waiting[id] or {}
             table.insert(waiting[id], { tonumber(number), str_explode(words, " ") })

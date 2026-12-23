@@ -8,16 +8,8 @@ local function tell(player, id, what)
     xrr_script_event.send("s3_quest", player, what .. " " .. id)
 end
 
-local function install()
-    s3_task_travel_host.install()  -- before the journal wraps the same names
-    journal.install()
-    s3_items_host.install()
-    s3_tasks_host.install()
-    s3_errand_host.install()
-    s3_story_squads_host.install()
-    s3_companions_host.install()
-    s3_zones_host.install()
-    s3_people_host.install()
+-- After the journal, which looks into the same function.
+function install()
     local manager = task_manager.CRandomTask
     local give = manager.give_task
     -- Named before the journal announces the task.
@@ -49,22 +41,4 @@ function before_squads()
         -- Repeating a task to those who have it changes nothing for them.
         for key in pairs(changed) do journal.announce(key) end
     end
-end
-
-function ready()
-    journal.ready()
-    s3_story_squads_host.ready()
-    s3_companions_host.ready()
-    s3_zones_host.ready()
-    s3_errand_host.ready()
-end
-
-function start()
-    journal.start()
-    s3_items_host.start()
-    s3_errand_host.start()
-    s3_story_squads_host.start()
-    s3_companions_host.start()
-    s3_zones_host.start()
-    RegisterScriptCallback("actor_on_first_update", install)
 end

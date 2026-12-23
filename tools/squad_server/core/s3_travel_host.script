@@ -64,8 +64,8 @@ local function on_exit(nonce, sender)
 end
 
 local function find_exit(trip)
-    for name, destination in pairs(s3_routes.exits()) do
-        local id = s3_routes.zone_id(name)
+    for name, destination in pairs(s3_game.routes().exits()) do
+        local id = s3_game.routes().zone_id(name)
         if id and XrrTravel():Allowed(trip.id, trip.conn, id) then
             return name, id, destination
         end
@@ -75,7 +75,7 @@ end
 -- The transition of this exit names the arrival point on the other map. Members
 -- of a party step out side by side.
 local function arrival(trip)
-    local from = s3_routes.gate_position(trip.name)
+    local from = s3_game.routes().gate_position(trip.name)
     if not from then return "" end
     local x, y, z = XrrTravel():Arrival(from.x, from.y, from.z, trip.level):match("^(%S+) (%S+) (%S+)$")
     if not x then return "" end
@@ -128,7 +128,7 @@ end
 
 local function still_there(trip)
     if trip.place then return XrrTravel():Ready(trip.id, trip.conn) end
-    return s3_routes.zone_id(trip.name) == trip.zone and XrrTravel():Allowed(trip.id, trip.conn, trip.zone)
+    return s3_game.routes().zone_id(trip.name) == trip.zone and XrrTravel():Allowed(trip.id, trip.conn, trip.zone)
 end
 
 local commands = {}
@@ -174,10 +174,7 @@ local function on_goodbye(id, conn)
     if not trip or trip.conn ~= conn then return end
     trips[id] = nil
     local left = trip.granted and time_continual() < trip.deadline and XrrTravel():Command("freeze", trip.nick, id)
-    if left then
-        s3_companions_host.depart(id, trip.nick)
-        s3_task_travel_host.depart(id, trip.nick)
-    end
+    if left then s3_game.depart(id, trip.nick) end
     report(left and "departed" or "denied", trip)
 end
 

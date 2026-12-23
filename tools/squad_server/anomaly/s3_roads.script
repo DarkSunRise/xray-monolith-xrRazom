@@ -1,4 +1,4 @@
--- Roads between maps, which GAMMA opens one by one: guides sell them, tasks show
+-- Roads between maps, which the game opens one by one: guides sell them, tasks show
 -- them. The co-op keeps them in the world of the host, but here the next map is
 -- another world. So they belong to the character and travel with it. The squad
 -- hears of a new one, also on other maps.
@@ -51,6 +51,7 @@ function start_host()
         elsewhere(from, to)
     end
     _G.OnRouteOpened = elsewhere
+    function s3_news_host.hear.road(_, from, to) XrrPda():SendRouteOpened(from, to, false) end
     _G.xrr_collect_open_routes = function() return { opened_routes = false, routes = {} } end
 end
 

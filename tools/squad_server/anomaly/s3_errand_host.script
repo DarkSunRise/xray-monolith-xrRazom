@@ -146,7 +146,7 @@ function ready()
 end
 
 -- From s3_news_host: a line for some map.
-function hear(map, number, words)
+local function hear(map, number, words)
     if map ~= here or number <= done then return end
     log("[s3server] errand " .. number .. ": " .. table.concat(words, " "))
     done = number
@@ -156,5 +156,6 @@ function hear(map, number, words)
 end
 
 function start()
+    s3_news_host.on_errand(hear)
     RegisterScriptCallback("save_state", function(m_data) m_data[KEY] = done end)
 end
