@@ -181,6 +181,10 @@ local function work(squad, step, only)
     local audience, everybody = {}, { squad.player, unpack(s3_squad_host.mates(squad.player)) }
     for _, avatar in ipairs(squad) do audience[avatar:id()] = true end
     party = squad
+    -- The co-op leaves quest items to the game of the player who has moved the zone on.
+    -- Here only the server runs these zones, so nobody else would hand them out.
+    local remote = _G.xrr_remote_info
+    _G.xrr_remote_info = {}
     for id in pairs(only or zones) do
         local st = db.storage[id]
         if st and st.object then
@@ -196,7 +200,7 @@ local function work(squad, step, only)
             zones[id] = nil
         end
     end
-    party = nil
+    party, _G.xrr_remote_info = nil, remote
 end
 
 -- Living players of this map by squad.
@@ -230,6 +234,36 @@ local function press(id)
     if squad then work(squad, pressed, { [id] = true }) end
 end
 
+-- With this avatar as the player.
+local function as(avatar, fn, ...)
+    local host = db.actor
+    db.actor = avatar
+    local ok, result = pcall(fn, ...)
+    db.actor = host
+    if not ok then error(result, 0) end
+    return result
+end
+
+-- What a zone does to "the actor" it does to this squad: hostility of the story's
+-- people to each of them, a quest item out of the bag of whoever carries it.
+local function scope_effects()
+    local set_enemy, remove = xr_effects.lttz_set_squad_enemy_to_actor, xr_effects.remove_item
+    xr_effects.lttz_set_squad_enemy_to_actor = function(...)
+        if not party then return set_enemy(...) end
+        for _, avatar in ipairs(party) do as(avatar, set_enemy, ...) end
+    end
+    xr_effects.remove_item = function(actor, npc, params)
+        if not party then return remove(actor, npc, params) end
+        local left, found = tonumber(params[2]) or 1, {}
+        for _, avatar in ipairs(party) do
+            avatar:iterate_inventory(function(_, item)
+                if item:section() == params[1] and #found < left then found[#found + 1] = item:id() end
+            end, avatar)
+        end
+        for _, id in ipairs(found) do alife_release_id(id) end
+    end
+end
+
 -- Conditions about places ask for this squad, distances and factions for its first player.
 local function scope_conditions()
     for _, name in ipairs({ "actor_in_zone", "actor_inside_zone" }) do
@@ -247,12 +281,7 @@ local function scope_conditions()
         local original = xr_conditions[name]
         xr_conditions[name] = function(actor, npc, params)
             if not party then return original(actor, npc, params) end
-            local host = db.actor
-            db.actor = party[1]
-            local ok, result = pcall(original, actor, npc, params)
-            db.actor = host
-            if not ok then error(result, 0) end
-            return result
+            return as(party[1], original, actor, npc, params)
         end
     end
 end
@@ -263,6 +292,7 @@ end
 
 function install()
     scope_conditions()
+    scope_effects()
     local press_for_all = _G.OnPlayerSwitchButton
     _G.OnPlayerSwitchButton = function(player, id, state)
         if zones[id] then return press(id) end
