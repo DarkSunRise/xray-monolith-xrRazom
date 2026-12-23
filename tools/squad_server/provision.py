@@ -236,9 +236,13 @@ def pack_player(dest, address):
         (files/folder).mkdir(parents=True)
     deploy(files, False, False)
     deploy_travel(files, False, True)
+    # The compiler leaves the folder of this checkout in assert texts. Same length, so nothing moves.
+    exe = files/'bin/AnomalyDX11AVX.exe'
+    exe.write_bytes(re.sub(re.escape(str(repo).encode()), lambda found: b'_'*len(found[0]), exe.read_bytes(), flags=re.I))
     for name in ('Play.cmd', 'Play.ps1'):
         shutil.copyfile(tools/'player'/name, files/name)
-    (dest/'server.txt').write_text(address + '\n', 'ascii')
+    if address:
+        (dest/'server.txt').write_text(address + '\n', 'ascii')
     print('Packed', shutil.make_archive(str(dest), 'zip', dest.parent, dest.name), flush=True)
 
 
@@ -249,7 +253,7 @@ if __name__ == '__main__':
     parser.add_argument('--role', choices=['server','client','test','load','travel','online','player'], required=True)
     parser.add_argument('--world', type=Path, help='Settings for a new --role online, by default travel/world.json')
     parser.add_argument('--clients', type=int, default=0, help='Unattended clients for tests of --role online')
-    parser.add_argument('--address', help='The server for --role player: ADDRESS or ADDRESS:PORT')
+    parser.add_argument('--address', help='The server for --role player: ADDRESS or ADDRESS:PORT. The launcher asks for it and needs none')
     parser.add_argument('--port', type=int, default=28751)
     parser.add_argument('--max-players', type=int, default=4,
                         help='Server only. Experimental above 4, absolute maximum 100.')
@@ -276,8 +280,8 @@ if __name__ == '__main__':
     if a.role == 'client' and not re.fullmatch('[a-zA-Z0-9_]{1,20}',a.nick or ''):
         parser.error('Pass a unique --nick for this client')
     if a.role == 'player':
-        if not re.fullmatch(r'[A-Za-z0-9.-]+(:\d+)?', a.address or '') or not root.name.startswith('Squad3-Online'):
-            parser.error('Pass --address and a destination called Squad3-Online...')
+        if not re.fullmatch(r'[A-Za-z0-9.-]+(:\d+)?', a.address or 'none') or not root.name.startswith('Squad3-Online'):
+            parser.error('Pass a destination called Squad3-Online... and a valid --address')
         pack_player(root, a.address)
     elif a.role == 'online':
         prepare_world(base, root, a.world, a.clients)

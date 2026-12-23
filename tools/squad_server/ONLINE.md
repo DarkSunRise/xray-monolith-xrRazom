@@ -49,6 +49,8 @@ python -B tools\squad_server\provision.py E:\Squad3\Game E:\pack\Squad3-Online -
 
 This makes `Squad3-Online.zip`, about 14 MB: our EXE, scripts and an installer. The installer asks for a name in the Zone, because the server knows a character by it and refuses the default `Player`. It makes a separate copy of the player's own Squad3 with hard links, in half a minute, and does not change the original. It gives the chat the Enter key when neither has another use, because the co-op leaves the chat without one and squads are made there. `Play.cmd` connects to the address in `server.txt`. The game keeps trying for some minutes while the world is starting, and after a crash it returns by itself.
 
+Without `--address` the same package goes into `Squad3.exe`, the [launcher](https://github.com/DarkSunRise/gamma-squad3/blob/main/mt/README.md#player-launcher). It installs GAMMA, this package and later versions of both, and asks for the address once. Client and server come from one build, so a new client means a new world and a new launcher. The package has the folder of this checkout blanked out of the EXE. An interrupted first copy starts over at the next run.
+
 A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in the player's `appdata`. The server stores a hash of the key. Steam is not involved: the online mode uses the standalone transport on both sides, whether Steam runs or not. The two transports cannot connect to each other.
 
 ## How it plays

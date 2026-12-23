@@ -9,7 +9,7 @@ function Test-Game([string]$Path) {
         (Test-Path -LiteralPath "$Path\gamedata\scripts\zcc_casual_coop.script")
 }
 if (!$Game) {
-    foreach ($near in "$package\..","$package\..\Game","$package\..\GAMMA-MT\Game") {if (Test-Game $near) {$Game=$near;break}}
+    foreach ($near in "$package\..","$package\..\Game","$package\..\build\mt\Game","$package\..\GAMMA-MT\Game") {if (Test-Game $near) {$Game=$near;break}}
 }
 if (!$Game) {
     Add-Type -AssemblyName System.Windows.Forms
@@ -24,7 +24,11 @@ $dest=if ($Destination) {[IO.Path]::GetFullPath($Destination)} else {"$(Split-Pa
 if (Get-Process AnomalyDX11AVX -ErrorAction SilentlyContinue | Where-Object Path -eq "$dest\bin\AnomalyDX11AVX.exe") {throw 'Close the online game first'}
 
 if (!(Test-Path -LiteralPath "$dest\s3-online.txt")) {
-    if (Test-Path -LiteralPath $dest) {throw "Unfinished or foreign folder, check and remove it first: $dest"}
+    # Our own interrupted copy: there is no character in it yet, so start over.
+    if (Test-Path -LiteralPath "$dest\s3-copying.txt") {[IO.Directory]::Delete($dest,$true)}
+    if (Test-Path -LiteralPath $dest) {throw "Foreign folder, check and remove it first: $dest"}
+    [void][IO.Directory]::CreateDirectory($dest)
+    [IO.File]::WriteAllText("$dest\s3-copying.txt",'')
     Add-Type -Namespace S3 -Name Disk -MemberDefinition '[DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool CreateHardLinkW(string link, string file, System.IntPtr zero);'
     $linked=[Collections.Generic.HashSet[string]]::new([string[]]('.dds','.ogf','.omf','.ogg','.wav','.thm','.geom','.geomx','.cform','.avi','.ogm'),[StringComparer]::OrdinalIgnoreCase)
     'Copying, this takes a few minutes'
@@ -78,4 +82,5 @@ if (!($settings -match '^bind(_sec)? (xrr_chat .*|\S+ kRETURN\s*)$')) {
     [IO.File]::WriteAllLines("$dest\appdata\user.ltx",$settings,$cp1251)
 }
 [IO.File]::WriteAllText("$dest\s3-online.txt",'installed')
+[IO.File]::Delete("$dest\s3-copying.txt")
 "Ready, $Name. Start $dest\Play.cmd"
