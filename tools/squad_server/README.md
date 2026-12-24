@@ -15,7 +15,7 @@ To host a lasting world for 30 to 60 players, start with [ONLINE.md](ONLINE.md).
 
 ## Build and provision
 
-The starting point is [develop-mt 626d741](https://github.com/Riabkov/xray-monolith-xrRazom/commit/626d741b8158306c595da129830ec9a41f2f2cfa). Optick is pinned by the submodule. Use [Squad3 MT beta 2](https://github.com/DarkSunRise/gamma-squad3/tree/004b8d7df53b2f370c4534bfb86a6df4bafa66aa/mt) for the installed GAMMA Game directory, Casual Coop Zone and runtime DLLs. Use an unmodified donor on the same NTFS volume. The provisioning tool links large media and database files to the donor. Never edit those files in place or run an updater over the linked folders.
+The work started from [develop-mt 626d741](https://github.com/Riabkov/xray-monolith-xrRazom/commit/626d741b8158306c595da129830ec9a41f2f2cfa). Optick is pinned by the submodule. Use [Squad3 MT beta 2](https://github.com/DarkSunRise/gamma-squad3/tree/004b8d7df53b2f370c4534bfb86a6df4bafa66aa/mt) for the installed GAMMA Game directory, Casual Coop Zone and runtime DLLs. Use an unmodified donor on the same NTFS volume. The provisioning tool links large media and database files to the donor. Never edit those files in place or run an updater over the linked folders.
 
 Developers need Git, Visual Studio 2026 with C++ x64 v145, Windows SDK 10.0.26100.0 and Steamworks SDK 1.64 from Valve. Use Python 3.12+ for installation and QA. The provisioner and the optional packing tools use `Path.is_junction()` when checking game directories. Build once and use the exact same executable and scripts for everyone. Run these PowerShell commands from the fork root using short ASCII paths without spaces. Substitute your own paths.
 
