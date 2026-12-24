@@ -660,6 +660,10 @@ The physics library sometimes writes `ODE Message 3: LCP internal error, s <= 0`
 
 ## Native Linux feasibility
 
+The [CMake build](native/README.md) now links standalone GNS V12 on Windows and Linux. Both the physics and transport tests passed on x86-64 with MSVC and GCC. Clang also passed the CPU test without the network package. The 100 steps reproduced y = 5.04595 and vertical speed = −9.81, with zero contacts in the air and one sphere/plane contact of depth 0.25 after repositioning.
+
+On the offline Wine QA map two native Ubuntu ELF64 S3Load peers joined the Windows server alongside one full Windows game. During the 8-second hold both peers received AI updates. Both leaves were acknowledged with no unexpected disconnect, event error or lease conflict. In a separate Wine run the full game travelled to Bar and back, saved, restarted both processes and reconciled ownership with PostgreSQL. These are interoperability checks. The early probes below record the starting point of the port.
+
 Local probes used GCC 13 on x86-64 Ubuntu 24.04 under WSL. Only the probes ran as Linux binaries. The Docker world above still runs through Wine.
 
 * The unmodified workload [join](load/join.cpp) and [state](load/state.cpp) sources linked into an ELF test. It matched the QA client's protocol and message table, formed 60 HELLO messages and delivered 6,060 synthetic position packets to 59 peers each in memory. The test supplied the send function and set the ready flag locally. It exercised neither sockets nor game clients.

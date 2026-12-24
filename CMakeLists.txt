@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22)
+project(Squad3 LANGUAGES C CXX)
+include(CTest)
+find_package(Threads REQUIRED)
+add_subdirectory(tools/squad_server/native)

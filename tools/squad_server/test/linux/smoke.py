@@ -244,6 +244,27 @@ def visit_bar(world, port, host_flags, observed, result):
     return arrived
 
 
+def native_load(port):
+    """Two protocol-only Linux peers, observed by the full Windows game."""
+    for nick in ("S3Bot01", "S3Bot02"):
+        server(f"travel seed {nick} 0", "travel seed ok")
+    log, = (HOME / CLIENT / "appdata/logs").glob("xray*.log")
+    binary = HOME / SERVER / "bin/S3Load"
+    shutil.copyfile(QA / "native/S3Load", binary)
+    binary.chmod(0o700)
+    with binary.open("rb") as stream:
+        check(stream.read(5) == b"\x7fELF\x02", "expected a native ELF64 load driver")
+    publish(HOME / SERVER / "s3-instance.txt", "server online")
+    run = subprocess.run([binary, "--profile", log, "--port", str(port), "--players", "2", "--observers", "1",
+                          "--online", "stalker", "--level", "l01_escape", "--home", "-221,-19.9,-168.2",
+                          "--seconds", "8", "--tags", "1", "--shots", "1"],
+                         cwd=binary.parent, env=dict(os.environ, LD_LIBRARY_PATH="/qa/native"),
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+    (OUT / "native-load.log").write_bytes(run.stdout)
+    check(run.returncode == 0 and b"status=PASS" in run.stdout, "native load driver failed, see native-load.log")
+    print("Native ELF64 network peers passed")
+
+
 def smoke(port, world=None):
     setup = {}
     if LOCAL:
@@ -301,6 +322,9 @@ def smoke(port, world=None):
     check(observed["marker"] == "true" and float(observed["cash"]) == float(initial["cash"]) + 10000
           and float(observed["rounds"]) == 5, "seed not applied")
     check_processes(result)
+    if "--native-load" in sys.argv:
+        native_load(port)
+        result["native_network_peers"] = 2
     done = 3
     if world is not None:
         observed = visit_bar(world, port, host, observed, result)

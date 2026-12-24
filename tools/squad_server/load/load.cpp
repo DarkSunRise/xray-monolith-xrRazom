@@ -4,8 +4,7 @@
 #include "join.h"
 #include "state.h"
 
-#define STEAMNETWORKINGSOCKETS_STANDALONELIB
-#include <steam/isteamnetworkingsockets.h>
+#include "standalone.h"
 
 #include <algorithm>
 #include <charconv>
@@ -18,11 +17,6 @@
 #include <stdexcept>
 #include <string_view>
 #include <thread>
-
-extern "C" {
-    __declspec(dllimport) bool GameNetworkingSockets_Init(const SteamNetworkingIdentity*, SteamNetworkingErrMsg&);
-    __declspec(dllimport) void GameNetworkingSockets_Kill();
-}
 
 namespace {
 // Cover the 32/33 boundary and every possible configured capacity, including

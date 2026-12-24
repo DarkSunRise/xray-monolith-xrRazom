@@ -70,7 +70,7 @@ def stream_data(stream, games, budget_gib=25, direct=(), archives=False):
 
 
 def run(root, output, xvfb=False, runtime=None, local_data=False, restart=False, limit_mib=None, round_trip=False,
-        stage_archives=False):
+        stage_archives=False, native_load=None):
     config = json.loads((root / "world.json").read_text("utf-8"))
     if (not config["database"].endswith("-qa") or "-s3_loopback" not in config.get("server_flags", [])
             or (root / "live.json").exists() or config["maps"][0]["level"] != CORDON):
@@ -126,6 +126,13 @@ def run(root, output, xvfb=False, runtime=None, local_data=False, restart=False,
         if round_trip:
             args += mount(root / "pristine" / BAR / f"s3_world.{ext}", f"/qa/bar/s3_world.{ext}")
     args += mount(HERE / "smoke.py", "/qa/smoke.py")
+    if native_load:
+        # Stage a native client and its local dependencies, never an install or profile.
+        if not (native_load / "S3Load").is_file():
+            raise ValueError("--native-load needs a directory with the Linux S3Load executable")
+        for file in native_load.iterdir():
+            if file.is_file() and (file.name == "S3Load" or ".so" in file.suffixes):
+                args += mount(file, f"/qa/native/{file.name}")
     args += mount(HERE.parents[1] / "load/headless_results.py", "/qa/headless_results.py")
     travel = HERE.parents[1] / "travel"
     args += mount(travel / "roster.py", "/qa/travel/roster.py")
@@ -148,6 +155,8 @@ def run(root, output, xvfb=False, runtime=None, local_data=False, restart=False,
     if xvfb:
         args += ["xvfb-run", "-a"]
     args += ["python3", "-Bu", "/qa/smoke.py", str(port)]
+    if native_load:
+        args.append("--native-load")
     if restart:
         args.append("--restart")
     if round_trip:
@@ -171,6 +180,7 @@ if __name__ == "__main__":
     parser.add_argument("--xvfb", action="store_true", help="diagnostics with an image built with --build-arg WITH_XVFB=1")
     parser.add_argument("--runtime", type=Path, help="local x64 Microsoft.VC143.CRT directory")
     parser.add_argument("--restart", action="store_true", help="restart both processes and verify the character")
+    parser.add_argument("--native-load", type=Path, help="directory with the native Linux S3Load executable and shared libraries")
     parser.add_argument("--round-trip", action="store_true", help="visit Bar and return using an ephemeral PostgreSQL")
     parser.add_argument("--stage-archives", action="store_true",
                         help="include CPU-only archives in the Linux tmpfs for an I/O control, needs 36 GiB")
@@ -179,4 +189,4 @@ if __name__ == "__main__":
                         help="stage loose files in a temporary Linux tmpfs, needs 12 GiB with packed media or 36 GiB otherwise")
     args = parser.parse_args()
     raise SystemExit(run(args.root.resolve(strict=True), args.output, args.xvfb, args.runtime,
-                         args.local_data, args.restart, args.limit_mib, args.round_trip, args.stage_archives))
+                         args.local_data, args.restart, args.limit_mib, args.round_trip, args.stage_archives, args.native_load))
