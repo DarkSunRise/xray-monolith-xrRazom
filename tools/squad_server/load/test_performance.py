@@ -66,7 +66,8 @@ class PerformanceTests(unittest.TestCase):
 
     def test_full_hold_across_midnight(self):
         lines = ["[23:59:45.000] render world_ticks=105", "[23:59:59.000] render world_ticks=200",
-                 "[23:59:59.025] [s3bench] samples 80000/60000 25000/9000",
+                 # 25 ms from the start boundary, then 9 ms work before logging.
+                 "[23:59:59.034] [s3bench] samples 80000/60000 25000/9000",
                  "[00:00:09.000] render world_ticks=600", "[00:00:10.000] [s3bench] samples 25000/3000"]
         report = ticks(lines, datetime(2026, 1, 1, 23, 59, 59), datetime(2026, 1, 2, 0, 0, 10))
         self.assertEqual(report["ticks_per_second"], 40)
@@ -76,3 +77,15 @@ class PerformanceTests(unittest.TestCase):
     def test_no_samples_is_not_a_pass(self):
         with self.assertRaises(RuntimeError):
             ticks([], datetime.now(), datetime.now())
+
+    def test_slow_intervals_overlap_confirmed_saves(self):
+        lines = ["[11:59:59.950] [s3server] saving s3_world", "[12:00:00.000] render world_ticks=100",
+                 "[12:00:00.045] [s3server] saved s3_world",
+                 "[12:00:00.400] [s3bench] samples 200000/3000 100000/9000 120000/180000",
+                 "[12:00:00.500] [s3server] saving s3_world",
+                 "[12:00:00.620] [s3bench] samples 100000/2000 25000/8000",
+                 "[12:00:10.000] render world_ticks=500"]
+        report = ticks(lines, datetime(2026, 1, 1, 12), datetime(2026, 1, 1, 12, 0, 10))
+        self.assertEqual(report["interval_ms"]["n"], 4)
+        self.assertEqual(report["intervals_ge_100_ms"], 3)
+        self.assertEqual(report["slow_intervals_overlapping_saves"], 1)

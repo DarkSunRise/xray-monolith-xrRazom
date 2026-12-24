@@ -57,27 +57,44 @@ def camp(game, name):
 def ticks(lines, start, end):
     """Whole ten-second windows, plus individual intervals and work from -s3_bench."""
     rows, intervals, busy = [], [], []
+    saving, saves, slow = None, [], []
     midnight = start.replace(hour=0, minute=0, second=0, microsecond=0)
     for i, (ms, line) in enumerate(timed(lines)):
         if i == 0 and midnight + timedelta(milliseconds=ms) > start:
             midnight -= timedelta(days=1)  # process started the night before the measured interval
         now = midnight + timedelta(milliseconds=ms)
+        # A save may begin before HOLD or be acknowledged after its end.
+        if "[s3server] saving s3_world" in line:
+            saving = now
+        elif "[s3server] saved s3_world" in line and saving is not None:
+            saves.append((saving, now))
+            saving = None
         if not start <= now <= end:
             continue
         if match := TICKS.search(line):
             rows.append((ms, int(match[1])))
         elif "[s3bench]" in line and " samples " in line:
-            # Samples in a batch end at the timestamp of this line. Exclude its pre-HOLD prefix.
-            for dt, work in reversed(re.findall(r"(\d+)/(\d+)", line)):
+            # Intervals run from tick start to tick start. The log timestamp
+            # follows the work of the last tick, which can itself be long.
+            samples = re.findall(r"(\d+)/(\d+)", line)
+            if not samples:
+                continue
+            now -= timedelta(microseconds=int(samples[-1][1]))
+            for dt, work in reversed(samples):
+                until = now
                 now -= timedelta(microseconds=int(dt))
                 if now < start:
                     break
+                if int(dt) >= 100000:
+                    slow.append((now, until))
                 intervals.append(int(dt) / 1000)
                 busy.append(int(work) / 1000)
     rates = [(b[1] - a[1]) * 1000 / (b[0] - a[0]) for a, b in zip(rows, rows[1:]) if b[0] > a[0]]
     require(rates, "no simulation rate in the log")
     require(intervals, "no tick samples, check -s3_bench and the server build")
+    overlaps = sum(any(a < end_save and b > begin_save for begin_save, end_save in saves) for a, b in slow)
     return dict(ticks_per_second=round(statistics.mean(rates), 1), slowest_10_s=round(min(rates), 1),
+                intervals_ge_100_ms=len(slow), slow_intervals_overlapping_saves=overlaps,
                 interval_ms=summary(intervals), work_ms=summary(busy))
 
 
