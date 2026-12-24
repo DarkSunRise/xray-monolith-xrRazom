@@ -3,6 +3,7 @@
 
 #include "xrdebug.h"
 #include "os_clipboard.h"
+#include "../xrEngine/HiddenWindow.h"
 
 #include <sal.h>
 #include <dxerr.h>
@@ -272,17 +273,10 @@ namespace
 	}
 }
 
-// A server and a hidden test client end at once, so that whoever started them can tell.
-static bool nobody_watches()
-{
-	static const bool result = strstr(GetCommandLine(), "-s3_server") || strstr(GetCommandLine(), "-s3_hidden");
-	return result;
-}
-
 // Modal error window with selectable text and a Copy button; text must use \r\n line breaks.
 static void show_fatal_window(LPCSTR title, LPCSTR text)
 {
-	if (nobody_watches())
+	if (xr_hidden_window())
 		return;
 
 	ClipCursor(nullptr);
@@ -391,7 +385,8 @@ void xrDebug::backend(const char* expression, const char* description, const cha
     if (IsDebuggerPresent())
         DebugBreak();
 
-	ShowWindow(GetActiveWindow(), SW_FORCEMINIMIZE);
+	if (!xr_hidden_window())
+		ShowWindow(GetActiveWindow(), SW_FORCEMINIMIZE);
 	show_fatal_window("Fatal Error", assertion_info);
 
 	CS.Leave();
@@ -681,7 +676,7 @@ void SetupExceptionHandler(const bool& dedicated)
 	SetErrorMode(prevMode|SEM_NOGPFAULTERRORBOX);
     BT_InstallSehFilter();
 #if 1//ndef USE_OWN_ERROR_MESSAGE_WINDOW
-    if (!dedicated && !strstr(GetCommandLine(), "-silent_error_mode"))
+    if (!dedicated && !xr_hidden_window() && !strstr(GetCommandLine(), "-silent_error_mode"))
         BT_SetActivityType(BTA_SHOWUI);
     else
         BT_SetActivityType(BTA_SAVEREPORT);
@@ -975,7 +970,7 @@ LONG WINAPI UnhandledFilter(_EXCEPTION_POINTERS* pExceptionInfo)
     if (IsDebuggerPresent())
         DebugBreak();
 
-	if (nobody_watches())
+	if (xr_hidden_window())
 		TerminateProcess(GetCurrentProcess(), 1);
 
 	ShowCursor(true);
