@@ -720,8 +720,8 @@ static void lua_players_send_peer_gesture(XrrPlayersFacade*, pcstr base, u32 edg
     xrr_player_local_gesture_edge(base, xrr_phased_flags(XrrGestureEdge(edge)));
 }
 
-static void lua_players_play_emote(XrrPlayersFacade*, pcstr base, pcstr sound)
-{ xrr_emote_start(base, sound); }
+static void lua_players_play_emote(XrrPlayersFacade*, pcstr base, pcstr sound, bool low)
+{ xrr_emote_start(base, sound, low); }
 
 static void lua_players_note_vetoed_use(XrrPlayersFacade*, pcstr section)
 { xrr_player_note_vetoed_use(section); }
