@@ -9,6 +9,7 @@
 #include "level_graph.h"
 #include "xrServer.h"
 #include <cstring>
+#include "../../../xrCore/platform/io.h"
 
 XrrTravelGates& xrr_travel_gates()
 {
@@ -56,6 +57,7 @@ static bool stage_traveler(XrrPeerDb& db, pcstr nickname, u64 netid)
     // The engine VFS directory index may therefore not list the incoming file.
     string_path path;
     FS.update_path(path, "$game_saves$", "s3_incoming.xrr_peers");
+#ifdef _WIN32
     HANDLE handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                 FILE_ATTRIBUTE_NORMAL, nullptr);
     if (handle == INVALID_HANDLE_VALUE) return false;
@@ -68,6 +70,19 @@ static bool stage_traveler(XrrPeerDb& db, pcstr nickname, u64 netid)
         if (!ReadFile(handle, bytes.data(), DWORD(bytes.size()), &got, nullptr)) got = 0;
     }
     CloseHandle(handle);
+#else
+    std::FILE* file = xr::io::open_stream(path, "rb");
+    if (!file) return false;
+    const auto size = std::fseek(file, 0, SEEK_END) == 0 ? std::ftell(file) : -1;
+    xr_vector<u8> bytes;
+    size_t got = 0;
+    if (size >= 12 && size <= 16 * 1024 * 1024 && std::fseek(file, 0, SEEK_SET) == 0)
+    {
+        bytes.resize(size_t(size));
+        got = std::fread(bytes.data(), 1, bytes.size(), file);
+    }
+    std::fclose(file);
+#endif
     if (!got || got != bytes.size()) return false;
 
     IReader input(bytes.data(), int(bytes.size()));

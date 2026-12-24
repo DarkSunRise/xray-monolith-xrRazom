@@ -11,6 +11,14 @@
 #include "../net/xrr_net_manager.h"
 #include "xrr_mcm_sync.h"
 
+namespace {
+constexpr pcstr XRR_RULE_VOICE_RANGE = "options/xrrazom/xrr_session/voice_range";
+constexpr pcstr XRR_RULE_VOICE_RADIO = "options/xrrazom/xrr_session/voice_radio";
+}
+
+#ifdef S3_NATIVE
+#include "../server/xrr_voice_headless.inl"
+#else
 #include "Level.h"
 #include "../Include/xrRender/Kinematics.h"
 #include "../../xrSound/Sound.h"
@@ -23,9 +31,6 @@
 #include <atomic>
 
 namespace {
-
-constexpr pcstr XRR_RULE_VOICE_RANGE = "options/xrrazom/xrr_session/voice_range";
-constexpr pcstr XRR_RULE_VOICE_RADIO = "options/xrrazom/xrr_session/voice_radio";
 
 constexpr u32   MAX_SPEAKERS           = 4;
 // One slot past the remote speakers, so a self-test never takes a player's.
@@ -1140,6 +1145,8 @@ float xrr_voice_volume() { return g_xrr_voice_volume / 100.f; }
 float xrr_voice_radio_volume() { return g_xrr_voice_radio_volume / 100.f; }
 
 float xrr_voice_radio_noise() { return g_xrr_voice_radio_noise / 100.f; }
+
+#endif
 
 bool xrr_voice_radio()
 {

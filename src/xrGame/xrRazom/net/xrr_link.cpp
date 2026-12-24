@@ -3,8 +3,10 @@
 #include "xrr_net_handshake.h"
 #include "xrr_transport.h"
 #include "../core/xrr_buf.h"
+#ifdef _WIN32
 #include <steam/isteamuser.h>
 #include <steam/isteamfriends.h>
+#endif
 #include <steam/isteamnetworkingutils.h>
 #include <chrono>
 
@@ -55,6 +57,7 @@ void XrrLink::init_gns()
     }
 }
 
+#ifdef _WIN32
 // Steam overlay "Join Game"
 
 // Fires on the Steam callback thread. A free listener so xrr_link.h need not
@@ -103,6 +106,7 @@ void XrrOverlayJoinListener::on_join_requested(GameRichPresenceJoinRequested_t* 
     if (s_overlay_join.m_link)
         s_overlay_join.m_link->set_pending_join_steam64(id);
 }
+#endif
 
 // Lifetime
 
@@ -111,8 +115,10 @@ XrrLink::XrrLink()
     s_instance = this;
     m_lan_id = xrr::transport::lan_id();
 
+#ifdef _WIN32
     if (xrr::transport::has_friends())
         s_overlay_join.arm(this);
+#endif
 
     m_poll_running = true;
     m_poll_thread  = std::thread(&XrrLink::poll_loop, this);
@@ -121,7 +127,9 @@ XrrLink::XrrLink()
 XrrLink::~XrrLink()
 {
     // Order matters: no callback may reach a half-destroyed link.
+#ifdef _WIN32
     s_overlay_join.disarm();
+#endif
     m_poll_running = false;
     if (m_poll_thread.joinable())
         m_poll_thread.join();
@@ -168,6 +176,7 @@ void XrrLink::poll_loop()
 
 u64 XrrLink::self_id() const
 {
+#ifdef _WIN32
     if (!m_is_lan)
     {
         auto* user = SteamUser();
@@ -177,6 +186,7 @@ u64 XrrLink::self_id() const
             if (id != 0) return id;
         }
     }
+#endif
     return m_lan_id;
 }
 
@@ -279,6 +289,7 @@ static void drain_and_close(HSteamNetConnection conn, xr_vector<xr_vector<u8>>& 
 bool XrrLink::start_trial_steam(u64 host_steam64, u16 virtual_port)
 {
     close_trial(nullptr);
+#ifdef _WIN32
     const u64 steam_id = SteamUser() ? SteamUser()->GetSteamID().ConvertToUint64() : 0;
     m_trial_self_id = steam_id ? steam_id : m_lan_id;
     m_trial_lan     = false;
@@ -289,6 +300,9 @@ bool XrrLink::start_trial_steam(u64 host_steam64, u16 virtual_port)
     Msg("[xrRazom] join trial: connecting to host steam64=%llu port=%u: %s (handle=%u)",
         host_steam64, virtual_port, ok ? "OK" : "FAILED", m_trial.connection());
     return ok;
+#else
+    return false;
+#endif
 }
 
 bool XrrLink::start_trial_lan(pcstr addr_port)

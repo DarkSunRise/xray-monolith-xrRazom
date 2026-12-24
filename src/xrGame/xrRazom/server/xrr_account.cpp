@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "pch_script.h"
+#include "../../../xrCore/platform/io.h"
 #include "xrr_account.h"
 #include "xrr_server_hooks.h"
 #include "../core/xrr_buf.h"
@@ -24,7 +25,7 @@ static xr_string client_key()
     string_path path;
     xr_strcpy(path, FS.get_path("$app_data_root$")->m_Path);
     xr_strcat(path, "s3_account.key");
-    if (FILE* file = fopen(path, "rb"))
+    if (FILE* file = xr::io::open_stream(path, "rb"))
     {
         char text[S3_ACCOUNT_KEY_LENGTH + 1] = {};
         fread(text, 1, S3_ACCOUNT_KEY_LENGTH, file);
@@ -41,7 +42,7 @@ static xr_string client_key()
         xr_sprintf(word, "%08x", u32(random()));
         key += word;
     }
-    FILE* file = fopen(path, "wb");
+    FILE* file = xr::io::open_stream(path, "wb");
     const bool written = file && fwrite(key.data(), 1, key.size(), file) == key.size();
     if (file) fclose(file);
     if (!written)

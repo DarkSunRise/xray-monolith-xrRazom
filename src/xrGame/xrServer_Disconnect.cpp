@@ -5,11 +5,13 @@
 
 void xrServer::Disconnect()
 {
+#ifndef S3_NATIVE
 	if (m_file_transfers)
 	{
 		deinitialize_screenshot_proxies();
 		xr_delete(m_file_transfers);
 	}
+#endif
 
 	IPureServer::Disconnect();
 	SLS_Clear();

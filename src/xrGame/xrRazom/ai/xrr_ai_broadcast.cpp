@@ -494,12 +494,12 @@ static u16 compute_delta_mask(const AiEntityState& cur, const PeerSentState& pre
     if (mask & AI_POS)
         mask |= AI_YAW | AI_AIM;
 
-    if (is_new || std::fabsf(cur.body_yaw - prev.body_yaw) > YAW_THRESH)
+    if (is_new || std::fabs(cur.body_yaw - prev.body_yaw) > YAW_THRESH)
         mask |= AI_YAW;
-    if (is_new || std::fabsf(cur.torso_yaw - prev.torso_yaw) > YAW_THRESH
-              || std::fabsf(cur.torso_pitch - prev.torso_pitch) > YAW_THRESH)
+    if (is_new || std::fabs(cur.torso_yaw - prev.torso_yaw) > YAW_THRESH
+              || std::fabs(cur.torso_pitch - prev.torso_pitch) > YAW_THRESH)
         mask |= AI_AIM;
-    if (is_new || std::fabsf(cur.health - prev.health) > HEALTH_THRESH)
+    if (is_new || std::fabs(cur.health - prev.health) > HEALTH_THRESH)
         mask |= AI_HEALTH;
     if (is_new || cur.flags != prev.flags || cur.slot != prev.slot || cur.vtier != prev.velocity_tier)
         mask |= AI_FLAGS;

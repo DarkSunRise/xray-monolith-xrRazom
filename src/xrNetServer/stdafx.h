@@ -13,7 +13,9 @@
 
 #pragma warning(push)
 #pragma warning(disable:4995)
+#ifdef _WIN32
 #include <DPlay/dplay8.h>
+#endif
 #pragma warning(pop)
 
 #include "NET_Shared.h"

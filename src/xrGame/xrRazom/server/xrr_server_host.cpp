@@ -180,8 +180,13 @@ void xrr_server_poll_idle(const XrrNetManager& mgr)
         string_path path;
         xr_strcpy(path, FS.get_path("$app_data_root$")->m_Path);
         xr_strcat(path, "s3-command.txt");
+#ifdef _WIN32
         WIN32_FILE_ATTRIBUTE_DATA attrs = {};
         if (GetFileAttributesExA(path, GetFileExInfoStandard, &attrs) && attrs.nFileSizeLow)
+#else
+        struct stat info{};
+        if (::stat(xr::posix::path(path).c_str(), &info) == 0 && S_ISREG(info.st_mode) && info.st_size > 0)
+#endif
         {
             server_idle = false;
             Device.Pause(FALSE, TRUE, TRUE, "s3_command");

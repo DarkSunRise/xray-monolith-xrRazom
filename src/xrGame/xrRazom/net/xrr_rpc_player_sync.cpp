@@ -1063,7 +1063,7 @@ static void apply_peer_push(float dx, float dz)
     if (actor->MovingState() & (mcClimb | mcJump | mcFall)) return;
 
     // Nominally a unit horizontal vector.
-    const float mag = std::sqrtf(dx * dx + dz * dz);
+    const float mag = std::sqrt(dx * dx + dz * dz);
     if (mag < 0.01f || mag > 2.0f) return;
 
     // PHSimpleCharacter::ApplyAcceleration normalises AddControlVel to one frame

@@ -236,13 +236,13 @@ static u16 compute_player_delta_mask(const XrrPlayerSyncState& st, bool is_heart
     // o_model, so a standing turn's legs still step.
     mask |= AI_POS | AI_YAW | AI_AIM | PLAYER_PHYS;
 
-    if (std::fabsf(health - st.health) > HEALTH_THRESH)
+    if (std::fabs(health - st.health) > HEALTH_THRESH)
         mask |= AI_HEALTH;
     if (flags != st.flags || slot != st.slot || mstate != st.mstate)
         mask |= AI_FLAGS;
-    if (std::fabsf(radiation - st.radiation) > RADIATION_THRESH)
+    if (std::fabs(radiation - st.radiation) > RADIATION_THRESH)
         mask |= PLAYER_RADIATION;
-    if (std::fabsf(torso_roll - st.torso_roll) > YAW_THRESH)
+    if (std::fabs(torso_roll - st.torso_roll) > YAW_THRESH)
         mask |= PLAYER_LEAN;
 
     // The baseline test ships the stop sample.
@@ -328,7 +328,7 @@ static void push_detection_tick(CActor* actor, Role& role, XrrPlayerSyncState& s
 
         const Fvector ppos = dummy->Position();
         Fvector delta;  delta.sub(ppos, apos);
-        if (std::fabsf(delta.y) > PUSH_DY_MAX) continue;
+        if (std::fabs(delta.y) > PUSH_DY_MAX) continue;
 
         Fvector horiz = delta;  horiz.y = 0.f;
         const float dist = horiz.magnitude();

@@ -27,7 +27,11 @@
 #include "game_cl_single.h"
 #include "xr_level_controller.h"
 
+#ifdef _WIN32
 #include <dinput.h>
+#else
+#include "../../../xrEngine/headless_keys.h"
+#endif
 #include <steam/isteamnetworkingsockets.h>
 #include <unordered_set>
 

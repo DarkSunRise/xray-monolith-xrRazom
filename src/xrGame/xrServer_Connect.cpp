@@ -57,6 +57,11 @@ xrServer::EConnect xrServer::Connect(shared_str& session_name, GameDescriptionDa
 	xr_strcpy(type, options);
 	if (strchr(type, '/')) *strchr(type, '/') = 0;
 	game = NULL;
+#ifdef S3_NATIVE
+	// xrRazom runs on the local ALife single-player simulation. The Linux
+	// host does not implement any of the legacy DirectPlay game modes.
+	if (xr_strcmp(type, "single") != 0) return ErrConnect;
+#endif
 
 	CLASS_ID clsid = game_GameState::getCLASS_ID(type, true);
 	game = smart_cast<game_sv_GameState*>(NEW_INSTANCE(clsid));
@@ -64,6 +69,7 @@ xrServer::EConnect xrServer::Connect(shared_str& session_name, GameDescriptionDa
 	// Options
 	if (0 == game) return ErrConnect;
 	//	game->type				= type_id;
+#ifndef S3_NATIVE
 	if (game->Type() != eGameIDSingle)
 	{
 		m_file_transfers = xr_new<file_transfer::server_site>();
@@ -74,6 +80,7 @@ xrServer::EConnect xrServer::Connect(shared_str& session_name, GameDescriptionDa
 		fill_auth_check_params(tmp_ignore, tmp_check);
 		FS.auth_generate(tmp_ignore, tmp_check);
 	}
+#endif
 #ifdef DEBUG
 	Msg("* Created server_game %s",game->type_name());
 #endif

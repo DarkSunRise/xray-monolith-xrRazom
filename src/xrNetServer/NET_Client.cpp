@@ -8,12 +8,15 @@
 #pragma warning(push)
 #pragma warning(disable:4995)
 #include <malloc.h>
+#ifdef _WIN32
 #include "dxerr.h"
+#endif
 #include "profiler.h"
 
 //#pragma warning(pop)
 
 // {0218FA8B-515B-4bf2-9A5F-2F079D1759F3}
+#ifdef _WIN32
 static const GUID NET_GUID =
 	{0x218fa8b, 0x515b, 0x4bf2, {0x9a, 0x5f, 0x2f, 0x7, 0x9d, 0x17, 0x59, 0xf3}};
 
@@ -107,9 +110,11 @@ const GUID XR_GUID(CLSID_DirectPlay8Address) =
 
 const GUID XR_GUID(IID_IDirectPlay8Address) =
 	{0x83783300, 0x4063, 0x4c8a, {0x9d, 0xb3, 0x82, 0x83, 0x0a, 0x7f, 0xeb, 0x31}};
+#endif
 
 static INetLog* pClNetLog = NULL;
 
+#ifdef _WIN32
 void dump_URL(LPCSTR p, IDirectPlay8Address* A)
 {
 	string256 aaaa;
@@ -117,6 +122,7 @@ void dump_URL(LPCSTR p, IDirectPlay8Address* A)
 	R_CHK(A->GetURLA(aaaa,&aaaa_s));
 	Log(p, aaaa);
 }
+#endif
 
 // 
 INetQueue::INetQueue()
@@ -286,6 +292,7 @@ XRNETSERVER_API int psNET_ClientPending = 2;
 XRNETSERVER_API char psNET_Name[32] = "Player";
 XRNETSERVER_API BOOL psNET_direct_connect = FALSE;
 
+#ifdef _WIN32
 /****************************************************************************
  *
  * DirectPlay8 Service Provider GUIDs
@@ -298,6 +305,7 @@ static HRESULT WINAPI Handler(PVOID pvUserContext, DWORD dwMessageType, PVOID pM
 	IPureClient* C = (IPureClient*)pvUserContext;
 	return C->net_Handler(dwMessageType, pMessage);
 }
+#endif
 
 
 //------------------------------------------------------------------------------
@@ -391,6 +399,7 @@ BOOL IPureClient::Connect(LPCSTR options)
 	R_ASSERT(options);
 	net_Disconnected = FALSE;
 
+#ifdef _WIN32
 	if (!psNET_direct_connect)
 	{
 		//
@@ -768,6 +777,11 @@ BOOL IPureClient::Connect(LPCSTR options)
 		R_CHK			(NET->GetSPCaps(&sp_guid,&sp_caps,0));
 		*/
 	} //psNET_direct_connect
+#else
+	// The native simulation uses the local X-Ray queue. Remote players go
+	// through xrRazom's independent GameNetworkingSockets session.
+	if (!psNET_direct_connect) return FALSE;
+#endif
 	// Sync
 	net_TimeDelta = 0;
 	return TRUE;
@@ -775,6 +789,7 @@ BOOL IPureClient::Connect(LPCSTR options)
 
 void IPureClient::Disconnect()
 {
+#ifdef _WIN32
 	if (NET) NET->Close(0);
 
 	// Clean up Host _list_
@@ -794,11 +809,13 @@ void IPureClient::Disconnect()
 	_RELEASE(net_Address_device);
 	_SHOW_REF("cl_netCORE", NET);
 	_RELEASE(NET);
+#endif
 
 	net_Connected = EnmConnectionWait;
 	net_Syncronised = FALSE;
 }
 
+#ifdef _WIN32
 HRESULT IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
 {
 	// HRESULT     hr = S_OK;
@@ -974,6 +991,7 @@ HRESULT IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
 
 	return S_OK;
 }
+#endif
 
 void IPureClient::OnMessage(void* data, u32 size)
 {
@@ -1009,6 +1027,7 @@ void IPureClient::SendTo_LL(void* data, u32 size, u32 dwFlags, u32 dwTimeout)
 		if (pClNetLog)
 			pClNetLog->LogData(timeServer(), data, size);
 	}
+#ifdef _WIN32
 	DPN_BUFFER_DESC desc;
 
 	desc.dwBufferSize = size;
@@ -1033,7 +1052,9 @@ void IPureClient::SendTo_LL(void* data, u32 size, u32 dwFlags, u32 dwTimeout)
 		string1024 tmp = "";
 		DXTRACE_ERR(tmp, hr);
 	}
-
+#else
+	R_ASSERT2(false, "DirectPlay send in a local simulation");
+#endif
 	//	UpdateStatistic();
 }
 
@@ -1066,6 +1087,7 @@ BOOL IPureClient::net_HasBandwidth()
 		else
 			return FALSE;
 	}
+#ifdef _WIN32
 	else if (0 != psNET_ClientUpdate && (dwTime - net_Time_LastUpdate) > dwInterval)
 	{
 		HRESULT hr;
@@ -1087,6 +1109,7 @@ BOOL IPureClient::net_HasBandwidth()
 		net_Time_LastUpdate = dwTime;
 		return TRUE;
 	}
+#endif
 	return FALSE;
 }
 
@@ -1096,14 +1119,17 @@ void IPureClient::UpdateStatistic()
 	DPN_CONNECTION_INFO CI;
 	ZeroMemory(&CI, sizeof(CI));
 	CI.dwSize = sizeof(CI);
+#ifdef _WIN32
 	HRESULT hr = NET->GetConnectionInfo(&CI, 0);
 	if (FAILED(hr)) return;
+#endif
 
 	net_Statistic.Update(CI);
 }
 
 void IPureClient::Sync_Thread()
 {
+#ifdef _WIN32
 	MSYS_PING clPing;
 
 	//***** Ping server
@@ -1165,6 +1191,9 @@ void IPureClient::Sync_Thread()
 			}
 		}
 	}
+#else
+	net_Syncronised = psNET_direct_connect;
+#endif
 }
 
 void IPureClient::Sync_Average()
@@ -1195,9 +1224,13 @@ void sync_thread(void* P)
 
 void IPureClient::net_Syncronize()
 {
+#ifdef _WIN32
 	net_Syncronised = FALSE;
 	net_DeltaArray.clear();
 	thread_spawn(sync_thread, "network-time-sync", 0, this);
+#else
+	net_Syncronised = psNET_direct_connect;
+#endif
 }
 
 void IPureClient::ClearStatistic()
@@ -1210,6 +1243,7 @@ BOOL IPureClient::net_IsSyncronised()
 	return net_Syncronised;
 }
 
+#ifdef _WIN32
 #include <WINSOCK2.H>
 #include <Ws2tcpip.h>
 
@@ -1248,3 +1282,6 @@ bool IPureClient::GetServerAddress(ip_address& pAddress, DWORD* pPort)
 
 	return true;
 };
+#else
+bool IPureClient::GetServerAddress(ip_address&, DWORD*) { return false; }
+#endif

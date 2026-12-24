@@ -12,7 +12,9 @@
 #endif
 
 #include "../xrCore/net_utils.h"
+#ifdef _WIN32
 #include <dplay/dplay8.h>
+#endif
 #include "net_messages.h"
 
 
@@ -31,6 +33,18 @@ XRNETSERVER_API extern int psNET_ServerPending;
 
 XRNETSERVER_API extern BOOL psNET_direct_connect;
 
+#ifdef S3_NATIVE
+struct IDirectPlay8Client;
+struct IDirectPlay8Server;
+struct IDirectPlay8Address;
+struct DPN_CONNECTION_INFO
+{
+	u32 dwSize;
+	u32 dwRoundTripLatencyMS, dwThroughputBPS, dwPeakThroughputBPS;
+	u32 dwPacketsDropped, dwPacketsRetried, dwMessagesReceived;
+	u32 dwMessagesTransmittedHighPriority, dwMessagesTransmittedNormalPriority, dwMessagesTransmittedLowPriority;
+};
+#else
 // work around for GUID symbol conflicts
 #define XR_GUID(x) xrInternalGuid_ ## x
 
@@ -104,6 +118,7 @@ extern const GUID XR_GUID(CLSID_DP8SP_BLUETOOTH);
 extern const GUID XR_GUID(CLSID_DirectPlay8Address);
 
 extern const GUID XR_GUID(IID_IDirectPlay8Address);
+#endif
 
 
 enum

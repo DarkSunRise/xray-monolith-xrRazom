@@ -42,8 +42,10 @@ class XRNETSERVER_API
 protected:
 	struct HOST_NODE //deprecated...
 	{
+#ifdef _WIN32
 		DPN_APPLICATION_DESC dpAppDesc;
 		IDirectPlay8Address* pHostAddress;
+#endif
 		shared_str dpSessionName;
 	};
 

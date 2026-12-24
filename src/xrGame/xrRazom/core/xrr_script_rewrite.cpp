@@ -4,6 +4,7 @@
 // player test, which no identity swap can rebind.
 #include "stdafx.h"
 #include "pch_script.h"
+#include "../../../xrCore/platform/io.h"
 #include "xrr_engine_bridge.h"
 #include "xrr_script_rewrite.h"
 
@@ -134,7 +135,7 @@ bool read_module_source(lua_State* L, const char* modname, std::string& path_out
         for (size_t mark = path.find('?'); mark != std::string::npos; mark = path.find('?', mark + rel.size()))
             path.replace(mark, 1, rel);
 
-        FILE* file = fopen(path.c_str(), "rb");
+        FILE* file = xr::io::open_stream(path.c_str(), "rb");
         if (!file) continue;
         fseek(file, 0, SEEK_END);
         long size = ftell(file);

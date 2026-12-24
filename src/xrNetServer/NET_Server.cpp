@@ -1,5 +1,7 @@
 #include "stdafx.h"
+#ifdef _WIN32
 #include "dxerr.h"
+#endif
 #include "NET_Common.h"
 #include "net_server.h"
 #include <functional>
@@ -136,6 +138,7 @@ void IClientStatistic::Update(DPN_CONNECTION_INFO& CI)
 }
 
 // {0218FA8B-515B-4bf2-9A5F-2F079D1759F3}
+#ifdef _WIN32
 static const GUID NET_GUID =
 	{0x218fa8b, 0x515b, 0x4bf2, {0x9a, 0x5f, 0x2f, 0x7, 0x9d, 0x17, 0x59, 0xf3}};
 // {8D3F9E5E-A3BD-475b-9E49-B0E77139143C}
@@ -147,6 +150,7 @@ static HRESULT WINAPI Handler(PVOID pvUserContext, DWORD dwMessageType, PVOID pM
 	IPureServer* C = (IPureServer*)pvUserContext;
 	return C->net_Handler(dwMessageType, pMessage);
 }
+#endif
 
 
 //------------------------------------------------------------------------------
@@ -251,6 +255,7 @@ IPureServer::EConnect IPureServer::Connect(LPCSTR options, GameDescriptionData& 
 		psNET_direct_connect = TRUE;
 
 	// Parse options
+#ifdef _WIN32
 	string4096 session_name;
 
 	string64 password_str = "";
@@ -439,6 +444,10 @@ IPureServer::EConnect IPureServer::Connect(LPCSTR options, GameDescriptionData& 
 		BannedList_Load();
 		IpList_Load();
 	}
+#else
+	// Local single-player simulation only. xrRazom handles every remote peer.
+	if (!psNET_direct_connect) return ErrConnect;
+#endif
 
 	return ErrNoError;
 }
@@ -447,6 +456,7 @@ void IPureServer::Disconnect()
 {
 	//.	config_Save		();
 
+#ifdef _WIN32
 	if (!psNET_direct_connect)
 	{
 		BannedList_Save();
@@ -458,8 +468,10 @@ void IPureServer::Disconnect()
 	// Release interfaces
 	_RELEASE(net_Address_device);
 	_RELEASE(NET);
+#endif
 }
 
+#ifdef _WIN32
 HRESULT IPureServer::net_Handler(u32 dwMessageType, PVOID pMessage)
 {
 	// HRESULT     hr = S_OK;
@@ -582,6 +594,7 @@ HRESULT IPureServer::net_Handler(u32 dwMessageType, PVOID pMessage)
 	}
 	return S_OK;
 }
+#endif
 
 void IPureServer::Flush_Clients_Buffers()
 {
@@ -621,6 +634,7 @@ void IPureServer::SendTo_LL(ClientID ID/*DPNID ID*/, void* data, u32 size, u32 d
 	}
 
 	// send it
+#ifdef _WIN32
 	DPN_BUFFER_DESC desc;
 	desc.dwBufferSize = size;
 	desc.pBufferData = LPBYTE(data);
@@ -656,6 +670,9 @@ void IPureServer::SendTo_LL(ClientID ID/*DPNID ID*/, void* data, u32 size, u32 d
 	if (SUCCEEDED(_hr) || (DPNERR_CONNECTIONLOST == _hr)) return;
 
 	R_CHK(_hr);
+#else
+	R_ASSERT2(false, "DirectPlay broadcast in a local simulation");
+#endif
 }
 
 void IPureServer::SendTo(ClientID ID/*DPNID ID*/, NET_Packet& P, u32 dwFlags, u32 dwTimeout)
@@ -753,6 +770,7 @@ BOOL IPureServer::HasBandwidth(IClient* C)
 		return TRUE;
 	}
 
+#ifdef _WIN32
 	if (psNET_ServerUpdate != 0) dwInterval = 1000 / psNET_ServerUpdate;
 	if (psNET_Flags.test(NETFLAG_MINIMIZEUPDATES)) dwInterval = 1000; // approx 2 times per second
 
@@ -775,6 +793,7 @@ BOOL IPureServer::HasBandwidth(IClient* C)
 		C->dwTime_LastUpdate = dwTime;
 		return TRUE;
 	}
+#endif
 	return FALSE;
 }
 
@@ -784,11 +803,13 @@ void IPureServer::UpdateClientStatistic(IClient* C)
 	DPN_CONNECTION_INFO CI;
 	ZeroMemory(&CI, sizeof(CI));
 	CI.dwSize = sizeof(CI);
+#ifdef _WIN32
 	if (!psNET_direct_connect)
 	{
 		HRESULT hr = NET->GetConnectionInfo(C->ID.value(), &CI, 0);
 		if (FAILED(hr)) return;
 	}
+#endif
 	C->stats.Update(CI);
 }
 
@@ -819,9 +840,13 @@ bool IPureServer::DisconnectClient(IClient* C, LPCSTR Reason)
 {
 	if (!C) return false;
 
+#ifdef _WIN32
 	HRESULT res = NET->DestroyClient(C->ID.value(), Reason, xr_strlen(Reason) + 1, 0);
 	CHK_DX(res);
 	return true;
+#else
+	return false;
+#endif
 }
 
 bool IPureServer::DisconnectAddress(const ip_address& Address, LPCSTR reason)
@@ -866,6 +891,7 @@ bool IPureServer::DisconnectAddress(const ip_address& Address, LPCSTR reason)
 	return true;
 }
 
+#ifdef _WIN32
 bool IPureServer::GetClientAddress(IDirectPlay8Address* pClientAddress, ip_address& Address, DWORD* pPort)
 {
 	WCHAR wstrHostname[ 256 ] = {0};
@@ -897,6 +923,9 @@ bool IPureServer::GetClientAddress(ClientID ID, ip_address& Address, DWORD* pPor
 
 	return GetClientAddress(pClAddr, Address, pPort);
 };
+#else
+bool IPureServer::GetClientAddress(ClientID, ip_address&, DWORD*) { return false; }
+#endif
 
 IBannedClient* IPureServer::GetBannedClient(const ip_address& Address)
 {

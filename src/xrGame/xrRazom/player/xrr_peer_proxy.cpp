@@ -113,9 +113,9 @@ static Fvector find_free_spawn_pos(const Fvector& wanted, u32& lvid)
     {
         float angle = float(i) * (PI_MUL_2 / 8.f);
         Fvector candidate;
-        candidate.x = wanted.x + OFFSET_DIST * std::cosf(angle);
+        candidate.x = wanted.x + OFFSET_DIST * std::cos(angle);
         candidate.y = wanted.y;
-        candidate.z = wanted.z + OFFSET_DIST * std::sinf(angle);
+        candidate.z = wanted.z + OFFSET_DIST * std::sin(angle);
 
         // A cell with no node on this floor resolves to the floor below; the walk along
         // linked cells rejects that, and walls.

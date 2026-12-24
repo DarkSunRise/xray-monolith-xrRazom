@@ -1,12 +1,17 @@
 #include "stdafx.h"
 #include "xrr_transport.h"
+#include "../../../xrCore/platform/io.h"
 #include "../core/xrr_server_mode.h"
 
+#ifdef _WIN32
 // Only here: steam_api.h carries the inline SteamAPI_Init wrapper and its
 // interface-version check.
 #include <steam/steam_api.h>
 #include <steam/isteamuser.h>
 #include <steam/isteamfriends.h>
+#else
+#include <steam/steamnetworkingsockets.h>
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -14,12 +19,14 @@
 #include <random>
 #include <thread>
 
+#ifdef _WIN32
 // Exported by GameNetworkingSockets.dll but declared in no partner-SDK header.
 extern "C" {
     __declspec(dllimport) bool GameNetworkingSockets_Init(
         const SteamNetworkingIdentity* pIdentity, SteamNetworkingErrMsg& errMsg);
     __declspec(dllimport) void GameNetworkingSockets_Kill();
 }
+#endif
 
 namespace
 {
@@ -41,7 +48,7 @@ namespace
 
         static const u64 k_id_mask = 0x0000FFFFFFFFFFFFull;
 
-        FILE* file = fopen(path, "rb");
+        FILE* file = xr::io::open_stream(path, "rb");
         if (file)
         {
             u64 id = 0;
@@ -54,7 +61,7 @@ namespace
         std::mt19937_64    gen(rd());
         u64 id = (gen() & k_id_mask) | 1ull;
 
-        file = fopen(path, "wb");
+        file = xr::io::open_stream(path, "wb");
         if (file)
         {
             fwrite(&id, sizeof(id), 1, file);
@@ -72,6 +79,7 @@ namespace
         }
     }
 
+#ifdef _WIN32
     pcstr steam_init_result_name(ESteamAPIInitResult result)
     {
         switch (result)
@@ -90,7 +98,7 @@ namespace
         string_path path{};
         xr_strconcat(path, dir, "\\steam_appid.txt");
 
-        FILE* file = fopen(path, "rb");
+        FILE* file = xr::io::open_stream(path, "rb");
         if (!file)
         {
             xr_strcpy(out, "MISSING");
@@ -124,6 +132,7 @@ namespace
         Msg("[xrRazom] steam init context: exe_dir=\"%s\" cwd=\"%s\" steam_appid.txt: exe_dir=%s cwd=%s SteamAppId=%s",
             exe_dir, cwd, exe_appid, cwd_appid, env_len ? env : "(unset)");
     }
+#endif
 
     void pump_loop()
     {
@@ -132,9 +141,13 @@ namespace
         {
             {
                 PROF_EVENT("xrr::net_callbacks");
+#ifdef _WIN32
                 if (g_mode == xrr::transport::Mode::Steam)
                     SteamAPI_RunCallbacks();
                 else if (auto* sockets = SteamNetworkingSockets_LibV12())
+#else
+                if (auto* sockets = SteamNetworkingSockets_LibV12())
+#endif
                     sockets->RunCallbacks();   // standalone GNS has no SteamAPI pipe
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -165,6 +178,7 @@ bool init()
 {
     if (g_mode != Mode::None) return true;
 
+#ifdef _WIN32
     if (!xrr_direct_only())
     {
         SteamErrMsg               steam_err{};
@@ -181,6 +195,7 @@ bool init()
         log_steam_appid_context();
         Msg("[xrRazom] falling back to standalone GameNetworkingSockets");
     }
+#endif
 
     SteamNetworkingErrMsg err{};
     if (!GameNetworkingSockets_Init(nullptr, err))
@@ -191,7 +206,11 @@ bool init()
     }
 
     ensure_lan_id();
+#ifdef _WIN32
     Msg("[xrRazom] transport=GNS (GameNetworkingSockets.dll, LAN/direct-IP only) self_id=%llu", g_lan_id);
+#else
+    Msg("[xrRazom] transport=GNS (standalone, direct IP)");
+#endif
     g_mode = Mode::Gns;
     start_pump();
     return true;
@@ -202,7 +221,11 @@ void shutdown()
     stop_pump();
     switch (g_mode)
     {
+#ifdef _WIN32
         case Mode::Steam: SteamAPI_Shutdown();             break;
+#else
+        case Mode::Steam: break;
+#endif
         case Mode::Gns:   GameNetworkingSockets_Kill();    break;
         case Mode::None:                                   break;
     }
@@ -216,6 +239,7 @@ bool has_p2p()     { return g_mode == Mode::Steam; }
 
 u64 self_id()
 {
+#ifdef _WIN32
     if (g_mode == Mode::Steam)
     {
         if (auto* user = ::SteamUser())
@@ -224,6 +248,7 @@ u64 self_id()
             if (id != 0) return id;
         }
     }
+#endif
     return lan_id();
 }
 
@@ -235,10 +260,12 @@ u64 lan_id()
 
 pcstr nickname()
 {
+#ifdef _WIN32
     if (g_mode == Mode::Steam)
     {
         if (auto* friends = ::SteamFriends()) return friends->GetPersonaName();
     }
+#endif
     return "Player";
 }
 
@@ -246,7 +273,11 @@ ISteamNetworkingSockets* sockets()
 {
     switch (g_mode)
     {
+#ifdef _WIN32
         case Mode::Steam: return SteamNetworkingSockets_SteamAPI();
+#else
+        case Mode::Steam: return nullptr;
+#endif
         case Mode::Gns:   return SteamNetworkingSockets_LibV12();
         case Mode::None:  return nullptr;
     }
@@ -257,7 +288,11 @@ ISteamNetworkingUtils* utils()
 {
     switch (g_mode)
     {
+#ifdef _WIN32
         case Mode::Steam: return SteamNetworkingUtils_SteamAPI();
+#else
+        case Mode::Steam: return nullptr;
+#endif
         case Mode::Gns:   return SteamNetworkingUtils_LibV4();
         case Mode::None:  return nullptr;
     }
@@ -268,7 +303,11 @@ ISteamNetworkingMessages* messages()
 {
     switch (g_mode)
     {
+#ifdef _WIN32
         case Mode::Steam: return SteamNetworkingMessages_SteamAPI();
+#else
+        case Mode::Steam: return nullptr;
+#endif
         case Mode::Gns:   return SteamNetworkingMessages_LibV2();
         case Mode::None:  return nullptr;
     }

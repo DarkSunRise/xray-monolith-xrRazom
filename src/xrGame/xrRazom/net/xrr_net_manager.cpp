@@ -88,7 +88,9 @@
 #include "../core/xrr_buf.h"
 #include "../player/xrr_player_roster.h"
 #include "ui/UIMessageBoxEx.h"
+#ifdef _WIN32
 #include <steam/isteamfriends.h>
+#endif
 #include <algorithm>
 #include <random>
 #include "../server/xrr_server_hooks.h"
@@ -1669,9 +1671,11 @@ void XrrNetManager::enter_session(bool as_host, pcstr presence_id)
     sync_lua_session_flags(true);
 
     // "status" is shown verbatim, so friends read it in this player's language.
+#ifdef _WIN32
     if (auto* friends = xrr_direct_only() ? nullptr : SteamFriends())
         friends->SetRichPresence("status",
             xr_ToUTF8(CStringTable().translate(presence_id).c_str(), k_cchMaxRichPresenceValueLength - 1));
+#endif
 }
 
 void XrrNetManager::start_host(u16 virtual_port)
@@ -1689,6 +1693,7 @@ void XrrNetManager::start_host(u16 virtual_port)
     xrr::idspace::host_reserve_wire_sentinels("session start");
 
     // Only a Steam-hosted session is joinable from the overlay.
+#ifdef _WIN32
     if (auto* friends = SteamFriends())
     {
         char buf[64];
@@ -1696,6 +1701,7 @@ void XrrNetManager::start_host(u16 virtual_port)
                  static_cast<unsigned long long>(get_my_snetid()));
         friends->SetRichPresence("connect", buf);
     }
+#endif
 }
 
 bool XrrNetManager::join_host(u64 host_steam64, u16 virtual_port)
@@ -1853,8 +1859,10 @@ void XrrNetManager::notify_and_close_peer_links(lua_State* L, bool orderly_leave
         Msg("[xrRazom] SESSION_RESET sent to %u peers", (u32)conns.size());
     }
 
+#ifdef _WIN32
     if (auto* friends = xrr_direct_only() ? nullptr : SteamFriends())
         friends->ClearRichPresence();
+#endif
 
     // Before the teardown, while alife and level objects are still valid.
     if (L)
