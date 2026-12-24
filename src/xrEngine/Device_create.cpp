@@ -218,8 +218,11 @@ PROTECT_API void CRenderDevice::Create()
 
 	if (!m_pRender)
 		m_pRender = RenderFactory->CreateRenderDeviceRender();
-	SetupGPU(m_pRender);
-	Log("Starting RENDER device...");
+	if (!xrr_simulation::no_device())
+	{
+		SetupGPU(m_pRender);
+		Log("Starting RENDER device...");
+	}
 
 #ifdef _EDITOR
     psCurrentVidMode[0] = dwWidth;

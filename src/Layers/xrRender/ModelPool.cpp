@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "ModelPool.h"
+#include "../../xrGame/xrRazom/server/xrr_content_profile.h"
 
 // The spawn prefetch thread creates and releases models while the main thread does the same. These two
 // flags describe the call in progress, so each thread needs its own; and the pool, the registry and the
@@ -109,6 +110,7 @@ dxRender_Visual* CModelPool::Instance_Duplicate(dxRender_Visual* V)
 
 dxRender_Visual* CModelPool::Instance_Load(const char* N, BOOL allow_register, bool assert)
 {
+	xrr_simulation::ContentProfile cost(xrr_simulation::ContentProfile::Model);
 	dxRender_Visual* V;
 	string_path fn;
 	string_path name;

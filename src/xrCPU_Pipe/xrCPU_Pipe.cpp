@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #pragma hdrstop
+#include "../xrGame/xrRazom/server/xrr_headless.h"
 
 //BOOL WINAPI DllMain( HINSTANCE hinstDLL , DWORD fdwReason , LPVOID lpvReserved )
 BOOL DllMainIgnore2(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved)
@@ -50,6 +51,7 @@ void __cdecl xrBind_PSGP(xrDispatchTable* T, _processor_info* ID)
 #endif
 
 	// Init helper threads
+	if (xrr_simulation::no_device()) return;
 	ttapi_Init(ID);
 
 	if (ttapi_GetWorkersCount() > 1)

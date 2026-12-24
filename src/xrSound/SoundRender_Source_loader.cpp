@@ -6,6 +6,7 @@
 #include "SoundRender_Core.h"
 #include "SoundRender_Source.h"
 #include "../xrGame/xrRazom/server/xrr_headless.h"
+#include "../xrGame/xrRazom/server/xrr_content_profile.h"
 
 //	SEEK_SET	0	File beginning
 //	SEEK_CUR	1	Current file pointer position
@@ -64,6 +65,7 @@ void CSoundRender_Source::decompress(u32 line, OggVorbis_File* ovf)
 
 bool CSoundRender_Source::LoadWave(LPCSTR pName, bool prefetch)
 {
+	xrr_simulation::ContentProfile cost(xrr_simulation::ContentProfile::SoundInfo);
 	PROF_EVENT("Sound: Load ogg", PROF_CAT(Streaming));
 	pname = pName;
 

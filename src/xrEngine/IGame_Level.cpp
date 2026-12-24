@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "igame_level.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "igame_persistent.h"
 
 #include "x_ray.h"
@@ -53,6 +54,7 @@ IGame_Level::~IGame_Level()
 	///////////////////////////////////////////
 	Sound->set_geometry_occ(NULL);
 	Sound->set_handler(NULL);
+	if (xrr_simulation::no_device()) return;
 	Device.DumpResourcesMemoryUsage();
 
 	u32 m_base = 0, c_base = 0, m_lmaps = 0, c_lmaps = 0;

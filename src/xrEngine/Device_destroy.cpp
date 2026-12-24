@@ -34,12 +34,12 @@ void CRenderDevice::Destroy(void)
 	if (!b_is_Ready) return;
 
 #if defined(STATIC_RENDERER_R4)
-    g_SLWrapper.SL_Shutdown();
+    if (!xrr_simulation::no_device()) g_SLWrapper.SL_Shutdown();
     PCL_currentFrame = nullptr;
     slDoPCL = false;
 #endif
 
-	Log("Destroying Direct3D...");
+	if (!xrr_simulation::no_device()) Log("Destroying Direct3D...");
 
 	if (!xr_hidden_window())
 	{

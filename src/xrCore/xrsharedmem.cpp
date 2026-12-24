@@ -83,12 +83,16 @@ s64 smem_container::stat_economy(size_t* memory_usage)
 	size_t used = sizeof(*this) + index_bytes;
 #endif
 	s64 unshared = 0;
+	size_t unused = 0;
 	for (const auto& item : container)
 	{
 		const smem_value* value = item.second;
 		used += sizeof(smem_value) + value->dwLength;
-		unshared += s64(value->dwReference.load(std::memory_order_relaxed)) * value->dwLength;
+		const auto references = value->dwReference.load(std::memory_order_relaxed);
+		unshared += s64(references) * value->dwLength;
+		if (!references) unused += value->dwLength;
 	}
+	if (memory_usage) Msg("* [x-ray]: shared memory: unreferenced_bytes=%zu", unused);
 
 #ifdef USE_ROBINHOOD
 	const auto buckets = container.bucket_statistics();
