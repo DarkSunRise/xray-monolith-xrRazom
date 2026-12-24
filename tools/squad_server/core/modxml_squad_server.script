@@ -11,7 +11,8 @@ local slot = "s3_world"
 local load_slot = args:match("%s%-s3_load%s+([%w_]+)%s")
 local new_game = args:find("%s%-s3_new%s") ~= nil
 local started, initialized, ready, quitting = false, false, false, false
-local count, poll_at, save_after = 0, 0, 0
+local count, poll_at, world_at, save_after = 0, 0, 0, 0
+local quick_commands = online and not args:find("%s%-s3_stock_loading%s")
 local has_characters, request, pending, idle_at
 
 local function path(name)
@@ -156,7 +157,9 @@ local function tick()
     if not initialized or quitting or not db.actor then return end
     local now = time_continual()
     if now < poll_at then return end
-    poll_at = now + 250
+    -- A crossing needs several serial acknowledgements. Keep world work
+    -- at its old cadence while the coordinator and the map exchange them.
+    poll_at = now + (quick_commands and 50 or 250)
     local net = XrrNet()
     if not net:IsGameLoaded() or not net:IsHost() or not net:IsListening() then return end
     if not ready then
@@ -170,7 +173,6 @@ local function tick()
         end
         event("connected 0")
     end
-    if db.actor:alive() and db.actor.health < 1 then db.actor:set_health_ex(1) end
     local peers = XrrPlayers():GetPeerCount()
     if peers ~= count then
         -- The first items of a newcomer are on their way. Who has left is in the
@@ -186,15 +188,17 @@ local function tick()
             request = "empty"
         end
     end
-    if ingame then
-        s3_travel_host.poll(now)
-        s3_news_host.poll(now)
+    if ingame then s3_travel_host.poll(now) end
+    if now >= world_at then
+        world_at = now + 250
+        if db.actor:alive() and db.actor.health < 1 then db.actor:set_health_ex(1) end
+        if ingame then s3_news_host.poll(now) end
+        if online then s3_game.poll(now) end
     end
-    if online then s3_game.poll(now) end
     if pending then
         if complete(pending.before) then
             event("saved " .. slot)
-            save_after = now + 1100  -- complete() compares whole seconds
+            if not quick_commands then save_after = now + 1100 end
             if pending.stop then
                 quitting = true
                 event("stopping")
@@ -217,9 +221,18 @@ local function tick()
         exec_console_cmd("s3_idle")
     end
     if not request or now < save_after or not db.actor:alive() then return end
+    local before = snapshot()
+    if quick_commands then
+        -- lfs and os.time both report whole seconds. A save is distinguishable
+        -- as soon as the current second differs from every previous file.
+        local second = os.time()
+        for _, file in pairs(before) do
+            if file.modification == second then return end
+        end
+    end
     local reason = request
     request = nil
-    pending = { before = snapshot(), stop = reason == "stop", deadline = now + 30000 }
+    pending = { before = before, stop = reason == "stop", deadline = now + 30000 }
     event("saving " .. slot)
     exec_console_cmd("save " .. slot)
 end
