@@ -48,3 +48,17 @@ Use `-DS3_BUILD_NETWORK=OFF` for the CPU tests without GNS. The build directory 
 The [Wine runner](../test/linux/run.py) accepts `--native-load PATH`. Use a separate directory containing only the ELF64 `S3Load` executable, `libGameNetworkingSockets.so` and any missing runtime dependencies reported by `ldd`. The tested Ubuntu build also needed `libprotobuf.so.32` in the Debian Wine container. Reuse the [stopped QA lab and runtime setup](../HEADLESS.md#linux-smoke-test) and choose a new private output directory for each run.
 
 The offline container opens Cordon under Wine and joins with one full Windows game under Wine. Two native Linux protocol clients then join that same map, exchange state and shot events, and drain their connections. The profile comes from the full client's log in the disposable container. The presence of native network peers alone says nothing about whether game logic runs natively.
+
+## Native engine libraries
+
+The optional Linux build uses Clang 18, oneTBB, POSIX threads, glibc and the engine's own virtual file system. For faster compilation on a Windows Docker host, copy the source tree to a private Linux volume first. Keep filenames unchanged. The Clang overlay handles case differences in includes while the game indexes mixed-case files separately at runtime.
+
+```sh
+cmake -S /project -B /work/engine -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DCMAKE_PREFIX_PATH=/work/prefix -DS3_BUILD_ENGINE=ON
+cmake --build /work/engine -j 5 --target s3_core_test s3_shared_blocks
+ctest --test-dir /work/engine -R 'core_native|shared_blocks' --output-on-failure
+```
+
+The first test initializes xrCore in a new private directory. It exercises INI loading, mixed-case paths, `.xrignore`, exclusive writes, mapped files and archive offsets, CP1251 conversion, real worker threads, oneTBB and shutdown of the log writer. The second repeatedly acquires shared blocks while another thread cleans them. Neither test starts a map.

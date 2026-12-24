@@ -1,5 +1,6 @@
 #ifndef STREAM_READER_INLINE_H
 #define STREAM_READER_INLINE_H
+#include "platform/io.h"
 
 IC CStreamReader::CStreamReader()
 {
@@ -27,7 +28,7 @@ IC const HANDLE& CStreamReader::file_mapping_handle() const
 
 IC void CStreamReader::unmap()
 {
-	UnmapViewOfFile(m_current_map_view_of_file);
+	xr::io::unmap(m_current_map_view_of_file, m_current_window_size + (m_start_pointer - m_current_map_view_of_file));
 }
 
 IC void CStreamReader::remap(const u32& new_offset)

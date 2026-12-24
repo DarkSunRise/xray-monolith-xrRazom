@@ -10,7 +10,11 @@
 
 #include <stdio.h>
 
+#ifdef __linux__
+#define _POSIX_ENVIRONMENT_
+#else
 #define _WIN32_ENVIRONMENT_
+#endif
 //#define _DOS32_ENVIRONMENT_
 //#define _POSIX_ENVIRONMENT_
 //#define _UNKNOWN_ENVIRONMENT_
@@ -26,7 +30,7 @@ typedef int   BOOL;
 #define TRUE  1
 typedef unsigned char  BYTE;
 typedef unsigned short WORD;
-typedef unsigned long  DWORD;
+typedef unsigned int   DWORD;
 typedef unsigned int   UINT;
 #endif /* defined(_WIN32_ENVIRONMENT_)  */
 

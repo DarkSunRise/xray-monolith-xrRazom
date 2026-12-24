@@ -46,7 +46,12 @@ public:
 
 private:
 	void InternalCloseLog();
+#ifdef __linux__
+	std::atomic_bool bIsAlive;
+	HANDLE loggerWorker = nullptr;
+#else
 	volatile bool bIsAlive;
+#endif
 	ThreadID hLogThread;
 
 	void InternalOpenLogFile();

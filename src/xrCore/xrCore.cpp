@@ -3,8 +3,12 @@
 #include "stdafx.h"
 #pragma hdrstop
 
+#ifdef _WIN32
 #include <mmsystem.h>
 #include <objbase.h>
+#else
+#include <pwd.h>
+#endif
 #include "xrCore.h"
 
 #pragma comment(lib,"winmm.lib")
@@ -57,6 +61,18 @@ void xrCore::_initialize(LPCSTR _ApplicationName, xrLogger::LogCallback cb, BOOL
 #endif
 		Params = xr_strdup(GetCommandLine());
 		xr_strlwr(Params);
+#ifdef __linux__
+		string_path exe{};
+		const auto n = readlink("/proc/self/exe", exe, sizeof(exe));
+		if (n < 0 || size_t(n) >= sizeof(exe) || !getcwd(WorkingPath, sizeof(WorkingPath)))
+			Debug.do_exit("Invalid or overlong application path");
+		if (auto* end = strrchr(exe, '/')) end[1] = 0;
+		xr_strcpy(ApplicationPath, exe);
+		const auto* account = getpwuid(geteuid());
+		strncpy_s(UserName, account ? account->pw_name : "player", _TRUNCATE);
+		gethostname(CompName, sizeof(CompName));
+		CompName[sizeof(CompName) - 1] = 0;
+#else
 		if (!strstr(Params, "-editor"))
 			CoInitializeEx(NULL, COINIT_MULTITHREADED);
 
@@ -75,6 +91,7 @@ void xrCore::_initialize(LPCSTR _ApplicationName, xrLogger::LogCallback cb, BOOL
 
 		DWORD sz_comp = sizeof(CompName);
 		GetComputerName(CompName, &sz_comp);
+#endif
 
 		// Mathematics & PSI detection
 		CPU::Detect();
@@ -99,35 +116,23 @@ void xrCore::_initialize(LPCSTR _ApplicationName, xrLogger::LogCallback cb, BOOL
 
 		//Load cmd line from file if it exists
 		std::ifstream cmdlineTxt;
-		char path_A[MAX_PATH];
-		strcpy(path_A, Core.ApplicationPath);
-		strcat(path_A, "\\..\\commandline.txt");
-		cmdlineTxt.open(path_A);
-		
-		if (!cmdlineTxt)
-		{
-			cmdlineTxt.close();
-			strcpy(path_A, Core.WorkingPath);
-			strcat(path_A, "\\commandline.txt");
-			cmdlineTxt.open(path_A);
-		}
-
+#ifdef __linux__
+		cmdlineTxt.open(std::string(ApplicationPath) + "../commandline.txt");
+		if (!cmdlineTxt) cmdlineTxt.open(std::string(WorkingPath) + "/commandline.txt");
+#else
+		cmdlineTxt.open(std::string(ApplicationPath) + "\\..\\commandline.txt");
+		if (!cmdlineTxt) cmdlineTxt.open(std::string(WorkingPath) + "\\commandline.txt");
+#endif
 		if (cmdlineTxt)
 		{
 			Msg("Found commandline file!");
-			std::string line;
-			char temp[2048];
-			sprintf(temp, Params);
-			strcat(temp, " ");
+			std::string line, full(Params);
+			full += ' ';
 			while (std::getline(cmdlineTxt, line))
-			{
-				strcat(temp, line.c_str());
-				strcat(temp, " ");
-			}
-			Params = xr_strdup(temp);
+				full += line + ' ';
+			xr_free(Params);
+			Params = xr_strdup(full.c_str());
 		}
-		cmdlineTxt.close();
-
 		xrParams::LoadParams();
 	}
 	if (init_fs)
@@ -185,7 +190,7 @@ void xrCore::_destroy()
 	}
 }
 
-#ifndef XRCORE_STATIC
+#if !defined(XRCORE_STATIC) && defined(_WIN32)
 
 //. why ???
 #ifdef _EDITOR

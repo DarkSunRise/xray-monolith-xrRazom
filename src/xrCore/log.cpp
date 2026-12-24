@@ -24,7 +24,7 @@ xr_string FormatString(LPCSTR fmt, ...)
 
 // Timestamp flag and helpers
 BOOL logTimestamps = FALSE;
-enum Console_mark;
+enum Console_mark : int;
 extern bool is_console_mark(Console_mark type);
 
 void Log(const char* s)
@@ -144,17 +144,19 @@ void xrLogger::Msg(LPCSTR Msg, va_list argList)
 	string4096	formattedMessage;
 	int MsgSize = _vsnprintf(formattedMessage, sizeof(formattedMessage) - 1, Msg, argList);
 
-	if (MsgSize < 0)
+	if (MsgSize < 0 || size_t(MsgSize) >= sizeof(formattedMessage))
 		return;
 
 	formattedMessage[MsgSize] = 0;
 
+#ifdef _WIN32
 	if (IsDebuggerPresent())
 	{
 		OutputDebugStringA(formattedMessage);
 		OutputDebugStringA("\n");
 	}
 
+#endif
 	SimpleMessage(formattedMessage, MsgSize);
 }
 
@@ -238,7 +240,12 @@ void xrLogger::InitLog()
 	{
 		theLogger = new xrLogger;
 		xrLogger::logData = new xr_queue <xrLogger::LogRecord>;
+#ifdef __linux__
+		theLogger->loggerWorker = thread_spawn_ex(LogThreadEntryStartup, "X-Ray Log Thread", 0, nullptr);
+		if (!theLogger->loggerWorker) Debug.do_exit("Unable to start the logging thread");
+#else
 		thread_spawn(LogThreadEntryStartup, "X-Ray Log Thread", 0, nullptr);
+#endif
 	}	
 }
 
@@ -290,7 +297,19 @@ void xrLogger::RemoveLogCallback(LogCallback logCb)
 void xrLogger::InternalCloseLog()
 {
 	SimpleMessage("[xrLogger] InternalCloseLog called, terminating thread");
+#ifdef __linux__
+	{
+		xrCriticalSectionGuard guard(logDataGuard);
+		if (!bIsAlive.exchange(false)) return;
+		SetEvent(hLogThread);
+	}
+	WaitForSingleObject(loggerWorker, INFINITE);
+	CloseHandle(loggerWorker);
+	CloseHandle(hLogThread);
+	loggerWorker = hLogThread = nullptr;
+#else
 	bIsAlive = false;
+#endif
 
 	InternalPrintAllRecords();
 	InternalFlushLog();
@@ -305,7 +324,9 @@ void xrLogger::InternalCloseLog()
 	if (tempCopy != nullptr)
 		FS.w_close(tempCopy);
 
+#ifdef _WIN32
 	UnpauseLogging();
+#endif
 }
 
 xrLogger::xrLogger()
@@ -376,12 +397,14 @@ bool xrLogger::InternalPrintRecord()
 		int FinalSize = TimeOfDaySize + (int)line.size();
 		// line is ready, ready up everything
 
+#ifdef _WIN32
 		// Output to MSVC debug output
 		if (IsDebuggerPresent() && !bFastDebugLog)
 		{
 			OutputDebugStringA(finalLine);
 			OutputDebugStringA("\n");
 		}
+#endif
 
 		{
 		xrCriticalSectionGuard fileGuard(logFlushGuard); // xrRazom: InternalCloseLog takes the file away
@@ -439,15 +462,22 @@ void xrLogger::LogThreadEntry()
 	{
 		if (!bIsAlive)
 		{
+#ifdef _WIN32
 			CloseHandle(hLogThread);
+#endif
 			return;
 		}
 		
 		WaitForSingleObject(hLogThread, INFINITE);
 		{
 			PROF_EVENT("Log Frame", PROF_CAT(IO));
-			InternalPrintAllRecords();
+#ifdef __linux__
 			PauseLogging();
+#endif
+			InternalPrintAllRecords();
+#ifdef _WIN32
+			PauseLogging();
+#endif
 			FlushLogIfRequestedLambda();
 		}
 	}

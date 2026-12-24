@@ -46,7 +46,7 @@
 #pragma warning(disable:4530)
 #endif
 
-#if !defined(_MT)
+#if defined(_MSC_VER) && !defined(_MT)
 // multithreading disabled
 #error Please enable multi-threaded library...
 #endif
@@ -160,8 +160,13 @@
 #define _MCW_EM MCW_EM
 #else
 #define ALIGN(a) __declspec(align(a))
+#if defined(__linux__)
+#include <utime.h>
+#define MODULE_NAME "xrCore"
+#else
 #include <sys\utime.h>
 #define MODULE_NAME "xrCore.dll"
+#endif
 #endif
 
 

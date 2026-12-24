@@ -97,6 +97,9 @@ class resptr_core : public C
 protected:
 	typedef resptr_core this_type;
 	typedef resptr_core<T, C> self;
+	using C::p_;
+	using C::_inc;
+	using C::_dec;
 public:
 	// construction
 	resptr_core() { p_ = 0; }
@@ -118,7 +121,7 @@ public:
 	// assignment
 	self& operator=(const self& rhs)
 	{
-		_set(rhs);
+		this->_set(rhs);
 		return (self&)*this;
 	}
 

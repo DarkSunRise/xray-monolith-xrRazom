@@ -16,6 +16,12 @@ int xr_strcmp(const char* S1, const char* S2)
 
 char* timestamp(string64& dest)
 {
+#ifdef __linux__
+	const auto now = time(nullptr);
+	tm local{};
+	localtime_r(&now, &local);
+	strftime(dest, sizeof(dest), "%m-%d-%y_%H-%M-%S", &local);
+#else
 	string64 temp;
 
 	/* Set time zone from TZ environment variable. If TZ is not set,
@@ -36,5 +42,6 @@ char* timestamp(string64& dest)
 	for (it = 0; it < xr_strlen(temp); it++)
 		if (':' == temp[it]) temp[it] = '-';
 	xr_strcat(dest, sizeof(dest), temp);
+#endif
 	return dest;
 }

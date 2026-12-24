@@ -363,6 +363,9 @@ public:
 		Pos = 0;
 	}
 
+#ifdef __linux__
+	bool file_mapped() const;
+#endif
 	virtual ~IReader()
 	{
 	}

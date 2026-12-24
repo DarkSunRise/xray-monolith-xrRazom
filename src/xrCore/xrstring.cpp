@@ -395,7 +395,7 @@ bool xr_string::Contains(const xr_string& SubStr) const
 xr_string xr_string::ToString(int Value)
 {
 	string64 buf = { 0 };
-	itoa(Value, &buf[0], 10);
+	sprintf_s(buf, "%d", Value);
 
 	return xr_string(buf);
 }

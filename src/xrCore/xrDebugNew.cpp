@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "xrdebug.h"
+#ifdef _WIN32
 #include "os_clipboard.h"
 #include "../xrEngine/HiddenWindow.h"
 
@@ -506,6 +507,8 @@ LPCSTR xrDebug::error2string(long code)
 	return result;
 }
 
+#endif
+
 void xrDebug::error(long hr, const char* expr, const char* file, int line, const char* function, bool& ignore_always)
 {
 	backend(expr, error2string(hr), 0, 0, file, line, function, ignore_always);
@@ -593,7 +596,7 @@ void __cdecl xrDebug::fatal(const char* file, int line, const char* function, co
 
 	va_list p;
 	va_start(p, F);
-	vsprintf(buffer, F, p);
+	vsnprintf(buffer, sizeof(buffer), F, p);
 	va_end(p);
 
 	bool ignore_always = true;
@@ -604,6 +607,7 @@ void __cdecl xrDebug::fatal(const char* file, int line, const char* function, co
 typedef void (*full_memory_stats_callback_type)(bool);
 XRCORE_API full_memory_stats_callback_type g_full_memory_stats_callback = 0;
 
+#ifdef _WIN32
 int out_of_memory_handler(size_t size)
 {
 	Msg("* [x-ray]: OOM requesting %lld bytes", size);
@@ -1321,3 +1325,4 @@ void xrDebug::_initialize(const bool& dedicated)
 #endif // 0
 }
 #endif
+#endif // _WIN32

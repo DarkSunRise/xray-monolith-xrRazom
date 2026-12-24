@@ -8,7 +8,9 @@
 
 #pragma warning(push)
 #pragma warning(disable:4995)
+#if !defined(__linux__)
 #include <io.h>
+#endif
 #pragma warning(pop)
 
 #include "LocatorAPI_defs.h"

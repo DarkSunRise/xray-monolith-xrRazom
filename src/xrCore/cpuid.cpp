@@ -2,7 +2,20 @@
 #pragma hdrstop
 
 #include "cpuid.h"
+#ifdef __linux__
+#include <sched.h>
+#include <set>
+#include <fstream>
+static void cpu_leaf(int* data, unsigned leaf, unsigned subleaf = 0)
+{
+	asm volatile("cpuid" : "=a"(data[0]), "=b"(data[1]), "=c"(data[2]), "=d"(data[3])
+		: "a"(leaf), "c"(subleaf));
+}
+#define __cpuid cpu_leaf
+#define __cpuidex cpu_leaf
+#else
 #include <intrin.h>
+#endif
 
 #include <array>
 #include <bitset>
@@ -141,6 +154,24 @@ int _cpuid(_processor_info* pinfo)
 	pinfo->stepping = cpui[0] & 0xf;
 
 	// Calculate available processors
+#ifdef __linux__
+	cpu_set_t available;
+	CPU_ZERO(&available);
+	const bool affinity = !sched_getaffinity(0, sizeof(available), &available);
+	const unsigned logicalProcessorCount = affinity ? CPU_COUNT(&available) :
+		std::max(1u, std::thread::hardware_concurrency());
+	unsigned pa_mask_save = 0;
+	std::set<std::string> cores;
+	for (unsigned cpu = 0; cpu < CPU_SETSIZE; ++cpu)
+	{
+		if (affinity ? !CPU_ISSET(cpu, &available) : cpu >= logicalProcessorCount) continue;
+		if (cpu < 32) pa_mask_save |= (1u << cpu);
+		std::ifstream topology("/sys/devices/system/cpu/cpu" + std::to_string(cpu) + "/topology/thread_siblings_list");
+		std::string siblings;
+		if (std::getline(topology, siblings)) cores.insert(siblings);
+	}
+	const unsigned processorCoreCount = cores.empty() ? logicalProcessorCount : static_cast<unsigned>(cores.size());
+#else
 	ULONG_PTR pa_mask_save, sa_mask_stub = 0;
 	GetProcessAffinityMask(GetCurrentProcess(), &pa_mask_save, &sa_mask_stub);
 
@@ -174,6 +205,7 @@ int _cpuid(_processor_info* pinfo)
 		ptr++;
 	}
 
+#endif
 	if (logicalProcessorCount != processorCoreCount) pinfo->feature |= static_cast<u32>(_CPU_FEATURE_HTT);
 
 	// All logical processors

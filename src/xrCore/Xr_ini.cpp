@@ -551,7 +551,7 @@ void CInifile::LTXLoad (
 	{
 		const std::regex& Pattern = GetCachedRegex(PatternString);
 		std::smatch MatchResult;
-		xr_string input = InputString.c_str();
+		std::string input = InputString.c_str();
 
 		std::regex_search(input, MatchResult, Pattern);
 
@@ -602,7 +602,7 @@ void CInifile::LTXLoad (
 			_splitpath_s(m_file_name, split_drive, split_drive.GetSize(), split_dir, split_dir.GetSize(), split_name, split_name.GetSize(), NULL, 0);
 
 			xr_string FilePath = xr_string(split_drive) + xr_string(split_dir);
-			xr_string FileName = split_name;
+			xr_string FileName = split_name.GetBuffer();
 
 			// Collect all files that could potentially be confused as a root file by our mod files
 			FS_FileSet AmbiguousFiles;
@@ -659,7 +659,7 @@ void CInifile::LTXLoad (
 
 			continue;
 		}
-		xr_string currentLine = str;
+		xr_string currentLine = str.GetBuffer();
 
 		// Parse comment - single pass instead of multiple strchr calls
 		LPSTR comm = strchr(str, ';');
@@ -912,7 +912,7 @@ void CInifile::LTXLoad (
 			}
 			I.second = bIsDelete ? DLTX_DELETE.c_str() : (str2[0] ? str2.GetBuffer() : NULL);
 
-			auto fname = toLowerCaseCopy(trimCopy(getFilename(std::string(currentFileName))));
+			auto fname = toLowerCaseCopy(trimCopy(getFilename(currentFileName)));
 			I.filename = fname.c_str();
 			I.depth = depth;
 
@@ -1964,7 +1964,7 @@ void CInifile::w_u64(LPCSTR S, LPCSTR L, u64 V, LPCSTR comment)
 {
 	string128 temp;
 #ifndef _EDITOR
-	_ui64toa_s(V, temp, sizeof(temp), 10);
+	sprintf_s(temp, "%llu", static_cast<unsigned long long>(V));
 #else
     _ui64toa(V, temp, 10);
 #endif
@@ -1975,7 +1975,7 @@ void CInifile::w_s64(LPCSTR S, LPCSTR L, s64 V, LPCSTR comment)
 {
 	string128 temp;
 #ifndef _EDITOR
-	_i64toa_s(V, temp, sizeof(temp), 10);
+	sprintf_s(temp, "%lld", static_cast<long long>(V));
 #else
     _i64toa(V, temp, 10);
 #endif

@@ -5,10 +5,12 @@
 #include "../xrGame/xrRazom/server/xrr_mapped_readers.h"
 
 #pragma warning(disable:4995)
+#ifdef _WIN32
 #include <io.h>
 #include <direct.h>
 #include <fcntl.h>
 #include <sys\stat.h>
+#endif
 #pragma warning(default:4995)
 
 //typedef void DUMMY_STUFF (const void*,const u32&,void*);
@@ -99,11 +101,11 @@ void VerifyPath(LPCSTR path)
 #ifdef _EDITOR
 bool file_handle_internal(LPCSTR file_name, u32& size, int& hFile)
 {
-    hFile = _open(file_name, O_RDONLY | O_BINARY | O_SEQUENTIAL);
+    hFile = xr::io::open_file(file_name, O_RDONLY | O_BINARY | O_SEQUENTIAL);
     if (hFile <= 0)
     {
         Sleep(1);
-        hFile = _open(file_name, O_RDONLY | O_BINARY | O_SEQUENTIAL);
+        hFile = xr::io::open_file(file_name, O_RDONLY | O_BINARY | O_SEQUENTIAL);
         if (hFile <= 0)
             return (false);
     }
@@ -191,7 +193,7 @@ void FileCompress(const char* fn, const char* sign, void* data, u32 size)
 	MARK M;
 	mk_mark(M, sign);
 
-	int H = open(fn, O_BINARY | O_CREAT | O_WRONLY | O_TRUNC, S_IREAD | S_IWRITE);
+	int H = xr::io::open_file(fn, O_BINARY | O_CREAT | O_WRONLY | O_TRUNC, S_IREAD | S_IWRITE);
 	R_ASSERT2(H > 0, fn);
 	_write(H, &M, 8);
 	_writeLZ(H, data, size);
@@ -203,7 +205,7 @@ void* FileDecompress(const char* fn, const char* sign, u32* size)
 	MARK M, F;
 	mk_mark(M, sign);
 
-	int H = open(fn, O_BINARY | O_RDONLY);
+	int H = xr::io::open_file(fn, O_BINARY | O_RDONLY);
 	R_ASSERT2(H > 0, fn);
 	_read(H, &F, 8);
 	if (strncmp(M, F, 8) != 0)
@@ -471,7 +473,7 @@ void IReader::r_string(char* dest, u32 tgt_sz)
 	char* src = (char*)data + Pos;
 	u32 sz = advance_term_string();
 	R_ASSERT2(sz < (tgt_sz - 1), "Dest string less than needed.");
-	R_ASSERT(!IsBadReadPtr((void*)src, sz));
+	R_ASSERT(data && size_t(src - (char*)data) + sz <= size_t(Size));
 
 #ifdef _EDITOR
     CopyMemory(dest, src, sz);
@@ -525,13 +527,19 @@ CTempReader::~CTempReader()
 };
 //---------------------------------------------------
 // pack stream
+#ifdef __linux__
+bool IReader::file_mapped() const
+{
+	return dynamic_cast<const CVirtualFileReader*>(this) || dynamic_cast<const CPackReader*>(this);
+}
+#endif
 CPackReader::~CPackReader()
 {
 #ifdef FS_DEBUG
     unregister_file_mapping(base_address, Size);
 #endif // DEBUG
 
-	UnmapViewOfFile(base_address);
+	xr::io::unmap(base_address, size_t((const char*)data - (const char*)base_address) + Size);
 };
 //---------------------------------------------------
 // file stream
@@ -568,7 +576,7 @@ CVirtualFileRW::CVirtualFileRW(const char* cFileName)
 	R_ASSERT3(Size, cFileName, Debug.error2string(GetLastError()));
 
 	hSrcMap = CreateFileMapping(hSrcFile, 0, PAGE_READWRITE, 0, 0, 0);
-	R_ASSERT3(hSrcMap != INVALID_HANDLE_VALUE, cFileName, Debug.error2string(GetLastError()));
+	R_ASSERT3(hSrcMap != nullptr, cFileName, Debug.error2string(GetLastError()));
 
 	data = (char*)MapViewOfFile(hSrcMap, FILE_MAP_ALL_ACCESS, 0, 0, 0);
 	R_ASSERT3(data, cFileName, Debug.error2string(GetLastError()));
@@ -584,7 +592,7 @@ CVirtualFileRW::~CVirtualFileRW()
     unregister_file_mapping(data, Size);
 #endif // DEBUG
 
-	UnmapViewOfFile((void*)data);
+	xr::io::unmap((void*)data, Size);
 	CloseHandle(hSrcMap);
 	CloseHandle(hSrcFile);
 }
@@ -615,7 +623,7 @@ CVirtualFileReader::~CVirtualFileReader()
     unregister_file_mapping(data, Size);
 #endif // DEBUG
 
-	UnmapViewOfFile((void*)data);
+	xr::io::unmap((void*)data, Size);
 	if (hSrcMap) CloseHandle(hSrcMap);
 	if (hSrcFile) CloseHandle(hSrcFile);
 }

@@ -6,9 +6,11 @@
 #pragma hdrstop
 
 #pragma warning(disable:4995)
+#ifdef _WIN32
 #include <direct.h>
 #include <fcntl.h>
 #include <sys\stat.h>
+#endif
 #include <filesystem>
 #pragma warning(default:4995)
 
@@ -206,9 +208,13 @@ CLocatorAPI::CLocatorAPI()
 {
 	m_Flags.zero();
 	// get page size
+#ifdef __linux__
+	dwAllocGranularity = static_cast<u32>(sysconf(_SC_PAGE_SIZE));
+#else
 	SYSTEM_INFO sys_inf;
 	GetSystemInfo(&sys_inf);
 	dwAllocGranularity = sys_inf.dwAllocationGranularity;
+#endif
 	m_iLockRescan = 0;
 	dwOpenCounter = 0;
 }
@@ -599,6 +605,7 @@ bool ignore_name(const char* _name)
 	return (_name[0] == '.' && _name[1] == 's' && _name[2] == 'v' && _name[3] == 'n' && _name[4] == 0);
 }
 
+#ifdef _WIN32
 // we need to check for file existance
 // because Unicode file names can
 // be interpolated by FindNextFile()
@@ -636,9 +643,30 @@ static __time64_t filetime_to_time_t(const FILETIME& ft)
 	return _mktime64(&t);
 }
 
+#endif
+
 bool CLocatorAPI::Recurse(const char* path)
 {
 	const size_t archives = m_archives.size();
+#ifdef __linux__
+	const size_t oldSize = rec_files.size();
+	bool xrignore = false;
+	{
+		std::vector<_finddata_t> contents;
+		if (!xr::posix::entries(path, contents))
+			return false;
+		for (const auto& entry : contents)
+		{
+			if (!stricmp(entry.name, ".xrignore"))
+			{
+				xrignore = true;
+				break;
+			}
+			if (!ignore_name(entry.name))
+				rec_files.push_back(entry);
+		}
+	}
+#else
 	string_path scanPath;
 	xr_strcpy(scanPath, sizeof(scanPath), path);
 	xr_strcat(scanPath, "*.*");
@@ -681,6 +709,7 @@ bool CLocatorAPI::Recurse(const char* path)
 		more = FindNextFileA(handle, &fd);
 	}
 	FindClose(handle);
+#endif
 	if (xrignore)
 	{
 		rec_files.erase(rec_files.begin() + oldSize, rec_files.end());
@@ -1293,7 +1322,7 @@ void CLocatorAPI::file_from_archive(IReader*& R, LPCSTR fname, const file_open_d
 	u8* dest = xr_alloc<u8>(desc.size_real);
 	rtc_decompress(dest, desc.size_real, ptr + ptr_offs, desc.size_compressed);
 	R = xr_new<CTempReader>(dest, desc.size_real, 0);
-	UnmapViewOfFile(ptr);
+	xr::io::unmap(ptr, sz);
 
 #ifdef FS_DEBUG
     unregister_file_mapping(ptr, sz);
@@ -1547,8 +1576,13 @@ void CLocatorAPI::w_close(IWriter*& S)
 
 		if (bReg)
 		{
+#ifdef __linux__
+			struct stat st{};
+			if (stat(xr::posix::path(fname).c_str(), &st)) return;
+#else
 			struct _stat st;
 			_stat(fname, &st);
+#endif
 			Register(fname, 0xffffffff, 0, 0, st.st_size, st.st_size, (u32)st.st_mtime);
 		}
 	}
@@ -1594,7 +1628,7 @@ BOOL CLocatorAPI::dir_delete(LPCSTR path, LPCSTR nm, BOOL remove_files)
 			{
 				// const char* entry_begin = entry.name+base_len;
 				if (!remove_files) return FALSE;
-				unlink(entry.name);
+				xr::io::unlink_file(entry.name);
 				m_files.erase(cur_item);
 			}
 			else
@@ -1629,7 +1663,7 @@ void CLocatorAPI::file_delete(LPCSTR path, LPCSTR nm)
 	if (I != m_files.end())
 	{
 		// remove file
-		unlink(I->name);
+		xr::io::unlink_file(I->name);
 		char* str = LPSTR(I->name);
 		m_files.erase(I);
 		xr_free(str);
@@ -1667,7 +1701,7 @@ void CLocatorAPI::file_rename(LPCSTR src, LPCSTR dest, bool bOwerwrite)
 			if (D != m_files.end())
 			{
 				if (!bOwerwrite) return;
-				unlink(D->name);
+				xr::io::unlink_file(D->name);
 				char* str = LPSTR(D->name);
 				m_files.erase(D);
 				xr_free(str);
@@ -1689,7 +1723,7 @@ void CLocatorAPI::file_rename(LPCSTR src, LPCSTR dest, bool bOwerwrite)
 	{
 		// physically rename file
 		VerifyPath(dest);
-		rename(src, dest);
+		xr::io::rename_file(src, dest);
 	}
 }
 
@@ -1758,7 +1792,7 @@ void CLocatorAPI::set_file_age(LPCSTR nm, u32 age)
 	int res = _utime(nm, &tm);
 	if (0 != res)
 	{
-		Msg("!Can't set file age: '%s'. Error: '%s'", nm, _sys_errlist[errno]);
+		Msg("!Can't set file age: '%s'. Error: '%s'", nm, std::strerror(errno));
 	}
 	else
 	{
@@ -1848,12 +1882,12 @@ BOOL CLocatorAPI::can_write_to_folder(LPCSTR path)
 		string_path temp;
 		LPCSTR fn = "$!#%TEMP%#!$.$$$";
 		strconcat(sizeof(temp), temp, path, path[xr_strlen(path) - 1] != '\\' ? "\\" : "", fn);
-		FILE* hf = fopen(temp, "wb");
+		FILE* hf = xr::io::open_stream(temp, "wb");
 		if (hf == 0) return FALSE;
 		else
 		{
 			fclose(hf);
-			unlink(temp);
+			xr::io::unlink_file(temp);
 			return TRUE;
 		}
 	}
@@ -1872,7 +1906,7 @@ BOOL CLocatorAPI::can_write_to_alias(LPCSTR path)
 
 BOOL CLocatorAPI::can_modify_file(LPCSTR fname)
 {
-	FILE* hf = fopen(fname, "r+b");
+	FILE* hf = xr::io::open_stream(fname, "r+b");
 	if (hf)
 	{
 		fclose(hf);

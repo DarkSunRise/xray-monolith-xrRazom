@@ -47,6 +47,8 @@ namespace std
 struct _finddata_t;
 };
 # define _FINDDATA_T std::_finddata_t
+#elif defined(__linux__)
+# define _FINDDATA_T _finddata_t
 #else
 struct _finddata64i32_t;
 # define _FINDDATA_T _finddata64i32_t

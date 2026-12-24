@@ -175,11 +175,11 @@ using intrusive_base_strict_nonatomic = intrusive_base_impl<DeletionPolicy::Stri
 #define TEMPLATE_SPECIALIZATION template <typename object_type>
 #define _intrusive_ptr intrusive_ptr<object_type>
 
-TEMPLATE_SPECIALIZATION
+template <typename Object>
 class intrusive_ptr
 {
 public:
-    typedef object_type object_type;
+    using object_type = Object;
     typedef _intrusive_ptr self_type;
 
 private:

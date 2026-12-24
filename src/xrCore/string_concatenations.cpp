@@ -72,6 +72,21 @@ namespace xray
 				}
 			} // namespace strconcat_error
 
+#ifdef __linux__
+			void check_stack_overflow(u32 stack_increment)
+			{
+				pthread_attr_t attr;
+				if (pthread_getattr_np(pthread_self(), &attr)) return;
+				void* base = nullptr;
+				size_t length = 0;
+				const int status = pthread_attr_getstack(&attr, &base, &length);
+				pthread_attr_destroy(&attr);
+				const auto current = uintptr_t(&attr);
+				if (!status && current >= uintptr_t(base) && current < uintptr_t(base) + length &&
+					current - uintptr_t(base) <= stack_increment + size_t(16384))
+					std::abort();
+			}
+#else
 			int stack_overflow_exception_filter(int exception_code)
 			{
 				if (exception_code == EXCEPTION_STACK_OVERFLOW)
@@ -99,6 +114,7 @@ namespace xray
 				}
 			}
 
+#endif
 			void string_tupples::error_process() const
 			{
 				LPCSTR strings[6];

@@ -99,7 +99,9 @@ xrCriticalSection::raii::~raii()
 
 xrSRWLock::xrSRWLock()
 {
+#ifdef _WIN32
     InitializeSRWLock(&smutex);
+#endif
 }
 
 void xrSRWLock::AcquireExclusive()

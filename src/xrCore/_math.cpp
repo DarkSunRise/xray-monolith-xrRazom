@@ -1,6 +1,9 @@
 #include "stdafx.h"
 #pragma hdrstop
 
+#ifdef __linux__
+#include <cfenv>
+#else
 #include <process.h>
 
 // mmsystem.h
@@ -10,6 +13,7 @@
 #define MMNOMIXER
 #define MMNOJOY
 #include <mmsystem.h>
+#endif
 
 #include "profiler.h"
 
@@ -18,7 +22,24 @@ XRCORE_API Fmatrix Fidentity;
 XRCORE_API Dmatrix Didentity;
 XRCORE_API CRandom Random;
 
-#ifdef _M_AMD64
+#ifdef __linux__
+u16 getFPUsw()
+{
+	unsigned short status;
+	asm volatile("fnstsw %0" : "=am"(status));
+	return status;
+}
+namespace FPU
+{
+	void m24() { std::fesetround(FE_TOWARDZERO); }
+	void m53() { m24(); }
+	void m64() { m24(); }
+	void m24r() { std::fesetround(FE_TONEAREST); }
+	void m53r() { m24r(); }
+	void m64r() { m24r(); }
+	void initialize() { m64r(); }
+}
+#elif defined(_M_AMD64)
 u16 getFPUsw() { return 0; }
 
 namespace FPU
@@ -240,7 +261,9 @@ void Detect()
 	clk_to_microsec = float(a / b);
 
 	// Ensure the OS timer resolution is set to 1ms globally for the engine
+#ifdef _WIN32
 	timeBeginPeriod(1);
+#endif
 }
 };
 
@@ -301,6 +324,7 @@ void _initialize_cpu_thread()
 #else
 // per-thread initialization
 #include <xmmintrin.h>
+#ifndef __linux__
 #define _MM_DENORMALS_ZERO_MASK 0x0040
 #define _MM_DENORMALS_ZERO_ON 0x0040
 #define _MM_FLUSH_ZERO_MASK 0x8000
@@ -308,6 +332,7 @@ void _initialize_cpu_thread()
 #define _MM_SET_FLUSH_ZERO_MODE(mode) _mm_setcsr((_mm_getcsr() & ~_MM_FLUSH_ZERO_MASK) | (mode))
 #define _MM_SET_DENORMALS_ZERO_MODE(mode) _mm_setcsr((_mm_getcsr() & ~_MM_DENORMALS_ZERO_MASK) | (mode))
 static BOOL _denormals_are_zero_supported = TRUE;
+#endif
 extern void __cdecl _terminate();
 void debug_on_thread_spawn();
 
@@ -322,6 +347,9 @@ void _initialize_cpu_thread()
 	{
 		//_mm_setcsr ( _mm_getcsr() | (_MM_FLUSH_ZERO_ON+_MM_DENORMALS_ZERO_ON) );
 		_MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+#ifdef __linux__
+		_MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
+#else
 		if (_denormals_are_zero_supported)
 		{
 			__try
@@ -333,10 +361,12 @@ void _initialize_cpu_thread()
 				_denormals_are_zero_supported = FALSE;
 			}
 		}
+#endif
 	}
 }
 #endif
 // threading API
+#ifdef _WIN32
 #pragma pack(push,8)
 struct THREAD_NAME
 {
@@ -433,6 +463,8 @@ HANDLE thread_spawn_ex(thread_t* entry, const char* name, unsigned stack, void* 
     // automatically on thread exit, making it unsafe to wait on.
     return (HANDLE)_beginthreadex(NULL, stack, thread_entry_ex, startup, 0, NULL);
 }
+
+#endif
 
 //void spline1(float t, Fvector* p, Fvector* ret)
 //{
