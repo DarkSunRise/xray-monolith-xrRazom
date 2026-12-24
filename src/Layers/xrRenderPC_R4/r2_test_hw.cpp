@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "../../xrGame/xrRazom/core/xrr_server_mode.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 
 LRESULT CALLBACK WndProc2(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
@@ -22,6 +23,7 @@ typedef HRESULT (__stdcall *FuncPtrD3D11CreateDeviceAndSwapChain)(
 
 bool TestDX11Present()
 {
+	if (xrr_simulation::windowless()) return true;
 	HMODULE hD3D11 = LoadLibrary("d3d11.dll");
 
 	if (!hD3D11)

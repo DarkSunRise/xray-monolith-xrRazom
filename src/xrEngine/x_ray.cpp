@@ -601,7 +601,7 @@ void clearDiscordPresence()
 void Startup()
 {
 #ifndef DEDICATED_SERVER
-	fill_vid_monitor_list();
+	if (!xrr_simulation::windowless()) fill_vid_monitor_list();
 #endif
 
 	InitSound1();
@@ -643,7 +643,7 @@ void Startup()
 		}
 	}
 
-	ResetStartupMonitor();
+	if (!xrr_simulation::windowless()) ResetStartupMonitor();
 #endif
 
 	// ...command line for auto start
@@ -671,7 +671,7 @@ void Startup()
 	logoWindow = NULL;
 
 	//Discord Rich Presence - Rezy
-	Init_Discord();
+	if (!xrr_simulation::windowless()) Init_Discord();
 
 	//Reshade
 	use_reshade = init_reshade();

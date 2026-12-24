@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "HiddenWindow.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "resource.h"
 #include "dedicated_server_only.h"
 
@@ -40,6 +41,7 @@ PROTECT_API void CRenderDevice::Initialize()
 	Log("Initializing Engine...");
 	TimerGlobal.Start();
 	TimerMM.Start();
+	if (xrr_simulation::windowless()) return;
 
 #ifdef INGAME_EDITOR
     if (Core.ParamsData.test(ECoreParams::editor))

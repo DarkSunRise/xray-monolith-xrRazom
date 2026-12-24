@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "HiddenWindow.h"
+#include "xrRazom/server/xrr_headless.h"
 #pragma hdrstop
 
 #include "xr_input.h"
@@ -67,6 +68,7 @@ CInput::CInput(BOOL bExclusive, int deviceForInit)
 
 	//===================== Dummy pack
 	iCapture(&dummyController);
+	if (xrr_simulation::windowless()) return;
 
 	if (!pDI)
 		CHK_DX(DirectInput8Create(GetModuleHandle(NULL), DIRECTINPUT_VERSION, IID_IDirectInput8, (void**)&pDI, NULL));
@@ -122,7 +124,7 @@ CInput::~CInput(void)
 		_RELEASE(pKeyboard);
 	}
 
-	_SHOW_REF("Input: ", pDI);
+	if (pDI) _SHOW_REF("Input: ", pDI);
 	_RELEASE(pDI);
 }
 
@@ -193,7 +195,7 @@ BOOL b_altF4 = FALSE;
 
 void CInput::KeyUpdate()
 {
-	if (xr_hidden_window()) return;
+	if (!pKeyboard || xr_hidden_window()) return;
 	if (b_altF4) return;
 
 	HRESULT hr;
@@ -327,6 +329,7 @@ void CInput::resetMouseState()
 
 bool CInput::get_dik_name(int dik, LPSTR dest_str, int dest_sz)
 {
+	if (!pKeyboard) return false;
 	DIPROPSTRING keyname;
 	keyname.diph.dwSize = sizeof(DIPROPSTRING);
 	keyname.diph.dwHeaderSize = sizeof(DIPROPHEADER);
@@ -438,7 +441,7 @@ BOOL CInput::iGetAsyncBtnState(int btn)
 
 void CInput::MouseUpdate()
 {
-	if (xr_hidden_window()) return;
+	if (!pMouse || xr_hidden_window()) return;
 	HRESULT hr;
 	DWORD dwElements = MOUSEBUFFERSIZE;
 	auto od = std::make_unique<DIDEVICEOBJECTDATA[]>(MOUSEBUFFERSIZE);

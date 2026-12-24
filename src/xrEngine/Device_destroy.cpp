@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "HiddenWindow.h"
+#include "xrRazom/server/xrr_headless.h"
 
 #include "../Include/xrRender/DrawUtils.h"
 #include "render.h"
@@ -19,7 +20,7 @@ void CRenderDevice::_Destroy(BOOL bKeepTextures)
 	// before destroy
 	b_is_Ready = FALSE;
 	Statistic->OnDeviceDestroy();
-	m_imgui.OnDeviceDestroy();
+	if (!xrr_simulation::windowless()) m_imgui.OnDeviceDestroy();
 	::Render->destroy();
 	m_pRender->OnDeviceDestroy(bKeepTextures);
 	//Resources->OnDeviceDestroy (bKeepTextures);
@@ -83,6 +84,7 @@ extern ENGINE_API u32 psCurrentVidMode[];
 
 void CRenderDevice::Reset(bool precache)
 {
+	if (xrr_simulation::windowless()) return;
 	PROF_EVENT("CRenderDevice::Reset", PROF_CAT(Rendering));
 	if (use_reshade)
 		unregister_reshade();

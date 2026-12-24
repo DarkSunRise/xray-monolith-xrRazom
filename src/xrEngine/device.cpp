@@ -367,7 +367,7 @@ void CRenderDevice::on_idle()
 	const auto tick_start = headless ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
 	const u32 submitted_before = xrr_server_submissions();
 #if defined(STATIC_RENDERER_R4)
-    if (slGetNewFrameToken(PCL_currentFrame) != sl::Result::eOk)
+    if (xrr_simulation::windowless() || slGetNewFrameToken(PCL_currentFrame) != sl::Result::eOk)
         PCL_currentFrame = nullptr;
 
     if (Device.slDoPCL)
@@ -776,12 +776,18 @@ void CRenderDevice::Run()
 
 	// Start extra threads
 	thread_spawn(mt_FreezeThread, "Freeze detecting thread", 0, 0);
-	thread_spawn(mt_DiscordThread, "X-RAY Discord thread", 0, 0);
+	if (!xrr_simulation::windowless()) thread_spawn(mt_DiscordThread, "X-RAY Discord thread", 0, 0);
 	// Message cycle
 	seqAppStart.Process(rp_AppStart);
 
 	//m_pRender->ClearTarget();
-	if (xr_hidden_window())
+	if (xrr_simulation::windowless())
+	{
+		R_ASSERT(!m_hWnd);
+		b_is_Active = TRUE;
+		Msg("[s3headless] no render window or physical input");
+	}
+	else if (xr_hidden_window())
 	{
 		b_is_Active = TRUE;
 		Msg("[s3] hidden window visible=%d foreground=%d active=%d", int(IsWindowVisible(m_hWnd)),

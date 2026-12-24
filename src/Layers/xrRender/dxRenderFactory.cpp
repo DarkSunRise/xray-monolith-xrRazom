@@ -12,6 +12,9 @@
 #include "dxEnvironmentRender.h"
 
 #include "dxRenderDeviceRender.h"
+#if defined(USE_DX11)
+#include "../../xrGame/xrRazom/server/xrr_null_renderer.h"
+#endif
 #include "dxObjectSpaceRender.h"
 #endif // _EDITOR
 
@@ -40,7 +43,20 @@ RENDER_FACTORY_IMPLEMENT(UISequenceVideoItem)
 RENDER_FACTORY_IMPLEMENT(UIShader)
 RENDER_FACTORY_IMPLEMENT(StatGraphRender)
 RENDER_FACTORY_IMPLEMENT(ConsoleRender)
+#if defined(USE_DX11)
+IRenderDeviceRender* dxRenderFactory::CreateRenderDeviceRender()
+{
+	if (xrr_simulation::windowless()) return xr_new<xrr_simulation::OffscreenRenderer>();
+	return xr_new<dxRenderDeviceRender>();
+}
+
+void dxRenderFactory::DestroyRenderDeviceRender(IRenderDeviceRender* renderer)
+{
+	xr_delete(renderer);
+}
+#else
 RENDER_FACTORY_IMPLEMENT(RenderDeviceRender)
+#endif
 #	ifdef DEBUG
 		RENDER_FACTORY_IMPLEMENT(ObjectSpaceRender)
 #	endif // DEBUG

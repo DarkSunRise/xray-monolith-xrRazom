@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "HiddenWindow.h"
+#include "xrRazom/server/xrr_headless.h"
 
 //#include "resourcemanager.h"
 #include "../Include/xrRender/DrawUtils.h"
@@ -121,7 +122,7 @@ void CRenderDevice::_Create(LPCSTR shName)
 	_SetupStates();
 
 	m_pRender->OnDeviceCreate(shName);
-	m_imgui.OnDeviceCreate();
+	if (!xrr_simulation::windowless()) m_imgui.OnDeviceCreate();
 	dwFrame = 0;
 }
 
@@ -173,10 +174,13 @@ PROTECT_API void CRenderDevice::Create()
 
 	if (b_is_Ready) return; // prevent double call
 
-	u32 w, h;
-	GetMonitorResolution(w, h);
-	int monX, monY;
-	GetMonitorPosition(monX, monY);
+	u32 w = 1280, h = 720;
+	int monX = 0, monY = 0;
+	if (!xrr_simulation::windowless())
+	{
+		GetMonitorResolution(w, h);
+		GetMonitorPosition(monX, monY);
+	}
 	if (psCurrentVidMode[0] == 0 || psCurrentVidMode[1] == 0)
 	{
 		psCurrentVidMode[0] = w;
@@ -197,9 +201,12 @@ PROTECT_API void CRenderDevice::Create()
 		style = WS_POPUP;
 	}
 
-	SetWindowLongPtr(m_hWnd, GWL_STYLE, style);
-	SetWindowPos(m_hWnd, HWND_TOP, monX, monY, w, h, SWP_FRAMECHANGED |
-		(hidden ? SWP_NOACTIVATE | SWP_NOZORDER | SWP_HIDEWINDOW : 0));
+	if (m_hWnd)
+	{
+		SetWindowLongPtr(m_hWnd, GWL_STYLE, style);
+		SetWindowPos(m_hWnd, HWND_TOP, monX, monY, w, h, SWP_FRAMECHANGED |
+			(hidden ? SWP_NOACTIVATE | SWP_NOZORDER | SWP_HIDEWINDOW : 0));
+	}
 
 	Statistic = xr_new<CStats>();
 #ifdef DEBUG
@@ -240,12 +247,12 @@ PROTECT_API void CRenderDevice::Create()
 
 	DisableProcessWindowsGhosting();
 
-	RECT winRect;
-	GetClientRect(m_hWnd, &winRect);
+	RECT winRect = {0, 0, LONG(dwWidth), LONG(dwHeight)};
+	if (m_hWnd) GetClientRect(m_hWnd, &winRect);
 	clientWidth = winRect.right;
 	clientHeight = winRect.bottom;
-	MapWindowPoints(m_hWnd, nullptr, reinterpret_cast<LPPOINT>(&winRect), 2);
-	if (!hidden && !Core.ParamsData.test(ECoreParams::no_focus))
+	if (m_hWnd) MapWindowPoints(m_hWnd, nullptr, reinterpret_cast<LPPOINT>(&winRect), 2);
+	if (m_hWnd && !hidden && !Core.ParamsData.test(ECoreParams::no_focus))
 	{
 		ClipCursor(&winRect);
 		SetActiveWindow(m_hWnd);
