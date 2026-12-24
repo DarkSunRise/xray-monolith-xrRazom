@@ -8,7 +8,7 @@ To host a lasting world for 30 to 60 players, start with [ONLINE.md](ONLINE.md).
 
 ## Scope
 
-- A logged-in Windows session with DX11 is still required. The server hides its window from startup, disables input capture, selects the null OpenAL backend and sets listener gain to zero. The operator console stays visible. Loading, the menu and GPU precache still initialize and render. After loading, simulation ticks bypass Begin, seqRender, End and the detail/occlusion task. Save thumbnails are skipped.
+- Map servers and full headless QA clients run without a render window, D3D device, physical input or OpenAL output. They keep the normal loading countdown, scripted UI, emitters and NPC hearing. The operator console remains separate. The build targets Windows x64. See [headless operation](HEADLESS.md) for compact installations, memory measurements and an isolated Docker run under Linux with Wine. Players use the full Windows game and its renderer.
 - There is no host body, host avatar in the client registry or host entry in the shared roster. A-Life and GAMMA still require object zero and its Lua binder. The server strips its physics character, visibility, hit processing and AI visibility. Scripts may still read its location or treat it as the protagonist. This remains a single-map prototype.
 - Each process uses xrRazom's existing client trust model and a single active map. Travel is limited to the separate, local two-host experiment. Quest ownership, combat AI, prolonged play, Internet connectivity and recovery after a crash need separate testing. Use a private LAN or trusted VPN.
 - The test and production folders are separate. Never run this branch against a live campaign. The public Squad3 beta launcher does not install this fork. Keep the executable, controller and PDA patch at the same revision on every PC.
@@ -17,7 +17,7 @@ To host a lasting world for 30 to 60 players, start with [ONLINE.md](ONLINE.md).
 
 The starting point is [develop-mt 626d741](https://github.com/Riabkov/xray-monolith-xrRazom/commit/626d741b8158306c595da129830ec9a41f2f2cfa). Optick is pinned by the submodule. Use [Squad3 MT beta 2](https://github.com/DarkSunRise/gamma-squad3/tree/004b8d7df53b2f370c4534bfb86a6df4bafa66aa/mt) for the installed GAMMA Game directory, Casual Coop Zone and runtime DLLs. Use an unmodified donor on the same NTFS volume. The provisioning tool links large media and database files to the donor. Never edit those files in place or run an updater over the linked folders.
 
-Developers need Git, Visual Studio 2026 with C++ x64 v145, Windows SDK 10.0.26100.0, Steamworks SDK 1.64 from Valve and Python 3.10+. Build once and use the exact same executable and scripts for everyone. Run these PowerShell commands from the fork root using short ASCII paths without spaces. Substitute your own paths.
+Developers need Git, Visual Studio 2026 with C++ x64 v145, Windows SDK 10.0.26100.0 and Steamworks SDK 1.64 from Valve. Use Python 3.12+ for installation and QA. The provisioner and the optional packing tools use `Path.is_junction()` when checking game directories. Build once and use the exact same executable and scripts for everyone. Run these PowerShell commands from the fork root using short ASCII paths without spaces. Substitute your own paths.
 
 ```powershell
 .\tools\squad_server\Build.ps1 -Sdk D:\sdk\steamworks_sdk_164.zip

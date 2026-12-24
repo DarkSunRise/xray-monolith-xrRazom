@@ -6,7 +6,7 @@ This is a prototype. Read [Limits](#limits) before inviting strangers.
 
 ## Run it
 
-The owner needs Windows with a logged-in session, Docker Desktop with the local image `postgres:17-alpine`, Python 3.10+, an installed Squad3 MT and [our build](README.md). A running map takes about 2.5 GiB of memory and up to two cores. It does not use the graphics card.
+The owner needs Windows with a logged-in session, Docker Desktop with the local image `postgres:17-alpine`, Python 3.12+, an installed Squad3 MT and [our build](README.md). By default a map process runs without a window or graphics device. A map with one QA player on Cordon used about 1.14 GiB of private commit and 1.22 GiB of resident memory on Windows. Leave room for larger maps, joining players, the coordinator, PostgreSQL and the OS. See [measurements and limitations](HEADLESS.md#windows-measurements).
 
 ```powershell
 # From the repository. The world has to be on the disk of the donor game, in a path without spaces.
@@ -16,7 +16,7 @@ python -B tools\squad_server\provision.py E:\Squad3\Game E:\world --role online
 python -B tools\squad_server\online.py run E:\world
 ```
 
-The first start creates every map ahead, one after another, about two minutes each and an hour for all 33. Players can already log in as soon as the first one runs. Later starts take 40 to 60 s.
+The first start creates the initial checkpoints one map at a time. Players can enter as soon as the first map opens. The [Windows measurements](HEADLESS.md#windows-measurements) start maps **from existing checkpoints** with a warm OS file cache. They exclude creating the world.
 
 | Command | What it does |
 |---|---|
@@ -116,9 +116,12 @@ Short checks, all of them or by name. The command opens the worlds with the curr
 python -B -u tools\squad_server\test\checks.py                 # all
 python -B -u tools\squad_server\test\checks.py zones story     # only these
 python -B -u tools\squad_server\test\checks.py --cold           # no QA preloads
+python -B -u tools\squad_server\test\checks.py --labs ..\build\cpu-qa  # separate provisioned lab pair
 python -B tools\squad_server\test\load_profile.py ..\build\lab-online ..\build\lab-full
 python -B tools\squad_server\lua_check.py                      # a second: syntax and unknown names in our Lua
 ```
+
+The directory passed to `--labs` must contain the selected `lab-online` and `lab-full` QA worlds. The driver validates loopback flags and separate `-qa` databases before resetting their characters. Provision a [new pair of labs](HEADLESS.md#compact-installations) to compare compact assets. Use distinct database names and ports even when switching between pairs. Close both worlds before starting the crowd test or single-map benchmarks.
 
 The [load report](test/load_profile.py) reads the last logs. It counts each client's journey separately, including simultaneous ones. `approved_to_live` includes leaving the previous map, waiting for the host to start the new session (`connect_to_boot`), loading the level up to `ClientReady` (`boot_to_spawn`) and synchronizing the world (`spawn_to_live`). `live_to_answer` measures the test driver's wait after the game is live.
 
@@ -130,7 +133,7 @@ The [four full runs](load/results/transitions.json) cover the original build (`b
 
 The crowd reports [before](load/results/hybrid-loading.json) and [after](load/results/hybrid-save.json) the checkpoint changes count tick intervals of at least 100 ms per map. `slow_intervals_overlapping_saves` counts how many overlap the time between a save request and its confirmation. `save_peak_interval_ms` takes the longest tick interval per confirmed save wholly inside the sampled window, then reports its distribution per map and across all maps. A save may span several ticks while compression runs in the background. These are estimates from batched tick timings and millisecond log timestamps. Other work can run during that interval.
 
-For comparisons, pass `-s3_sync_save` to compress on the map thread, `-s3_stock_objects` to use the original Lua dispatch, or `-s3_stock_mcm` to split option paths every time. `-s3_render_precache` restores intermediate draws on headless processes. Each switch is independent. For a byte comparison on a disposable QA map only, combine `-s3_bench -s3_verify_checkpoint` with the default object path. This writes the object section twice in memory and asserts byte equality. It also calls mod serializers twice, so keep it out of performance runs and live worlds.
+For comparisons, pass `-s3_sync_save` to compress on the map thread, `-s3_stock_objects` to use the original Lua dispatch, or `-s3_stock_mcm` to split option paths every time. The drawing comparison `-s3_render_precache` selects the original graphics backend and requires a complete installation. For a byte comparison on a disposable QA map only, combine `-s3_bench -s3_verify_checkpoint` with the default object path. This writes the object section twice in memory and asserts byte equality. It also calls mod serializers twice, so keep it out of performance runs and live worlds.
 
 While developing, keep a world open with two clients in it and send it short checks. Restart nothing by hand.
 
@@ -144,7 +147,7 @@ python -B tools\squad_server\test\live.py reload ROOT --clients   # and the curr
 python -B tools\squad_server\test\live.py stop ROOT
 ```
 
-`first.lua` and `lab.lua` run Lua in a client and in the process of a map. These clients are complete GAMMA games that draw nothing (`-s3_headless`). Each takes about 2 GiB and a third of a core. Task Manager lists them under "GPU": that is Microsoft Basic Render Driver, a device made of software. `--gpu` starts clients that draw.
+`first.lua` and `lab.lua` run Lua in a client and in the process of a map. These clients are full GAMMA games running `-s3_headless`. They share the server's NullRenderer and sound event backend. `--gpu` starts clients that draw and needs a complete installation. See [Headless map servers and full QA clients](HEADLESS.md) for compact provisioning, memory and load measurements, comparison switches and a Docker smoke test.
 
 | Check | What it asks |
 |---|---|
