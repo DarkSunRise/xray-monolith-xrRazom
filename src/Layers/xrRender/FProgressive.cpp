@@ -7,6 +7,7 @@
 
 #include "../../xrEngine/fmesh.h"
 #include "FProgressive.h"
+#include "../../xrGame/xrRazom/server/xrr_hit_faces.h"
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -43,7 +44,7 @@ void FProgressive::Load(const char* N, IReader* data, u32 dwFlags)
 	nSWI.reserved[1] = lods().r_u32();
 	nSWI.reserved[2] = lods().r_u32();
 	nSWI.reserved[3] = lods().r_u32();
-	nSWI.count = lods().r_u32();
+	nSWI.count = xrr_simulation::lod_count(lods().r_u32());
 	VERIFY(NULL==nSWI.sw);
 	nSWI.sw = xr_alloc<FSlideWindow>(nSWI.count);
 	lods().r(nSWI.sw, nSWI.count * sizeof(FSlideWindow));

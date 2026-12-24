@@ -1,6 +1,7 @@
 """Character travel between Cordon and Garbage on fresh, isolated QA instances."""
 import argparse
 from collections import Counter
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -71,10 +72,12 @@ class Lab:
         if not visible:
             startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
             startup.wShowWindow = subprocess.SW_HIDE
-        process = subprocess.Popen([str(folder / exe), "-nointro", "-no_focus", "-silent_error_mode", *flags],
-                                   cwd=folder, env=None if visible else dict(os.environ, ALSOFT_DRIVERS="null",
-                                                                              ALSOFT_CONF=str(HERE / "alsoft.ini")),
-                                   startupinfo=startup)
+        capture = "-s3_qa_stderr" in flags
+        with ((self.sync / f"{role}-stderr.log").open("xb") if capture else nullcontext()) as errors:
+            process = subprocess.Popen([str(folder / exe), "-nointro", "-no_focus", "-silent_error_mode", *flags],
+                                       cwd=folder, env=None if visible else dict(os.environ, ALSOFT_DRIVERS="null",
+                                                                                  ALSOFT_CONF=str(HERE / "alsoft.ini")),
+                                       startupinfo=startup, stderr=errors)
         self.processes.append(process)
         print("Started", role, "PID", process.pid)
         return process

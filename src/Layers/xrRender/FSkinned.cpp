@@ -14,6 +14,7 @@
 #include "../../xrCPU_Pipe/xrCPU_Pipe.h"
 #include "FSkinned.h"
 #include "SkeletonX.h"
+#include "../../xrGame/xrRazom/server/xrr_hit_faces.h"
 
 #include "../xrRenderDX10/dx10BufferUtils.h"
 
@@ -438,7 +439,8 @@ void CSkeletonX_PM::Load(const char* N, IReader* data, u32 dwFlags)
 	inherited1::Load(N, data, dwFlags | VLOAD_NOVERTICES);
 	Engine.External.SetSkinningMode();
 #if defined(USE_DX10) || defined(USE_DX11)
-	_DuplicateIndices(N, data);
+	if (!xrr_simulation::load_hit_faces(*data, nSWI, *this, m_Indices))
+		_DuplicateIndices(N, data);
 #endif	//	USE_DX10
 	vBase = 0;
 	_Load_hw(*this, _verts_);

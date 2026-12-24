@@ -31,6 +31,7 @@ class ContentProfile
 public:
     inline static std::atomic<u64> indexed_clips{0}, decoded_clips{0}, decoded_key_bytes{0};
     inline static std::atomic<u64> indexed_key_bytes{0}, verified_tracks{0};
+    inline static std::atomic<u64> all_indices{0}, used_indices{0}, checked_faces{0};
     // Explicit equivalence runs only. Regular timing samples do not log
     // individual sources, which adds substantial work to an eager load.
     static bool auditing()
@@ -76,6 +77,8 @@ public:
     static void report()
     {
         if (!enabled()) return;
+        Msg("[s3headless] progressive_indices=%llu collision_indices=%llu verified_triangles=%llu",
+            all_indices.load(), used_indices.load(), checked_faces.load());
         Msg("[s3headless] clips=%llu decoded=%llu indexed_bytes=%llu decoded_bytes=%llu verified_tracks=%llu",
             indexed_clips.load(), decoded_clips.load(), indexed_key_bytes.load(), decoded_key_bytes.load(),
             verified_tracks.load());

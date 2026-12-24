@@ -50,6 +50,17 @@ def motion_report(log, verify=False):
     return dict(clips=total, decoded=used, indexed_bytes=size, decoded_bytes=read, verified_tracks=checked)
 
 
+def face_report(log, verify=False):
+    rows = re.findall(rb"\[s3headless\] progressive_indices=(\d+) collision_indices=(\d+) "
+                      rb"verified_triangles=(\d+)", log)
+    if not rows:
+        raise ValueError("no progressive mesh samples")
+    total, used, checked = map(int, rows[-1])
+    if not used or used > total or used % 3 or (verify and checked * 3 != used):
+        raise ValueError("missing or inconsistent collision triangles")
+    return dict(progressive_indices=total, collision_indices=used, verified_triangles=checked)
+
+
 def summarize(trials):
     if not trials:
         raise ValueError("need a complete trial")

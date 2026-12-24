@@ -17,7 +17,7 @@ from run_crowd import Memory
 from run_online import BARRACKS, CORDON, OnlineLab
 from run_travel import log_for, require, same_character, wait_for
 from walk import protect
-from load.headless_results import module_counts, motion_report
+from load.headless_results import face_report, module_counts, motion_report
 
 
 BAR = "l05_bar"
@@ -207,11 +207,14 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
                 result[level]["server"]["starting_to_running_s"] = second
     log = player.release(sessions=1 if quick else 1 + 2 * laps)
     lab.stop()
-    if "-s3_verify_motions" in flags:
+    if "-s3_verify_motions" in flags or "-s3_verify_lods" in flags:
         audits = {k: log_for(lab.root / "maps" / k / "appdata").read_bytes() for k in result}
         audits["client"] = log
         for role, data in audits.items():
-            print("Verified motions", role, motion_report(data, verify=True), flush=True)
+            if "-s3_verify_motions" in flags:
+                print("Verified motions", role, motion_report(data, verify=True), flush=True)
+            if "-s3_verify_lods" in flags:
+                print("Verified collision", role, face_report(data, verify=True), flush=True)
     if not quick:
         samples = Samples()
         read_client(log.decode("cp1251", "replace").splitlines(), samples)
@@ -234,13 +237,18 @@ def trial(root, stage, quick, archive=None, laps=1, gpu=False, extra=(), check_s
     lab = OnlineLab(root)
     try:
         report = profile(lab, stage, quick, laps, gpu, extra, check_sounds, check_files, inspect)
+        stderr_logs = ()
+        if "-s3_qa_stderr" in extra:
+            stderr_logs = (lab.sync / "world-1.out", lab.sync / "peer1-stderr.log")
+            maps, client = (f.read_bytes().count(b"ODE Message 3: LCP internal error") for f in stderr_logs)
+            print("ODE LCP messages, all maps and client", maps, client, flush=True)
         path = lab.sync / "result.json"
         path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         if archive:
             for level in report:
                 shutil.copyfile(log_for(root / "maps" / level / "appdata"), archive / f"{level}.log")
             client_log, = lab.sync.glob("peer1-until-*.log")
-            for source in (path, client_log, root / "world.log"):
+            for source in (path, client_log, root / "world.log", *stderr_logs):
                 shutil.copyfile(source, archive / source.name)
             if laps > 1:
                 shutil.copyfile(lab.sync / "visits.json", archive / "visits.json")
@@ -261,8 +269,12 @@ if __name__ == "__main__":
     parser.add_argument("--quick", action="store_true", help="Cordon only")
     parser.add_argument("--gpu", action="store_true", help="run a drawing client in the hidden QA window")
     parser.add_argument("--modules", action="store_true", help="count optional DLLs on each process's first visit")
+    parser.add_argument("--capture-stderr", action="store_true", help="retain QA stderr and count ODE messages")
     parser.add_argument("--verify-vertices", action="store_true", help="compare every packed bone vertex with the OGF")
     parser.add_argument("--full-vertices", action="store_true", help="retain the original layout of CPU vertices")
+    lods = parser.add_mutually_exclusive_group()
+    lods.add_argument("--full-lods", action="store_true", help="keep every progressive drawing mesh in memory")
+    lods.add_argument("--verify-lods", action="store_true", help="compare collision triangles with full index buffers")
     parser.add_argument("--eager-particles", action="store_true", help="load the whole particle library up front")
     parser.add_argument("--verify-xml", action="store_true", help="compare expanded XML bytes with stock includes")
     parser.add_argument("--repeat-xml", action="store_true", help="read repeated XML includes individually")
@@ -285,6 +297,10 @@ if __name__ == "__main__":
         extra.append("-s3_verify_vertices")
     if args.full_vertices:
         extra.append("-s3_full_vertices")
+    if args.full_lods:
+        extra.append("-s3_full_lods")
+    if args.verify_lods:
+        extra.append("-s3_verify_lods")
     if args.eager_particles:
         extra.append("-s3_eager_particles")
     if args.verify_xml and args.repeat_xml:
@@ -315,6 +331,8 @@ if __name__ == "__main__":
         parser.error("the uncompressed reference has no compact vertices to verify")
     if args.gpu and args.verify_motions:
         parser.error("motion verification requires a NullRenderer client")
+    if args.gpu and args.verify_lods:
+        parser.error("triangle verification requires a NullRenderer client")
     if args.laps < 1 or (args.laps > 1 and (args.quick or args.series)):
         parser.error("--laps requires a single full trial")
     root = args.root.resolve(strict=True)
@@ -333,6 +351,8 @@ if __name__ == "__main__":
             parser.error("drawing clients and stages 0 to 5 need a complete installation")
     if args.archive and (args.series or args.archive.resolve().is_relative_to(root) or args.archive.exists()):
         parser.error("--archive needs a single trial and a fresh directory outside the lab")
+    if args.capture_stderr:
+        extra.append("-s3_qa_stderr")
     if args.series:
         archive = args.series.resolve()
         if args.quick or args.repeats < 1 or archive.is_relative_to(root):
@@ -342,7 +362,7 @@ if __name__ == "__main__":
             # Reverse every other pass to reduce the effect of warming up the machine.
             for stage in (range(7) if repeat % 2 else reversed(range(7))):
                 print("Stage", stage, "trial", repeat, flush=True)
-                trial(root, stage, False, archive / f"stage{stage}-{repeat}", inspect=args.modules)
+                trial(root, stage, False, archive / f"stage{stage}-{repeat}", inspect=args.modules, extra=extra)
     else:
         trial(root, args.stage, args.quick, archive=args.archive, laps=args.laps, gpu=args.gpu, extra=extra,
               check_sounds=args.check_sounds, check_files=args.check_files, inspect=args.modules)
