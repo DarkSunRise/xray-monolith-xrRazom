@@ -56,6 +56,16 @@ def hire(walk, npc):
     walk.client.lua("db.actor:stop_talk()")
 
 
+def may_talk(npc, nick):
+    """What the server answers when this player starts to talk. An error in there means yes to everybody."""
+    return lab.lua(f"""(function()
+        local players = XrrPlayers()
+        for i = 1, players:GetPeerCount() do
+            if players:GetPeerNicknameAt(i) == '{nick}' then return xrr_can_peer_talk({npc}, players:GetPeerLocalIdAt(i)) end
+        end
+    end)()""", CORDON)
+
+
 def state(npc, nick, level):
     return lab.lua(STATE % (npc, nick), level).split("|")
 
@@ -67,8 +77,16 @@ for walk in walks:
     walk.visit(CORDON, -221.0, -19.9, -168.2)
 lab.lua("axr_companions.release_all_squads()", CORDON)  # of an earlier run
 mine, theirs = person(TRAVELLER), person(PARTNER)
+wait_for(lambda: may_talk(mine, TRAVELLER) == "true", "them to be ready to talk", 20)
 hire(walks[0], mine)
 hire(walks[1], theirs)
+# An NPC who left and came back has read the same settings again, into another object.
+print("settings", lab.lua(f"""(function()
+    local st = db.storage[{mine}]
+    st.ini = ini_file(st.ini_filename)
+    return st.ini_filename
+end)()""", CORDON))
+require(may_talk(mine, TRAVELLER) == "true", "a companion does not talk to the one who hired them")
 lab.lua(f"""do
     local npc = level.object_by_id({mine})
     alife_create_item('medkit', npc)

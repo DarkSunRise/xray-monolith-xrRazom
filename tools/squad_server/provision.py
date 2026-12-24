@@ -46,7 +46,7 @@ def deploy_scripts(game, server, qa, interactive=False):
     scripts = game/'gamedata/scripts'
     shutil.copyfile(tools/'core/modxml_squad_server.script',scripts/'modxml_squad_server.script')
     for name in ('xrr_patch_pda.script', 'xrr_patch_quests.script',
-                 'xrr_patch_companions.script'):  # changed since the installed release
+                 'xrr_patch_companions.script', 'xrr_patch_meet.script'):  # changed since the installed release
         shutil.copyfile(repo/'xrRazom/gamedata/scripts'/name, scripts/name)
     # Newer than in GAMMA, see X44 in docs/engine/upstream-divergence.md.
     shutil.copyfile(repo/'gamedata/scripts/dxml_core.script', scripts/'dxml_core.script')
