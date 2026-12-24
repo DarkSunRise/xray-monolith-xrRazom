@@ -26,23 +26,23 @@ void CStateBloodsuckerVampireExecuteAbstract::initialize()
 	time_vampire_started = 0;
 
 	// Consume a script force so it fires exactly one grab (else it would re-grab past the cooldown).
-	object->m_force_vampire = false;
+	this->object->m_force_vampire = false;
 
-	object->set_visibility_state(CAI_Bloodsucker::full_visibility);
-	object->xrr_ability = MA_BLOODSUCKER_VAMPIRE;
+	this->object->set_visibility_state(CAI_Bloodsucker::full_visibility);
+	this->object->xrr_ability = MA_BLOODSUCKER_VAMPIRE;
 
-	object->m_hits_before_vampire = 0;
-	object->m_sufficient_hits_before_vampire_random = -1 + (rand() % 3);
+	this->object->m_hits_before_vampire = 0;
+	this->object->m_sufficient_hits_before_vampire_random = -1 + (rand() % 3);
 
-	if (object->xrr_vampire_proxy)
+	if (this->object->xrr_vampire_proxy)
 	{
-		const CEntityAlive* enemy = object->EnemyMan.get_enemy();
+		const CEntityAlive* enemy = this->object->EnemyMan.get_enemy();
 		if (enemy)
-			xrr_send_monster_ability_effect(u32(enemy->ID()), u32(object->ID()), ME_VAMPIRE_START, 0.f, 0.f, 0.f, 0.f);
+			xrr_send_monster_ability_effect(u32(enemy->ID()), u32(this->object->ID()), ME_VAMPIRE_START, 0.f, 0.f, 0.f, 0.f);
 	}
 	else
 	{
-		object->CControlledActor::install();
+		this->object->CControlledActor::install();
 		look_head();
 
 		HUD().SetRenderable(false);
@@ -61,11 +61,11 @@ void CStateBloodsuckerVampireExecuteAbstract::initialize()
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::execute()
 {
-	if (!object->xrr_vampire_proxy)
+	if (!this->object->xrr_vampire_proxy)
 	{
-		if (!object->CControlledActor::is_turning() && !m_effector_activated)
+		if (!this->object->CControlledActor::is_turning() && !m_effector_activated)
 		{
-			object->ActivateVampireEffector();
+			this->object->ActivateVampireEffector();
 			m_effector_activated = true;
 		}
 
@@ -89,7 +89,7 @@ void CStateBloodsuckerVampireExecuteAbstract::execute()
 		break;
 
 	case eActionWaitTripleEnd:
-		if (!object->com_man().ta_is_active())
+		if (!this->object->com_man().ta_is_active())
 		{
 			m_action = eActionCompleted;
 		}
@@ -98,30 +98,30 @@ void CStateBloodsuckerVampireExecuteAbstract::execute()
 		break;
 	}
 
-	object->dir().face_target(object->EnemyMan.get_enemy());
+	this->object->dir().face_target(this->object->EnemyMan.get_enemy());
 
-	Fvector const enemy_to_self = object->EnemyMan.get_enemy()->Position() - object->Position();
+	Fvector const enemy_to_self = this->object->EnemyMan.get_enemy()->Position() - this->object->Position();
 	float const dist_to_enemy = magnitude(enemy_to_self);
-	float const vampire_dist = object->get_vampire_distance();
+	float const vampire_dist = this->object->get_vampire_distance();
 
-	if (angle_between_vectors(object->Direction(), enemy_to_self) < deg2rad(20.f) &&
+	if (angle_between_vectors(this->object->Direction(), enemy_to_self) < deg2rad(20.f) &&
 		dist_to_enemy > vampire_dist)
 	{
-		object->set_action(ACT_RUN);
-		object->anim().accel_activate(eAT_Aggressive);
-		object->anim().accel_set_braking(false);
+		this->object->set_action(ACT_RUN);
+		this->object->anim().accel_activate(eAT_Aggressive);
+		this->object->anim().accel_set_braking(false);
 
-		u32 const target_vertex = object->EnemyMan.get_enemy()->ai_location().level_vertex_id();
+		u32 const target_vertex = this->object->EnemyMan.get_enemy()->ai_location().level_vertex_id();
 		Fvector const target_pos = ai().level_graph().vertex_position(target_vertex);
 
-		object->path().set_target_point(target_pos, target_vertex);
-		object->path().set_rebuild_time(100);
-		object->path().set_use_covers(false);
-		object->path().set_distance_to_end(vampire_dist);
+		this->object->path().set_target_point(target_pos, target_vertex);
+		this->object->path().set_rebuild_time(100);
+		this->object->path().set_use_covers(false);
+		this->object->path().set_distance_to_end(vampire_dist);
 	}
 	else
 	{
-		object->set_action(ACT_STAND_IDLE);
+		this->object->set_action(ACT_STAND_IDLE);
 	}
 }
 
@@ -140,32 +140,32 @@ void CStateBloodsuckerVampireExecuteAbstract::show_hud()
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::cleanup()
 {
-	if (object->com_man().ta_is_active())
-		object->com_man().ta_deactivate();
+	if (this->object->com_man().ta_is_active())
+		this->object->com_man().ta_deactivate();
 
-	if (object->xrr_vampire_proxy)
+	if (this->object->xrr_vampire_proxy)
 	{
-		const CEntityAlive* enemy = object->EnemyMan.get_enemy();
+		const CEntityAlive* enemy = this->object->EnemyMan.get_enemy();
 		if (enemy)
-			xrr_send_monster_ability_effect(u32(enemy->ID()), u32(object->ID()), ME_VAMPIRE_END, 0.f, 0.f, 0.f, 0.f);
+			xrr_send_monster_ability_effect(u32(enemy->ID()), u32(this->object->ID()), ME_VAMPIRE_END, 0.f, 0.f, 0.f, 0.f);
 	}
 	else
 	{
 		Actor()->set_inventory_disabled(false);
 
-		if (object->CControlledActor::is_controlling())
-			object->CControlledActor::release();
+		if (this->object->CControlledActor::is_controlling())
+			this->object->CControlledActor::release();
 
 		show_hud();
 	}
-	if (object->xrr_vampire_forced)
+	if (this->object->xrr_vampire_forced)
 	{
-		object->EnemyMan.unforce_enemy();
-		object->xrr_vampire_forced = false;
+		this->object->EnemyMan.unforce_enemy();
+		this->object->xrr_vampire_forced = false;
 	}
 
-	object->xrr_ability = MA_NONE;
-	object->xrr_vampire_proxy = false;
+	this->object->xrr_ability = MA_NONE;
+	this->object->xrr_vampire_proxy = false;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -210,40 +210,40 @@ TEMPLATE_SPECIALIZATION
 bool CStateBloodsuckerVampireExecuteAbstract::check_start_conditions()
 {
 	// Script veto: a hard block regardless of everything else.
-	if (object->get_veto_vampire())
+	if (this->object->get_veto_vampire())
 		return false;
 
 	// Script force bypasses the two PACING gates (warm-up hits, want accumulator) but never the
 	// feasibility (range, facing, LOS) or safety (actor-only, not-controlling, no input handler) gates
 	// below - a forced grab still only fires when the bloodsucker could physically grab the actor.
-	const bool force = object->get_force_vampire();
+	const bool force = this->object->get_force_vampire();
 
-	if (!force && !object->done_enough_hits_before_vampire())
+	if (!force && !this->object->done_enough_hits_before_vampire())
 		return false;
 
-	if (!force && !object->WantVampire())
+	if (!force && !this->object->WantVampire())
 		return false;
 
-	if (object->CControlledActor::is_controlling())
+	if (this->object->CControlledActor::is_controlling())
 		return false;
 
 	// xrRazom: any player, the current enemy first. An avatar takes the proxy path
 	// (ME_VAMPIRE_START to its owner): the local-actor path's initialize()/cleanup()
 	// hijack the host's own input, HUD and inventory.
-	const CEntityAlive* enemy = object->EnemyMan.get_enemy();
+	const CEntityAlive* enemy = this->object->EnemyMan.get_enemy();
 	if (!smart_cast<const CActor*>(enemy))
 		return false;
-	const CEntityAlive* target = xrr_pick_player_target(enemy, object->Position(),
-	                                                    &xrr_vampire_can_grab<_Object>, object);
+	const CEntityAlive* target = xrr_pick_player_target(enemy, this->object->Position(),
+	                                                    &xrr_vampire_can_grab<_Object>, this->object);
 	if (!target)
 		return false;
 
 	// Forced only once every check has passed: cleanup() is what unforces.
-	object->xrr_vampire_forced = (target != enemy);
-	if (object->xrr_vampire_forced)
-		object->EnemyMan.force_enemy(target);
+	this->object->xrr_vampire_forced = (target != enemy);
+	if (this->object->xrr_vampire_forced)
+		this->object->EnemyMan.force_enemy(target);
 
-	object->xrr_vampire_proxy = (target != Actor());
+	this->object->xrr_vampire_proxy = (target != Actor());
 
 	return true;
 }
@@ -259,26 +259,26 @@ bool CStateBloodsuckerVampireExecuteAbstract::check_completion()
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_prepare()
 {
-	object->com_man().ta_activate(object->anim_triple_vampire);
+	this->object->com_man().ta_activate(this->object->anim_triple_vampire);
 	time_vampire_started = Device.dwTimeGlobal;
 
-	object->sound().play(CAI_Bloodsucker::eVampireGrasp);
+	this->object->sound().play(CAI_Bloodsucker::eVampireGrasp);
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_continue()
 {
-	const CEntityAlive* enemy = object->EnemyMan.get_enemy();
+	const CEntityAlive* enemy = this->object->EnemyMan.get_enemy();
 
 	//if (object->Position().distance_to(Actor()->Position()) > 2.f) {
-	if (!object->MeleeChecker.can_start_melee(enemy))
+	if (!this->object->MeleeChecker.can_start_melee(enemy))
 	{
-		object->com_man().ta_deactivate();
+		this->object->com_man().ta_deactivate();
 		m_action = eActionCompleted;
 		return;
 	}
 
-	object->sound().play(CAI_Bloodsucker::eVampireSucking);
+	this->object->sound().play(CAI_Bloodsucker::eVampireSucking);
 
 	// проверить на грави удар
 	if (time_vampire_started + VAMPIRE_TIME_HOLD < Device.dwTimeGlobal)
@@ -290,9 +290,9 @@ void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_continue()
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_hit()
 {
-	object->com_man().ta_pointbreak();
-	object->sound().play(CAI_Bloodsucker::eVampireHit);
-	object->SatisfyVampire();
+	this->object->com_man().ta_pointbreak();
+	this->object->sound().play(CAI_Bloodsucker::eVampireHit);
+	this->object->SatisfyVampire();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -300,14 +300,14 @@ void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_hit()
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::look_head()
 {
-	IKinematics* pK = smart_cast<IKinematics*>(object->Visual());
+	IKinematics* pK = smart_cast<IKinematics*>(this->object->Visual());
 	Fmatrix bone_transform;
 	bone_transform = pK->LL_GetTransform(pK->LL_BoneID("bip01_head"));
 
 	Fmatrix global_transform;
-	global_transform.mul_43(object->XFORM(), bone_transform);
+	global_transform.mul_43(this->object->XFORM(), bone_transform);
 
-	object->CControlledActor::look_point(global_transform.c);
+	this->object->CControlledActor::look_point(global_transform.c);
 }
 
 #undef TEMPLATE_SPECIALIZATION
