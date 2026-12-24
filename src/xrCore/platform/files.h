@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <cstdint>
 #include <sys/stat.h>
 #include <utime.h>
 #include <unistd.h>
@@ -50,6 +51,19 @@ constexpr int _A_SYSTEM = 4;
 constexpr int _A_NORMAL = 0;
 constexpr int MAX_COMPUTERNAME_LENGTH = 255;
 using __time64_t = std::time_t;
+using __time32_t = std::int32_t;
+inline __time64_t _time64(__time64_t* out) { return std::time(out); }
+inline __time32_t _time32(__time32_t* out)
+{
+    auto t = static_cast<__time32_t>(std::time(nullptr));
+    if (out) *out = t;
+    return t;
+}
+inline tm* _localtime64(const __time64_t* t)
+{
+    thread_local tm result;
+    return localtime_r(t, &result);
+}
 using _utimbuf = utimbuf;
 
 struct _finddata_t

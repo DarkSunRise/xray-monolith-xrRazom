@@ -44,6 +44,9 @@ using LPVOID = void*;
 using LPCVOID = const void*;
 using LPBYTE = BYTE*;
 using HANDLE = void*;
+using HFONT = void*;
+using boolean = unsigned char;
+constexpr unsigned WM_USER = 0x0400;
 using HWND = void*;
 using HMODULE = void*;
 using HINSTANCE = void*;
@@ -81,6 +84,22 @@ using PVOID = void*;
 using VOID = void;
 constexpr DWORD DLL_PROCESS_DETACH = 0, DLL_PROCESS_ATTACH = 1, DLL_THREAD_ATTACH = 2, DLL_THREAD_DETACH = 3;
 struct RECT { LONG left, top, right, bottom; };
+struct SYSTEMTIME { WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds; };
+inline void GetLocalTime(SYSTEMTIME* value)
+{
+    timespec ts{};
+    clock_gettime(CLOCK_REALTIME, &ts);
+    tm date{};
+    localtime_r(&ts.tv_sec, &date);
+    *value = { WORD(date.tm_year + 1900), WORD(date.tm_mon + 1), WORD(date.tm_wday), WORD(date.tm_mday),
+        WORD(date.tm_hour), WORD(date.tm_min), WORD(date.tm_sec), WORD(ts.tv_nsec / 1000000) };
+}
+constexpr DWORD D3DCOLOR_ARGB(BYTE a, BYTE r, BYTE g, BYTE b)
+{
+    return (DWORD(a) << 24) | (DWORD(r) << 16) | (DWORD(g) << 8) | b;
+}
+constexpr DWORD D3DCOLOR_XRGB(BYTE r, BYTE g, BYTE b) { return D3DCOLOR_ARGB(255, r, g, b); }
+constexpr DWORD D3DCOLOR_RGBA(BYTE r, BYTE g, BYTE b, BYTE a) { return D3DCOLOR_ARGB(a, r, g, b); }
 struct POINT { LONG x, y; };
 constexpr DWORD RGB(BYTE r, BYTE g, BYTE b) { return DWORD(r) | (DWORD(g) << 8) | (DWORD(b) << 16); }
 struct GUID { DWORD Data1; WORD Data2, Data3; BYTE Data4[8]; };
@@ -117,6 +136,7 @@ int WideCharToMultiByte(unsigned cp, unsigned flags, const wchar_t* src, int n, 
 #define _cdecl
 #define _stdcall
 
+inline DWORD GetCurrentProcessId() { return static_cast<DWORD>(::getpid()); }
 inline DWORD GetCurrentThreadId() { return static_cast<DWORD>(::gettid()); }
 inline DWORD GetTickCount()
 {

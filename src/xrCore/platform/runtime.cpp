@@ -17,10 +17,26 @@ const char* GetCommandLine()
     return args.c_str();
 }
 
+string_path g_bug_report_file{};
+namespace crash_saving
+{
+void (*save_impl)() = nullptr;
+BOOL enabled = FALSE;
+}
+
+#include "../os_clipboard.h"
+namespace os_clipboard
+{
+// Windowless processes have no access to the user's desktop clipboard.
+void copy_to_clipboard(LPCSTR) {}
+void paste_from_clipboard(LPSTR output, u32 const& size) { if (output && size) output[0] = 0; }
+void update_clipboard(LPCSTR) {}
+}
+
 xrDebug Debug;
 void LogStackTrace(LPCSTR header)
 {
-    if (header) std::fprintf(stderr, "%s\n", header);
+    if (header) dprintf(STDERR_FILENO, "%s\n", header);
     void* frames[64];
     int count = backtrace(frames, 64);
     backtrace_symbols_fd(frames, count, STDERR_FILENO);
@@ -39,6 +55,7 @@ void xrDebug::backend(const char* expression, const char* description, const cha
     char message[4096];
     gather_info(expression, description, argument0, argument1, file, line, function, message, sizeof(message));
     LogStackTrace(message);
+    std::fflush(stderr);
     if (handler) handler();
     std::abort();
 }

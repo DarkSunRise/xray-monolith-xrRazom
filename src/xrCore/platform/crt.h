@@ -1,5 +1,8 @@
 #pragma once
 #include <charconv>
+#include <type_traits>
+#include <climits>
+#include <iterator>
 #include <cstddef>
 #include <cctype>
 #include <cerrno>
@@ -41,6 +44,17 @@ inline void* _aligned_realloc(void* ptr, size_t size, size_t alignment)
     }
     return p;
 }
+
+inline char* itoa(int value, char* out, int radix)
+{
+    char buffer[sizeof(value) * CHAR_BIT + 2];
+    if (radix < 2 || radix > 36) { *out = 0; return out; }
+    auto result = radix == 10 ? std::to_chars(buffer, std::end(buffer), value)
+                              : std::to_chars(buffer, std::end(buffer), unsigned(value), radix);
+    *result.ptr = 0;
+    return std::strcpy(out, buffer);
+}
+inline char* _itoa(int value, char* out, int radix) { return itoa(value, out, radix); }
 
 using errno_t = int;
 constexpr size_t _TRUNCATE = size_t(-1);
@@ -118,6 +132,49 @@ template<size_t N, typename... T> int sprintf_s(char (&out)[N], const char* form
 {
     return sprintf_s(out, N, format, args...);
 }
+inline int strncat_s(char* out, size_t size, const char* text, size_t count)
+{
+    if (!out || !size) return EINVAL;
+    size_t used = strnlen(out, size);
+    if (used == size) { out[0] = 0; return EINVAL; }
+    int result = strncpy_s(out + used, size - used, text, count);
+    if (result && result != STRUNCATE) out[0] = 0;
+    return result;
+}
+template<size_t N> int _strupr_s(char (&s)[N])
+{
+    if (strnlen(s, N) == N) return EINVAL;
+    strupr(s);
+    return 0;
+}
+
+// Legacy console commands use a whitespace-separated sequence of %s fields
+// (each followed by an unsigned capacity) and a possible numeric suffix.
+template<typename... T> int sscanf_s(const char* input, const char* fmt, T*... numbers)
+{
+    static_assert((!std::is_same_v<T, char> && ...));
+    return std::sscanf(input, fmt, numbers...);
+}
+template<typename... T> int sscanf_s(const char* input, const char* fmt, char* dst, unsigned cap, T... rest)
+{
+    if (!input || !fmt || !dst || !cap) return -1;
+    *dst = 0;
+    fmt += std::strspn(fmt, " \t\r\n");
+    if (*fmt++ != '%') return -1;
+    unsigned width = 0;
+    while (*fmt >= '0' && *fmt <= '9') width = width * 10 + (*fmt++ - '0');
+    if (*fmt++ != 's') return -1;
+    input += std::strspn(input, " \t\r\n");
+    size_t len = std::strcspn(input, " \t\r\n");
+    if (width && len > width) len = width;
+    if (!len || len >= cap) return 0;
+    std::memcpy(dst, input, len);
+    dst[len] = 0;
+    if constexpr (sizeof...(T))
+        return 1 + std::max(0, sscanf_s(input + len, fmt, rest...));
+    return 1;
+}
+
 #define _vsnprintf std::vsnprintf
 #define _snprintf std::snprintf
 #define _vsnprintf_s vsnprintf_s
