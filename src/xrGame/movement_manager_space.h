@@ -10,7 +10,7 @@
 
 namespace MovementManager
 {
-	enum EPathType
+	enum EPathType : unsigned int
 	{
 		ePathTypeGamePath = u32(0),
 		ePathTypeLevelPath,

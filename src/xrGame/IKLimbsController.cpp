@@ -97,7 +97,7 @@ void CIKLimbsController::SkipAnimation(const ik_anim_error& error)
 	}
 }
 
-IC float lerp(float t, float a, float b)
+IC float lerp_local(float t, float a, float b)
 {
 	return (a + t * (b - a));
 }

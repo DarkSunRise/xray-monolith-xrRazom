@@ -14,12 +14,11 @@ namespace MonsterSpace
 	enum EBodyState;
 	enum EMovementType;
 	enum EMentalState;
-	enum EPathType;
 };
 
 namespace MovementManager
 {
-	enum EPathType;
+	enum EPathType : unsigned int;
 };
 
 namespace DetailPathManager

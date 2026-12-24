@@ -84,7 +84,7 @@ namespace StalkerSpace
 		eStalkerSoundMaskDummy = u32(-1),
 	};
 
-	enum EBodyAction
+	enum EBodyAction : unsigned int
 	{
 		eBodyActionNone = u32(0),
 		eBodyActionHello,

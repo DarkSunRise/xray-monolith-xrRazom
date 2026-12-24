@@ -854,7 +854,7 @@ void CALifeSimulator::script_register(lua_State* L)
 		.def("objects_per_update", &get_objects_per_update)
 		.def("set_scheduled_time_limit", &set_scheduled_time_limit)
 		.def("scheduled_time_limit", &get_scheduled_time_limit)
-		.def("set_process_time", &set_process_time)
+		.def("set_process_time", &::set_process_time)
 		.def("force_update", &force_update)
 		.def("get_children", &get_children, return_stl_iterator)
 		//Alundaio: END

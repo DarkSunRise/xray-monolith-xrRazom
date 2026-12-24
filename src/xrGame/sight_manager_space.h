@@ -10,7 +10,7 @@
 
 namespace SightManager
 {
-	enum ESightType
+	enum ESightType : unsigned int
 	{
 		eSightTypeCurrentDirection = u32(0),
 		eSightTypePathDirection,

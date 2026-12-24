@@ -110,6 +110,7 @@ class CLevel;
 
 class CBulletManager : private pure_relcase
 {
+	friend class pure_relcase;
 private:
 	static float const parent_ignore_distance;
 

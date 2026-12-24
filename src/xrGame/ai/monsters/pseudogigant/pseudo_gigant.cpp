@@ -19,7 +19,7 @@
 
 #include "script_hit.h"
 #include "pch_script.h"
-#include "../../script_game_object.h"
+#include "script_game_object.h"
 #include "../../../xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
 #include "../../../xrRazom/bridge/xrr_bridge_creatures.h"  // xrRazom
 

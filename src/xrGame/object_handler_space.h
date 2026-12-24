@@ -10,7 +10,7 @@
 
 namespace ObjectHandlerSpace
 {
-	enum EWorldProperties
+	enum EWorldProperties : unsigned int
 	{
 		eWorldPropertyItemID = u32(0),
 		eWorldPropertyHidden,
