@@ -7,6 +7,7 @@
 //-----------------------------------------------------------------------------
 #include "stdafx.h"
 #include "xrRazom/server/xrr_loading.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "HiddenWindow.h"
 #include "igame_level.h"
 #include "igame_persistent.h"
@@ -1610,6 +1611,11 @@ PROTECT_API void CApplication::LoadDraw()
 
 	if (g_appLoaded) return;
 	Device.dwFrame += 1;
+	if (xrr_simulation::skip_scene())
+	{
+		if (Device.dwPrecacheFrame) Device.End();
+		return;
+	}
 	if (xrr_loading::skip_visuals() && !Device.dwPrecacheFrame) return;
 
 

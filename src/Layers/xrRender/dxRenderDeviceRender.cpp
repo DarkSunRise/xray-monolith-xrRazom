@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "dxRenderDeviceRender.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 
 #include "ResourceManager.h"
 #include "../../xrEngine/shader_bus.h"
@@ -144,7 +145,7 @@ void dxRenderDeviceRender::OnDeviceDestroy(BOOL bKeepTextures)
 #endif
 	bus_texture_slots.clear();
 	bus_texture_serial = 0;
-	Resources->OnDeviceDestroy(bKeepTextures);
+	if (!xrr_simulation::skip_scene()) Resources->OnDeviceDestroy(bKeepTextures);
 	RCache.OnDeviceDestroy();
 }
 
@@ -270,6 +271,12 @@ void dxRenderDeviceRender::OnDeviceCreate(LPCSTR shName)
 {
 	// Signal everyone - device created
 	RCache.OnDeviceCreate();
+	if (xrr_simulation::skip_scene())
+	{
+		::Render->create();
+		Device.Statistic->OnDeviceCreate();
+		return;
+	}
 	m_Gamma.Update();
 	Resources->OnDeviceCreate(shName);
 	::Render->create();

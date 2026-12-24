@@ -4,6 +4,7 @@
 #include "ETextureParams.h"
 #include "profiler.h"
 #include "../../xrCore/xr_ini.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 
 // eye-params
 float r__dtex_range = 50;
@@ -163,6 +164,7 @@ void CTextureDescrMngr::LoadLTX(LPCSTR initial, map_TD& s_texture_details)
 
 void CTextureDescrMngr::Load()
 {
+	if (xrr_simulation::skip_texture_descriptions()) return;
 	LoadLTX("$game_textures$", m_texture_details);
 	LoadLTX("$level$", m_texture_details);
 	LoadTHM("$game_textures$", m_texture_details, m_detail_scalers);

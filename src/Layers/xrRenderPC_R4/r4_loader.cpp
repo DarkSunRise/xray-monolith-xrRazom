@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "r4.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 #include "../xrRender/ResourceManager.h"
 #include "../xrRender/fbasicvisual.h"
 #include "../../xrEngine/fmesh.h"
@@ -28,6 +29,13 @@ void CRender::level_Load(IReader* fs)
 	// Begin
 	pApp->LoadBegin();
 	dxRenderDeviceRender::Instance().Resources->DeferredLoad(TRUE);
+	if (xrr_simulation::skip_scene())
+	{
+		LoadLights(fs);
+		pApp->LoadEnd();
+		b_loaded = TRUE;
+		return;
+	}
 	IReader* chunk;
 
 	// Shaders
@@ -139,7 +147,7 @@ void CRender::level_Unload()
 	HOM.Unload();
 
 	//*** Details
-	Details->Unload();
+	if (Details) Details->Unload();
 
 	//*** Sectors
 	// 1.

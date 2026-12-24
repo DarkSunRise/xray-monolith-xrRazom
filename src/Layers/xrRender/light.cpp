@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "light.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 
 #include "QueryHelper.h"
 #include "../../xrEngine/IGame_Level.h"
@@ -95,6 +96,7 @@ void light::destroy(bool deffered)
 #if (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
 void light::set_texture(LPCSTR name)
 {
+	if (xrr_simulation::skip_scene()) return;
 	if ((0 == name) || (0 == name[0]))
 	{
 		// default shaders

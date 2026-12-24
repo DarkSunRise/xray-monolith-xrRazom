@@ -1,0 +1,29 @@
+#pragma once
+
+#include "../core/xrr_server_mode.h"
+
+// One binary for the full game, headless QA and online maps. The switches
+// reproduce cumulative steps on the same saves. Visible players always keep
+// the complete renderer. Drawing a real warmup also needs the stock backend.
+namespace xrr_simulation
+{
+inline unsigned stage()
+{
+    static const unsigned value = []() -> unsigned
+    {
+        if (!xrr_headless() || xrr_server_has_flag("-s3_stock_loading") ||
+            xrr_server_has_flag("-s3_render_precache") || xrr_server_has_flag("-s3_stage_0"))
+            return 0;
+        if (xrr_server_has_flag("-s3_stage_1")) return 1;
+        if (xrr_server_has_flag("-s3_stage_2")) return 2;
+        if (xrr_server_has_flag("-s3_stage_3")) return 3;
+        if (xrr_server_has_flag("-s3_stage_4")) return 4;
+        if (xrr_server_has_flag("-s3_stage_5")) return 5;
+        return 6;
+    }();
+    return value;
+}
+
+inline bool skip_texture_descriptions() { return stage() >= 1; }
+inline bool skip_scene() { return stage() >= 2; }
+}

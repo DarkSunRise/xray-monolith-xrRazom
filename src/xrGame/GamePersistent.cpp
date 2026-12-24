@@ -18,6 +18,7 @@
 #include "spectator.h"
 #include "xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
 #include "xrRazom/server/xrr_loading.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "xrRazom/bridge/xrr_bridge_session.h"  // xrRazom
 #include "xrRazom/core/xrr_bench_phases.h"
 
@@ -528,7 +529,7 @@ bool allow_intro()
 
 bool allow_logo() // AVO: skip NVIDIA and other logos at load time
 {
-	return !Core.ParamsData.test(ECoreParams::skiplogo);
+	return !xrr_simulation::skip_scene() && !Core.ParamsData.test(ECoreParams::skiplogo);
 }
 
 void CGamePersistent::start_logo_intro()

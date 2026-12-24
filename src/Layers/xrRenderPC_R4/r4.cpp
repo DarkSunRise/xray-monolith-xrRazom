@@ -18,6 +18,7 @@
 #include "../../xrCore/profiler.h"
 #include "../../xrCore/ShaderSourceCRC.h"
 #include "../../xrGame/xrRazom/core/xrr_server_mode.h"
+#include "../../xrGame/xrRazom/server/xrr_null_target.h"
 
 #include "D3DX10Core.h"
 
@@ -222,6 +223,7 @@ void CRender::create()
 
 	Engine.External.SetSkinningMode();
 	m_MSAASample = -1;
+	if (xrr_simulation::skip_scene()) return xrr_simulation::create_models(*this);
     o.volsize = 8;
 	if (Core.ParamsData.test(ECoreParams::volumetric1)) o.volsize = 1;
     if (Core.ParamsData.test(ECoreParams::volumetric2)) o.volsize = 2;
@@ -604,6 +606,7 @@ void CRender::create()
 
 void CRender::destroy()
 {
+	if (xrr_simulation::skip_scene()) return xrr_simulation::destroy_models(*this);
 	m_bMakeAsyncSS = false;
 	FluidManager.Destroy();
 	GMBase.destroy();
@@ -619,6 +622,7 @@ void CRender::destroy()
 
 void CRender::reset_begin()
 {
+	if (xrr_simulation::skip_scene()) return;
     //AVO: let's reload details while changed details options on vid_restart
     if (b_loaded && ((dm_current_size != dm_size) || (ps_r__Detail_density != ps_current_detail_density) || (
         ps_r__Detail_height != ps_current_detail_height)))
@@ -643,6 +647,7 @@ void CRender::reset_begin()
 
 void CRender::reset_end()
 {
+	if (xrr_simulation::skip_scene()) return;
 	HWOCC.occq_create(occq_size);
 
 	Target = xr_new<CRenderTarget>();
@@ -789,6 +794,7 @@ bool CRender::models_Exists(LPCSTR name, bool no_prefetch) { return Models->Exis
 
 ref_shader CRender::getShader(int id)
 {
+	if (xrr_simulation::skip_scene()) return {};
 	VERIFY(id<int(Shaders.size()));
 	return Shaders[id];
 }
@@ -863,7 +869,7 @@ FSlideWindowItem* CRender::getSWI(int id)
 	return &SWIs[id];
 }
 
-IRender_Target* CRender::getTarget() { return Target; }
+IRender_Target* CRender::getTarget() { return xrr_simulation::target(Target); }
 
 IRender_Light* CRender::light_create() { return Lights.Create(); }
 IRender_Glow* CRender::glow_create() { return xr_new<CGlow>(); }
@@ -882,7 +888,7 @@ void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::
 
 void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts, float ttl, bool ignore_opt, float rotation)
 {
-	if (T->suppress_wm) return;
+	if (!Wallmarks || T->suppress_wm) return;
 	VERIFY2(_valid(P) && _valid(s) && T && verts && (s > EPS_L), "Invalid static wallmark params");
 	Wallmarks->AddStaticWallmark(T, verts, P, &*S, s, ttl, ignore_opt, rotation);
 }
@@ -907,18 +913,18 @@ void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, 
 
 void CRender::clear_static_wallmarks()
 {
-	Wallmarks->clear();
+	if (Wallmarks) Wallmarks->clear();
 }
 
 void CRender::add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
 {
-	Wallmarks->AddSkeletonWallmark(std::move(wm));
+	if (Wallmarks) Wallmarks->AddSkeletonWallmark(std::move(wm));
 }
 
 void CRender::add_SkeletonWallmark(const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start,
                                    const Fvector& dir, float size, float ttl, bool ignore_opt)
 {
-	Wallmarks->AddSkeletonWallmark(xf, obj, sh, start, dir, size, ttl, ignore_opt);
+	if (Wallmarks) Wallmarks->AddSkeletonWallmark(xf, obj, sh, start, dir, size, ttl, ignore_opt);
 }
 
 void CRender::add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start,
@@ -931,12 +937,12 @@ void CRender::add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMar
 
 void CRender::remove_SkeletonWallmarksFromObject(IKinematics* obj)
 {
-    Wallmarks->RemoveSkeletonWallmarksFromObject(static_cast<CKinematics*>(obj));
+    if (Wallmarks) Wallmarks->RemoveSkeletonWallmarksFromObject(static_cast<CKinematics*>(obj));
 }
 
 void CRender::update_Wallmarks()
 {
-    Wallmarks->UpdateWallmarks();
+    if (Wallmarks) Wallmarks->UpdateWallmarks();
 }
 
 void CRender::add_Occluder(Fbox2& bb_screenspace)

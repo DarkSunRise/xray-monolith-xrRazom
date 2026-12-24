@@ -24,6 +24,7 @@ bool xrr_session_active();          // xrRazom: defined in xrGame, declared in b
 #include "renderdoc_integration.h"
 #include "xrRazom/core/xrr_server_mode.h"
 #include "xrRazom/server/xrr_loading.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "xrRazom/core/xrr_bench_phases.h"
 #include "xrr_server_frame.h"
 #include <chrono>
@@ -174,6 +175,7 @@ void CRenderDevice::End(void)
 	}
 
 	g_bRendering = false;
+	if (xrr_simulation::skip_scene()) return;
 	// end scene
 	// Present goes here, so call OA Frame end.
 	if (g_SASH.IsBenchmarkRunning())
@@ -561,7 +563,7 @@ void CRenderDevice::on_idle()
     // TODO: Try to move this upper
 	// Detail and occlusion rendering are unnecessary here. Bones still drive
 	// NPC motion and targeting, and GameThread still owns deferred scheduling.
-	if (!simulate_only && !skip_draw)
+	if (!simulate_only && !skip_draw && !xrr_simulation::skip_scene())
 		secondary_tasks.run(&XRay::Engine::PreRenderPostTransformsThread);
 	if (mt_calc_bones)
 		secondary_tasks.run(&XRay::Engine::CalculateBonesThread);
@@ -617,6 +619,10 @@ void CRenderDevice::on_idle()
 
 	if (skip_draw)
 		--dwPrecacheFrame;
+	else if (xrr_simulation::skip_scene())
+	{
+		if (dwPrecacheFrame) End();
+	}
 	else if (!simulate_only && b_is_Active && Begin())
 	{
 		START_PROFILE("Process seqRender", PROF_CAT(Rendering));

@@ -4,6 +4,7 @@
 
 #include "stdafx.h"
 #include "xrRender_console.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 #pragma hdrstop
 
 #pragma warning(disable:4995)
@@ -301,6 +302,7 @@ Shader* CResourceManager::_cpp_Create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR
 
 Shader* CResourceManager::Create(IBlender* B, LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
 {
+	if (xrr_simulation::skip_scene()) return nullptr;
 	//#ifndef DEDICATED_SERVER
 #ifndef _EDITOR
 	if (!g_dedicated_server)
@@ -320,6 +322,7 @@ Shader* CResourceManager::Create(IBlender* B, LPCSTR s_shader, LPCSTR s_textures
 
 Shader* CResourceManager::Create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
 {
+	if (xrr_simulation::skip_scene()) return nullptr;
 	//#ifndef DEDICATED_SERVER
 #ifndef _EDITOR
 	if (!g_dedicated_server)
