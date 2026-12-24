@@ -220,7 +220,7 @@ class Host:
             text = path.read_text("ascii")
             path.unlink()
             for one in text.splitlines():
-                told = re.fullmatch(r"(@[a-z0-9_]{1,64}|[0-9]{1,20}) (want|[a-z0-9_]+(?: [A-Za-z0-9_.-]{1,64}){1,6})", one)
+                told = re.fullmatch(r"(@[a-z0-9_]{1,64}|[0-9]{1,20}) (want|[a-z0-9_]+(?: [A-Za-z0-9_.,-]{1,200}){1,8})", one)
                 if told and told[1][0] == "@":
                     found.append((told[1], told[2]))
                 elif told and 0 < int(told[1]) < 2**64:

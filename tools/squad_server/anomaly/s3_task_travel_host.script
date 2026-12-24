@@ -71,7 +71,8 @@ function depart(player, nick)
     if #words > 0 then log("[s3server] tasks left with their player: " .. table.concat(words, " ")) end
 end
 
-local function take(id, stage, giver)
+-- As work for the player. The giver is a name, or "-" for none.
+function take(id, stage, giver)
     local manager = task_manager.get_task_manager()
     if manager.task_info[id] or not task_manager.task_ini:section_exist(id) then return end
     journal.set_owner(id)

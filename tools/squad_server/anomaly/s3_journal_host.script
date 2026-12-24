@@ -53,13 +53,14 @@ local function module_of(fn)
     return modules[env]
 end
 
+-- Both named by the game: modules that keep their state by task, next to things that are about
+-- none, and script -> its task module where that is not the script itself.
+local keyed, part_of = {}, function() end
+
 local function task_module(fn)
     local name = module_of(fn)
-    return name and (name:match("^tasks_") or name == "axr_task_manager") and name or false
+    return name and (part_of(name) or (name:match("^tasks_") or name == "axr_task_manager") and name) or false
 end
-
--- Modules that keep their state by task, next to things that are about none.
-local keyed = {}
 
 -- The task modules that a task's description names.
 local task_modules = {}
@@ -344,9 +345,8 @@ local function spread_callbacks()
     return #found
 end
 
--- On the world's first update, after all other patches. The game names its keyed modules.
-function install(by_task)
-    keyed = by_task or {}
+-- On the world's first update, after all other patches.
+function install()
     local manager = task_manager.CRandomTask
     find_modules()
     mark("watched", manager.give_task, "task_watch")
@@ -588,7 +588,7 @@ local function save(m_data)
     if not world then return end
     player.within(WORLD, function()
         local names = {}
-        for fn in pairs(states) do names[fn] = task_module(fn) end
+        for fn in pairs(states) do names[fn] = module_of(fn) end
         local list = {}
         for key, journal in pairs(journals) do
             if journal ~= world and next(journal.tasks) then
@@ -607,7 +607,7 @@ end
 function ready()
     local saved = alife_storage_manager.get_state()[KEY] or { count = 0, list = {}, progress = "" }
     local by_name, total = {}, 0
-    for fn in pairs(states) do by_name[task_module(fn)] = fn end
+    for fn in pairs(states) do by_name[module_of(fn)] = fn end
     count = saved.count
     XrrSquad():LoadProgress(saved.progress)
     for key, item in pairs(saved.list) do
@@ -637,7 +637,8 @@ function ready()
     log("[s3server] tasks with an owner: " .. total)
 end
 
-function start()
+function start(by_task, module_of_script)
+    keyed, part_of = by_task, module_of_script or part_of
     find_modules()
     RegisterScriptCallback("save_state", save)
 end

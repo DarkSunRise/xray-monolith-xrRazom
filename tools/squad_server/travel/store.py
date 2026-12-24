@@ -171,7 +171,7 @@ class CharacterStore:
 
     # News for squadmates who were not there. checkpoint forgets what they have heard.
     def add_news(self, netid, words) -> News:
-        require(re.fullmatch(r"[A-Za-z0-9_. -]+", words), "invalid news")
+        require(re.fullmatch(r"[A-Za-z0-9_., -]+", words), "invalid news")
         number = self._sql(f"INSERT INTO s3.news (account_id,words) VALUES ({account(netid)},'{words}') "
                            "RETURNING news_id;")
         return News(int(number), netid, words)

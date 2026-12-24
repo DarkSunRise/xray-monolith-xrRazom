@@ -63,7 +63,7 @@ local function count()
     end
     local players = xrr_patch_common.alive_players()
     log(string.format("[s3check] world players=%d first=%s npcs=%d bodies=%d despawner=%s immune=%s", #players,
-        players[1] and players[1]:id() or "none", alive, dead, tostring(grok_dynamic_despawner.enabled),
+        players[1] and players[1]:id() or "none", alive, dead, tostring(grok_dynamic_despawner and grok_dynamic_despawner.enabled),
         tostring(level_environment.is_actor_immune())))
 end
 
