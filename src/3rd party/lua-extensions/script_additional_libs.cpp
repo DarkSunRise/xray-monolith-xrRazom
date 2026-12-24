@@ -2,6 +2,7 @@
 //#include "StdAfx.h"
 #include "script_additional_libs.h"
 #include <random>
+#include <charconv>
 #include "../../build_config_defines.h"
 
 /******************** BIT ********************/
@@ -22,25 +23,19 @@ int ROR(int a, int n)
     return t1 | t2;
 }
 
-int bit_tobit(lua_State *L)
+static int push_integer(lua_State* L, int base)
 {
-    LUA_INTEGER n = luaL_checkinteger(L, 1);
-    BYTE len = sizeof(n) * 8;
-    char *s = new char[len + 1];
-    _itoa(n, s, 2);
-    lua_pushfstring(L, s);
+    // Match _itoa's 32-bit unsigned representation for non-decimal bases.
+    const auto value = static_cast<unsigned>(luaL_checkinteger(L, 1));
+    char digits[sizeof(value) * 8];
+    const auto result = std::to_chars(digits, digits + sizeof(digits), value, base);
+    lua_pushlstring(L, digits, result.ptr - digits);
     return 1;
 }
 
-int bit_tohex(lua_State *L)
-{
-    LUA_INTEGER n = luaL_checkinteger(L, 1);
-    BYTE len = sizeof(n) * 2;
-    char *s = new char[len + 1];
-    _itoa(n, s, 16);
-    lua_pushfstring(L, s);
-    return 1;
-}
+int bit_tobit(lua_State* L) { return push_integer(L, 2); }
+int bit_tohex(lua_State* L) { return push_integer(L, 16); }
+
 
 int bit_not(lua_State *L)
 {
