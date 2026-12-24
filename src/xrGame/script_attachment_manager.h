@@ -126,7 +126,7 @@ private:
 	xr_map<shared_str, script_attachment*> m_children;
 	xr_map<u16, script_attachment_bone_cb*> m_bone_callbacks;
 
-	::luabind::object* m_userdata;
+	mutable ::luabind::object* m_userdata;
 
 	luabind::functor<bool>* m_ph_contact_callback_func;
 	CPhysicsShell* m_physics_shell;
@@ -374,7 +374,8 @@ public:
 	void RemoveBoneCallback(u16 bone_id);
 	void RemoveBoneCallback(LPCSTR bone) { RemoveBoneCallback(bone_id(bone)); }
 
-	Fmatrix GetTransform() { return renderable.xform; }
+	Fmatrix& TransformRef() { return renderable.xform; }
+	Fmatrix GetTransform() { return TransformRef(); }
 	Fmatrix& XFORM() { return renderable.xform; }
     const Fmatrix& XFORM_prev() { return m_previous_matrix; }
 	IRenderVisual* Visual() const;

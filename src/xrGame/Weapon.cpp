@@ -605,7 +605,7 @@ float CWeapon::GetTargetHudFov()
 	return base;
 }
 
-static float lerp(float a, float b, float t)
+static float lerp_local(float a, float b, float t)
 {
 	return a * (1 - t) + b * t;
 }
@@ -615,7 +615,7 @@ float CWeapon::GetTargetNearWallOffset()
 	float ofs = inherited::GetTargetNearWallOffset();
 	float ofs_ads = ofs;
 	clamp(ofs_ads, ofs_ads, m_nearwall_zoomed_range);
-	return lerp(ofs, ofs_ads, GetZRotatingFactor());
+	return lerp_local(ofs, ofs_ads, GetZRotatingFactor());
 }
 
 void CWeapon::ForceUpdateFireParticles()
@@ -1312,7 +1312,7 @@ void CWeapon::net_Import(NET_Packet& P)
 	P.r_u8(wstate);
 
 	u8 Zoom;
-	P.r_u8((u8)Zoom);
+	P.r_u8(Zoom);
 
 	if (H_Parent() && H_Parent()->Remote())
 	{
