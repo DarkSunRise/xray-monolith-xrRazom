@@ -35,7 +35,7 @@ IGame_Level::IGame_Level()
 
 //#include "resourcemanager.h"
 
-IGame_Level::~IGame_Level()
+IGame_Level::~IGame_Level() noexcept
 {
 	Device.secondary_tasks.wait();
 
@@ -171,7 +171,9 @@ bool IGame_Level::Load(u32 dwNum)
 }
 
 #ifndef _EDITOR
+#ifdef _WIN32
 #include "../xrCPU_Pipe/ttapi.h"
+#endif
 #endif
 
 int psNET_DedicatedSleep = 5;

@@ -1674,7 +1674,9 @@ extern void noise3Init();
 #ifndef _EDITOR
 
 #include <xmmintrin.h>
+#ifdef _WIN32
 #include "../xrCPU_Pipe/ttapi.h"
+#endif
 #pragma comment(lib,"xrCPU_Pipe.lib")
 
 __forceinline __m128 _mm_load_fvector(const Fvector& v)

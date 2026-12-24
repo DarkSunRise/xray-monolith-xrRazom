@@ -15,7 +15,9 @@
 //#include "shader.h"
 //#include "R_Backend.h"
 
+#ifndef S3_NATIVE
 #include "../3rd party/streamline-sdk-v2.11.1/include/sl_helpers.h"
+#endif
 
 #include "../build_config_defines.h"
 
@@ -37,7 +39,9 @@ constexpr float UI_3D_ICON_DISTANCE = 10.f;
 
 #include "../Include/xrRender/FactoryPtr.h"
 #include "../Include/xrRender/RenderDeviceRender.h"
+#ifndef S3_NATIVE
 #include "imgui_base.h"
+#endif
 
 #ifdef INGAME_EDITOR
 # include "../Include/editor/interfaces.hpp"
@@ -75,8 +79,10 @@ public:
         DLSS = 2,
     };
 
+#ifndef S3_NATIVE
     sl::FrameToken* PCL_currentFrame{ 0 };
     bool slDoPCL = false;
+#endif
 
 	u32 dwPrecacheFrame;
 	BOOL b_is_Ready;
@@ -611,7 +617,9 @@ public:
     }
 
 public:
+#ifndef S3_NATIVE
 	void SetStreamlineMarker(sl::PCLMarker marker);
+#endif
 	void xr_stdcall on_idle();
 	bool xr_stdcall on_message(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, LRESULT& result);
 
@@ -621,12 +629,17 @@ private:
 	virtual void _BCL RemoveSeqFrame(pureFrame* f);
 	virtual CStatsPhysics* _BCL StatPhysics() { return Statistic; }
 
+#ifndef S3_NATIVE
 private:
 	xr_imgui::ide m_imgui;
 
 public:
 	xr_imgui::ide& imgui() { return m_imgui; }
 	bool imgui_shown() const { return m_imgui.is_shown(); }
+#else
+public:
+	bool imgui_shown() const { return false; }
+#endif
 #ifdef INGAME_EDITOR
 public:
     IC editor::ide* editor() const { return m_editor; }

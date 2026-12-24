@@ -5,7 +5,9 @@
 #include "../xrengine/xr_collide_form.h"
 #include "../xrengine/xr_object.h"
 #include "../xrengine/cl_intersect.h"
+#ifdef _WIN32
 #include "d3d9types.h"
+#endif
 
 #include "../xrCore/_vector3d_ext.h"
 
@@ -190,11 +192,11 @@ BOOL CObjectSpace::_RayPick(const Fvector& start, const Fvector& dir, float rang
 			ECollisionFormType tp = collidable->collidable.model->Type();
 			if (((tgt & (rqtObject | rqtObstacle)) && (tp == cftObject)) || ((tgt & rqtShape) && (tp == cftShape)))
 			{
-				u32 C = D3DCOLOR_XRGB(64, 64, 64);
+				u32 C = color_xrgb(64, 64, 64);
 				Q.range = R.range;
 				if (collidable->collidable.model->_RayQuery(Q, CObjectSpaceThreadData::r_temp))
 				{
-					C = D3DCOLOR_XRGB(128, 128, 196);
+					C = color_xrgb(128, 128, 196);
 					R.set_if_less(CObjectSpaceThreadData::r_temp.r_begin());
 				}
 #ifdef DEBUG

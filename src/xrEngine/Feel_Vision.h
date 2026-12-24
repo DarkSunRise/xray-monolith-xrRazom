@@ -21,6 +21,8 @@ namespace Feel
 		private pure_relcase,
         private pure_relcase_visual
 	{
+		friend class ::pure_relcase;
+		friend class ::pure_relcase_visual;
 	private:
 		xr_vector<CObject*> seen;
 		xr_vector<CObject*> query;

@@ -25,7 +25,9 @@
 
 #pragma warning(push)
 #pragma warning(disable:4995)
+#ifdef _WIN32
 #include <d3d9.h>
+#endif
 //#include <dplay8.h>
 #pragma warning(pop)
 
