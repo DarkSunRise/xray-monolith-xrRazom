@@ -538,6 +538,33 @@ The final network clients joined in 55 s. The full players completed a fight, te
 
 The [checkpoint timing](ONLINE.md) is the longest interval between simulation ticks during each confirmed save. There were 32 saves in each run. The new build used less private memory. It also recorded higher CPU usage and longer tick intervals during saves in this comparison. Host activity, game state and the number of actions varied. These runs cannot establish the cause. The overlap count alone cannot show whether saving caused a particular pause.
 
+### Sector lookup during simulation
+
+The stage 2 [level loader](../../src/Layers/xrRenderPC_R4/r4_loader.cpp) keeps the lights and skips the render sectors. Both [skeleton scans](../../src/xrEngine/EngineThreading.cpp) still call `spatial_updatesector()` before checking for kinematics. A missing sector makes [ISpatial](../../src/xrCDB/ISpatial.cpp) try again even when an object stays still. [Detection](../../src/Layers/xrRender/r__sector_detect.cpp) casts down and then up against the level. With an empty sector table the lookup always fails.
+
+A temporary server build on the same hybrid workload alternated every 7.5 s between the original scans and skipping only those two calls when `skip_scene()` was true. All four full clients kept the standard game binary. Bone calculations, object selection and collision data stayed enabled. Complete windows inside the 120 s hold gave the following process CPU times in cores.
+
+| Map | Original | Skip lookup | Calls in original windows | Sectors found |
+|---|---:|---:|---:|---:|
+| Cordon | 0.925 | 0.630 | 1,221,644 | 0 |
+| Bar | 0.913 | 0.675 | 1,076,911 | 0 |
+| Agroprom | 0.951 | 0.714 | 1,019,950 | 0 |
+| Army Warehouses | 1.041 | 0.800 | 1,186,999 | 0 |
+
+CPU was lower with the lookup disabled in all 55 adjacent comparisons within maps. Dividing total process CPU time by total elapsed map time gave 0.956 and 0.707 cores across 29 and 30 windows respectively. The skeleton task averaged 8.55 and 2.29 ms per tick in the interior profile samples. These timings overlap other work.
+
+A second 120 s run kept the lookup disabled throughout. All four maps passed at 39.8–40.0 ticks/s, 0.64–0.81 cores and 1.1–1.2 GiB private per map. The four full clients completed a fight, ten trades, one delivery and four round trips. Both diagnostic runs used 56 additional network clients. The original executables were restored. The branch still runs the original scans.
+
+| 32 confirmed saves per run | Peak tick median / p95, ms | Median object serialization, ms | Intervals ≥ 100 ms / during saves |
+|---|---:|---:|---:|
+| Before headless changes | 79.3 / 125.5 | 38 | 11 / 7 |
+| NullRenderer | 85.1 / 136.7 | 42 | 13 / 8 |
+| Diagnostic, lookup disabled throughout | 79.3 / 129.5 | 38.5 | 13 / 10 |
+
+With 32 observations p95 selects the second longest interval. Both original p95 events were on Cordon. The time from save request through the PeerDb log rose from 111 to 123 ms. Within it the [object registry](../../src/xrGame/alife_object_registry.cpp) took 71 and 89 ms for 27,675 and 27,642 objects. The [compression worker](../../src/xrGame/xrRazom/server/xrr_checkpoint.h) receives the buffer after serialization. Across all four runs, including the alternating run, every peak tick ended before the checkpoint publication log. The longest NullRenderer interval in Bar began 38.8 ms before the request.
+
+The median recovered in the continuous diagnostic. Its p95 came from Bar with 57 ms before saving spawns and 58 ms in object serialization. Individual phases vary and the count of intervals ≥ 100 ms stayed at 13. These samples establish a CPU cost for sector detection. They leave the source of the variation in object serialization open.
+
 ## Linux smoke test
 
 This runs the Windows x64 game under Wine in an offline Linux container. There is no native Linux executable here. The basic case drives one real map server and one full scripted client over loopback. It uses the engine's travel commands directly, without a coordinator or a PostgreSQL connection. Use a stopped QA lab. Docker Desktop needs read access to the named QA files.
@@ -627,6 +654,17 @@ The final container peaked at 6,311 MiB and did not use swap. At Bar the three g
 | Collision faces, two maps | 12288 | 3883 | 2328 | 6311 | 0 | 7549 | 0 | 0 / 0 |
 
 The physics library sometimes writes `ODE Message 3: LCP internal error, s <= 0` to stderr. The [solver](../../src/3rd%20party/ode/ode/src/lcp.cpp) reports this while solving contact constraints. The last column of the startup tables counts occurrences across the run, including the restart. No gameplay assertion or process failed on those runs. [The Windows trials](load/results/headless-ode.json) captured this warning on WARP and NullRenderer too. The tests do not establish that all contacts resolve identically. The solver is unchanged.
+
+## Native Linux feasibility
+
+Local probes used GCC 13 on x86-64 Ubuntu 24.04 under WSL. Only the probes ran as Linux binaries. The Docker world above still runs through Wine.
+
+* The unmodified workload [join](load/join.cpp) and [state](load/state.cpp) sources linked into an ELF test. It matched the QA client's protocol and message table, formed 60 HELLO messages and delivered 6,060 synthetic position packets to 59 peers each in memory. The test supplied the send function and set the ready flag locally. It exercised neither sockets nor game clients.
+* Removing the two Windows DLL import attributes from a local copy of [load.cpp](load/load.cpp) let GCC compile all three workload files in C++20 mode. Linking still needed `GameNetworkingSockets_Init`, `GameNetworkingSockets_Kill` and `SteamNetworkingSockets_LibV12`. The bundled import library targets Windows. A native standalone library matching the interface is the next test for direct connections.
+* A subset of the bundled single-precision ODE built with a small compatibility header for Microsoft compiler and math names. A falling body reached y = 5.04595 and vertical speed = −9.81 after 100 QuickStep calls of 10 ms from y = 10. This leaves contacts and game physics untested. LuaJIT's `lj_alloc.c` compiled to an ELF object using `mmap`. The custom Windows pool and its startup and telemetry calls still need a platform boundary.
+* Eight engine translation units across core, startup, scheduling, server, transport, collision and physics stopped at the shared [MSVC runtime check](../../src/xrCore/xrCore.h) and [Windows headers](../../src/xrCore/xrCore_platform.h). The [null renderer](../../src/xrGame/xrRazom/server/xrr_null_renderer.h) still inherits the DX11 interface. The Windows build links R4 even when it creates no graphics device.
+
+Start a separate headless build target that shares the game code. Give the core a portable entry point, file mappings, path handling, timers and task groups. Separate CPU models, poses, collision and AI data from R4 at compile time. The [map launcher](travel/mapserver.py) also uses Windows process handles. The first end-to-end gate is Cordon without Wine, a direct connection from a Windows client, then a checkpoint and restart with the same inventory and owner. Test the native headless client and a round trip through Bar after that.
 
 ## Remaining dependencies
 
