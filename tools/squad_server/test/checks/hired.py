@@ -95,10 +95,16 @@ left = float(before[2])  # companions heal themselves while the next map opens
 
 def has_left():
     global left
-    seen = state(mine, TRAVELLER, CORDON)
-    if seen != ["none"]:
-        left = float(seen[2])
-    return seen == ["none"]
+    # ALife detaches the squad before the level removes the NPC. During
+    # that interval the departure probe only needs the last health value.
+    seen = lab.lua(f"""(function()
+        local npc = level.object_by_id({mine})
+        return npc and npc.health or 'none'
+    end)()""", CORDON)
+    if seen == "none":
+        return True
+    left = float(seen)
+    return False
 
 
 wait_for(has_left, "the companion to leave", 90)
