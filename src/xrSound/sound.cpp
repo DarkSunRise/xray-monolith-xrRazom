@@ -1,7 +1,11 @@
 #include "stdafx.h"
 #pragma hdrstop
 
+#ifdef _WIN32
 #include "SoundRender_CoreA.h"
+#else
+#include "SoundRender_Core.h"
+#endif
 #include "../xrGame/xrRazom/server/xrr_sound_events.h"
 
 XRSOUND_API xr_token* snd_devices_token = NULL;

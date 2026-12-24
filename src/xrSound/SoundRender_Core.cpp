@@ -7,10 +7,55 @@
 #include "SoundRender_Source.h"
 #include "SoundRender_Emitter.h"
 
+#ifdef _WIN32
 #include "NotificationClient.h"
+#endif
 #include "../xrGame/xrRazom/server/xrr_headless.h"
 
 #include <AL/efx.h>
+
+BOOL reverb_overwrite = FALSE;
+
+float psReverbDensity                = AL_EAXREVERB_DEFAULT_DENSITY;
+float psReverbDiffusion              = AL_EAXREVERB_DEFAULT_DIFFUSION;
+float psReverbGain                   = AL_EAXREVERB_DEFAULT_GAIN;
+float psReverbGainHF                 = AL_EAXREVERB_DEFAULT_GAINHF;
+float psReverbGainLF                 = AL_EAXREVERB_DEFAULT_GAINLF;
+float psReverbDecayTime              = AL_EAXREVERB_DEFAULT_DECAY_TIME;
+float psReverbDecayHFRatio           = AL_EAXREVERB_DEFAULT_DECAY_HFRATIO;
+float psReverbDecayLFRatio           = AL_EAXREVERB_DEFAULT_DECAY_LFRATIO;
+float psReverbReflectionsGain        = AL_EAXREVERB_DEFAULT_REFLECTIONS_GAIN;
+float psReverbReflectionsDelay       = AL_EAXREVERB_DEFAULT_REFLECTIONS_DELAY;
+float psReverbLateReverbGain         = AL_EAXREVERB_DEFAULT_LATE_REVERB_GAIN;
+float psReverbLateReverbDelay        = AL_EAXREVERB_DEFAULT_LATE_REVERB_DELAY;
+float psReverbEchoTime               = AL_EAXREVERB_DEFAULT_ECHO_TIME;
+float psReverbEchoDepth              = AL_EAXREVERB_DEFAULT_ECHO_DEPTH;
+float psReverbModulationTime         = AL_EAXREVERB_DEFAULT_MODULATION_TIME;
+float psReverbModulationDepth        = AL_EAXREVERB_DEFAULT_MODULATION_DEPTH;
+float psReverbAirAbsorptionGainHF    = AL_EAXREVERB_DEFAULT_AIR_ABSORPTION_GAINHF;
+float psReverbHFReference            = AL_EAXREVERB_DEFAULT_HFREFERENCE;
+float psReverbLFReference            = AL_EAXREVERB_DEFAULT_LFREFERENCE;
+float psReverbRoomRolloffFactor      = AL_EAXREVERB_DEFAULT_ROOM_ROLLOFF_FACTOR;
+BOOL  psReverbDecayHFLimit           = AL_EAXREVERB_DEFAULT_DECAY_HFLIMIT;
+
+namespace soundSmoothingParams {
+	float distanceBasedDelayPower = 1.f;
+	float distanceBasedDelayMinDistance = 50.f;
+	float pitchVariationPower = 0.f;
+	float power = 1.8;
+	int steps = 15;
+	float alpha = getAlpha();
+	float getAlpha() {
+		return 2.0f / (steps + 1);
+	}
+	float getTimeDeltaSmoothing() {
+		return alpha;
+		//return min(1.0f, alpha * (Device.fTimeDelta / steps));
+	}
+	float getSmoothedValue(float target, float current, float smoothing = getTimeDeltaSmoothing()) {
+		return current + smoothing * (target - current);
+	}
+};
 
 float psSpeedOfSound = 1.f;
 int psSoundTargets = 1024;
@@ -53,7 +98,9 @@ CSoundRender_Core::CSoundRender_Core()
 	fTimer_Value = Timer.GetElapsed_sec();
 	fTimer_Delta = 0.0f;
 	m_iPauseCounter = 1;
+#ifdef _WIN32
 	if (!xrr_simulation::sound_events_only()) pSysNotification = xr_new<CNotificationClient>();
+#endif
 }
 
 CSoundRender_Core::~CSoundRender_Core()
@@ -64,7 +111,9 @@ CSoundRender_Core::~CSoundRender_Core()
 #else
 	xr_delete(geom_ENV);
 	xr_delete(geom_SOM);
+#ifdef _WIN32
 	xr_delete(pSysNotification);
+#endif
 #endif
 }
 
@@ -89,8 +138,10 @@ void CSoundRender_Core::_initialize(int stage)
 	}
 }
 
+#ifdef _WIN32
 extern xr_vector<u8> g_target_temp_data;
 extern xr_vector<u8> g_target_temp_data_16;
+#endif
 
 void CSoundRender_Core::_clear()
 {
@@ -109,8 +160,10 @@ void CSoundRender_Core::_clear()
 		xr_delete(s_emitters[eit]);
 	s_emitters.clear();
 
+#ifdef _WIN32
 	g_target_temp_data.clear();
 	g_target_temp_data_16.clear();
+#endif
 }
 
 void CSoundRender_Core::stop_emitters()

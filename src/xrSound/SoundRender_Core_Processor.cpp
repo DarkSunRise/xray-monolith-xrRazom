@@ -5,9 +5,15 @@
 #include "SoundRender_Core.h"
 #include "../xrGame/xrRazom/server/xrr_headless.h"
 #include "SoundRender_Emitter.h"
+#ifdef _WIN32
 #include "SoundRender_TargetA.h"
+#else
+#include "SoundRender_Target.h"
+#endif
 #include "SoundRender_Source.h"
+#ifdef _WIN32
 #include "SoundRender_CoreA.h"
+#endif
 
 CSoundRender_Emitter* CSoundRender_Core::i_play(ref_sound* S, BOOL _loop, float delay)
 {
@@ -145,6 +151,7 @@ void CSoundRender_Core::update(const Fvector& P, const Fvector& D, const Fvector
 	update_listener(P, D, N, dt_sec);
 
 	// Start rendering of pending targets
+#ifdef _WIN32
 	if (!s_targets_defer.empty())
 	{
 		CSoundRender_CoreA* Core = (CSoundRender_CoreA*)this;
@@ -157,6 +164,7 @@ void CSoundRender_Core::update(const Fvector& P, const Fvector& D, const Fvector
 			Ptr->render();
 		}
 	}
+#endif
 
 	// Events
 	update_events();

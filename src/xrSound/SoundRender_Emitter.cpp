@@ -4,7 +4,9 @@
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Core.h"
 #include "SoundRender_Source.h"
+#ifdef _WIN32
 #include "SoundRender_TargetA.h"
+#endif
 
 extern u32 psSoundModel;
 extern float psSoundVEffects;
@@ -138,8 +140,10 @@ void CSoundRender_Emitter::set_cursor(u32 p)
 			owner_data->fn_attached[1] = "";
 			m_cur_handle_cursor = get_cursor(true);
 
+#ifdef _WIN32
 			if (target)
 				((CSoundRender_TargetA*)target)->source_changed();
+#endif
 		}
 	}
 }

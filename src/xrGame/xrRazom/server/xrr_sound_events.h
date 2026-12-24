@@ -39,8 +39,12 @@ public:
 
 inline CSoundRender_Core* create_sound()
 {
+#ifdef S3_NATIVE
+    return xr_new<SoundEvents>();
+#else
     if (sound_events_only()) return xr_new<SoundEvents>();
     SoundRenderA = xr_new<CSoundRender_CoreA>();
     return SoundRenderA;
+#endif
 }
 }

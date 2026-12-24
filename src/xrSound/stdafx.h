@@ -14,6 +14,7 @@
 #define MMNOAUX
 #define MMNOMIXER
 #define MMNOJOY
+#ifdef _WIN32
 #include <mmsystem.h>
 
 // mmreg.h
@@ -23,6 +24,16 @@
 #define NONEWIC
 #define NOBITMAP
 #include <mmreg.h>
+#else
+// The emitter clock only uses these PCM fields. This is never serialized.
+struct WAVEFORMATEX
+{
+    u16 wFormatTag, nChannels;
+    u32 nSamplesPerSec, nAvgBytesPerSec;
+    u16 nBlockAlign, wBitsPerSample;
+};
+constexpr u16 WAVE_FORMAT_PCM = 1;
+#endif
 
 #include <vorbis/codec.h>
 #include <vorbis/vorbisfile.h>
