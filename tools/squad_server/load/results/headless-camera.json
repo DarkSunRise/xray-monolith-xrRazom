@@ -1,0 +1,362 @@
+{
+  "failed": {
+    "retained": 1,
+    "passed": 0,
+    "near": 2720,
+    "jumps": 18,
+    "stalker": {
+      "frames": [
+        266,
+        352,
+        386,
+        390,
+        306,
+        394
+      ],
+      "jumps": [
+        1,
+        4,
+        1,
+        1,
+        0,
+        1
+      ]
+    },
+    "player": {
+      "frames": [
+        395
+      ],
+      "jumps": [
+        9
+      ]
+    },
+    "dog": {
+      "frames": [
+        231
+      ],
+      "jumps": [
+        1
+      ]
+    }
+  },
+  "run_1": {
+    "retained": 1,
+    "passed": 1,
+    "near": 2593,
+    "jumps": 7,
+    "stalker": {
+      "frames": [
+        301,
+        354,
+        274,
+        367,
+        273,
+        392
+      ],
+      "jumps": [
+        2,
+        0,
+        1,
+        1,
+        0,
+        2
+      ]
+    },
+    "player": {
+      "frames": [
+        347
+      ],
+      "jumps": [
+        0
+      ]
+    },
+    "dog": {
+      "frames": [
+        285
+      ],
+      "jumps": [
+        1
+      ]
+    }
+  },
+  "run_2": {
+    "retained": 0,
+    "passed": 1,
+    "near": 2631,
+    "jumps": 4,
+    "stalker": {
+      "frames": [
+        278,
+        395,
+        382,
+        272,
+        384,
+        298
+      ],
+      "jumps": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    "player": {
+      "frames": [
+        377
+      ],
+      "jumps": [
+        2
+      ]
+    },
+    "dog": {
+      "frames": [
+        245
+      ],
+      "jumps": [
+        0
+      ]
+    }
+  },
+  "run_3": {
+    "retained": 0,
+    "passed": 1,
+    "near": 2793,
+    "jumps": 4,
+    "stalker": {
+      "frames": [
+        304,
+        394,
+        381,
+        276,
+        391,
+        297
+      ],
+      "jumps": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    "player": {
+      "frames": [
+        385
+      ],
+      "jumps": [
+        0
+      ]
+    },
+    "dog": {
+      "frames": [
+        365
+      ],
+      "jumps": [
+        1
+      ]
+    }
+  },
+  "run_4": {
+    "retained": 1,
+    "passed": 1,
+    "near": 2517,
+    "jumps": 6,
+    "stalker": {
+      "frames": [
+        312,
+        301,
+        387,
+        311,
+        395,
+        338
+      ],
+      "jumps": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    "player": {
+      "frames": [
+        394
+      ],
+      "jumps": [
+        2
+      ]
+    },
+    "dog": {
+      "frames": [
+        79
+      ],
+      "jumps": [
+        1
+      ]
+    }
+  },
+  "run_5": {
+    "retained": 1,
+    "passed": 1,
+    "near": 2311,
+    "jumps": 7,
+    "stalker": {
+      "frames": [
+        260,
+        331,
+        394,
+        340,
+        251,
+        320
+      ],
+      "jumps": [
+        0,
+        0,
+        1,
+        1,
+        0,
+        1
+      ]
+    },
+    "player": {
+      "frames": [
+        286
+      ],
+      "jumps": [
+        3
+      ]
+    },
+    "dog": {
+      "frames": [
+        129
+      ],
+      "jumps": [
+        1
+      ]
+    }
+  },
+  "run_6": {
+    "retained": 0,
+    "passed": 1,
+    "near": 2673,
+    "jumps": 7,
+    "stalker": {
+      "frames": [
+        269,
+        269,
+        394,
+        393,
+        372,
+        381
+      ],
+      "jumps": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        1
+      ]
+    },
+    "player": {
+      "frames": [
+        341
+      ],
+      "jumps": [
+        2
+      ]
+    },
+    "dog": {
+      "frames": [
+        254
+      ],
+      "jumps": [
+        1
+      ]
+    }
+  },
+  "focused_retain": {
+    "retained": 1,
+    "passed": 1,
+    "near": 2376,
+    "jumps": 4,
+    "stalker": {
+      "frames": [
+        257,
+        376,
+        355,
+        272,
+        391,
+        288
+      ],
+      "jumps": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    "player": {
+      "frames": [
+        278
+      ],
+      "jumps": [
+        0
+      ]
+    },
+    "dog": {
+      "frames": [
+        159
+      ],
+      "jumps": [
+        1
+      ]
+    }
+  },
+  "focused_sweep": {
+    "retained": 0,
+    "passed": 1,
+    "near": 2507,
+    "jumps": 7,
+    "stalker": {
+      "frames": [
+        253,
+        387,
+        379,
+        339,
+        280,
+        392
+      ],
+      "jumps": [
+        2,
+        1,
+        1,
+        1,
+        0,
+        1
+      ]
+    },
+    "player": {
+      "frames": [
+        275
+      ],
+      "jumps": [
+        0
+      ]
+    },
+    "dog": {
+      "frames": [
+        202
+      ],
+      "jumps": [
+        1
+      ]
+    }
+  }
+}

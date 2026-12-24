@@ -1,0 +1,98 @@
+[
+  {
+    "cordon": {
+      "main_menu": 1172208,
+      "translations": 949504,
+      "ui_icons": 221544,
+      "particle_library": 19392,
+      "game_globals": 369747,
+      "phrases": 178233,
+      "characters": 191408,
+      "environment": 41997
+    },
+    "bar": {
+      "main_menu": 1233202,
+      "translations": 1009249,
+      "ui_icons": 221834,
+      "particle_library": 19391,
+      "game_globals": 380805,
+      "phrases": 182159,
+      "characters": 198538,
+      "environment": 40797
+    },
+    "client": {
+      "main_menu": 1260790,
+      "translations": 1039381,
+      "ui_icons": 220221,
+      "particle_library": 18627,
+      "game_globals": 374335,
+      "phrases": 176523,
+      "characters": 197705,
+      "environment": 40605
+    }
+  },
+  {
+    "cordon": {
+      "main_menu": 1163844,
+      "translations": 953143,
+      "ui_icons": 209592,
+      "particle_library": 18124,
+      "game_globals": 368002,
+      "phrases": 174782,
+      "characters": 193114,
+      "environment": 41308
+    },
+    "bar": {
+      "main_menu": 1239200,
+      "translations": 1002950,
+      "ui_icons": 235045,
+      "particle_library": 19437,
+      "game_globals": 382221,
+      "phrases": 188555,
+      "characters": 193558,
+      "environment": 42568
+    },
+    "client": {
+      "main_menu": 1264131,
+      "translations": 1036083,
+      "ui_icons": 226882,
+      "particle_library": 20493,
+      "game_globals": 385462,
+      "phrases": 186341,
+      "characters": 199011,
+      "environment": 41089
+    }
+  },
+  {
+    "cordon": {
+      "main_menu": 1148051,
+      "translations": 942000,
+      "ui_icons": 204769,
+      "particle_library": 18145,
+      "game_globals": 379918,
+      "phrases": 189208,
+      "characters": 190609,
+      "environment": 40842
+    },
+    "bar": {
+      "main_menu": 1197691,
+      "translations": 983655,
+      "ui_icons": 212913,
+      "particle_library": 19506,
+      "game_globals": 376466,
+      "phrases": 184376,
+      "characters": 191981,
+      "environment": 40585
+    },
+    "client": {
+      "main_menu": 1245594,
+      "translations": 1018964,
+      "ui_icons": 225513,
+      "particle_library": 19894,
+      "game_globals": 398143,
+      "phrases": 199174,
+      "characters": 198862,
+      "environment": 41839
+    }
+  }
+]

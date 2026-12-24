@@ -1,0 +1,466 @@
+{
+  "l01_escape": {
+    "faces": 2949353,
+    "nodes": 2949352,
+    "direct": 1,
+    "build_us": 474077,
+    "verified": 2949352
+  },
+  "l02_garbage": {
+    "faces": 2754502,
+    "nodes": 2754501,
+    "direct": 1,
+    "build_us": 436406,
+    "verified": 2754501
+  },
+  "l05_bar": {
+    "faces": 1951950,
+    "nodes": 1951949,
+    "direct": 1,
+    "build_us": 316797,
+    "verified": 1951949
+  },
+  "k00_marsh": {
+    "faces": 3077609,
+    "nodes": 3077608,
+    "direct": 1,
+    "build_us": 516413,
+    "verified": 3077608
+  },
+  "l03_agroprom": {
+    "faces": 2493425,
+    "nodes": 2493424,
+    "direct": 1,
+    "build_us": 387452,
+    "verified": 2493424
+  },
+  "l04_darkvalley": {
+    "faces": 2882784,
+    "nodes": 2882783,
+    "direct": 1,
+    "build_us": 467848,
+    "verified": 2882783
+  },
+  "l06_rostok": {
+    "faces": 1581845,
+    "nodes": 1581844,
+    "direct": 1,
+    "build_us": 245979,
+    "verified": 1581844
+  },
+  "l07_military": {
+    "faces": 2766385,
+    "nodes": 2766384,
+    "direct": 1,
+    "build_us": 438860,
+    "verified": 2766384
+  },
+  "l08_yantar": {
+    "faces": 1896345,
+    "nodes": 1896344,
+    "direct": 1,
+    "build_us": 296655,
+    "verified": 1896344
+  },
+  "l09_deadcity": {
+    "faces": 2134159,
+    "nodes": 2134158,
+    "direct": 1,
+    "build_us": 335668,
+    "verified": 2134158
+  },
+  "k02_trucks_cemetery": {
+    "faces": 8810878,
+    "nodes": 8810877,
+    "direct": 1,
+    "build_us": 1550904,
+    "verified": 8810877
+  },
+  "l10_red_forest": {
+    "faces": 1961089,
+    "nodes": 1961088,
+    "direct": 1,
+    "build_us": 307336,
+    "verified": 1961088
+  },
+  "l10_radar": {
+    "faces": 2455930,
+    "nodes": 2455929,
+    "direct": 1,
+    "build_us": 397291,
+    "verified": 2455929
+  },
+  "l11_pripyat": {
+    "faces": 2563178,
+    "nodes": 2563177,
+    "direct": 1,
+    "build_us": 423845,
+    "verified": 2563177
+  },
+  "pripyat": {
+    "faces": 3850220,
+    "nodes": 3850219,
+    "direct": 1,
+    "build_us": 634347,
+    "verified": 3850219
+  },
+  "jupiter": {
+    "faces": 3188201,
+    "nodes": 3188200,
+    "direct": 1,
+    "build_us": 516314,
+    "verified": 3188200
+  },
+  "zaton": {
+    "faces": 2530736,
+    "nodes": 2530735,
+    "direct": 1,
+    "build_us": 406690,
+    "verified": 2530735
+  },
+  "l12_stancia": {
+    "faces": 1693717,
+    "nodes": 1693716,
+    "direct": 1,
+    "build_us": 263100,
+    "verified": 1693716
+  },
+  "l13_generators": {
+    "faces": 3263658,
+    "nodes": 3263657,
+    "direct": 1,
+    "build_us": 569101,
+    "verified": 3263657
+  },
+  "k01_darkscape": {
+    "faces": 1804193,
+    "nodes": 1804192,
+    "direct": 1,
+    "build_us": 269900,
+    "verified": 1804192
+  },
+  "y04_pole": {
+    "faces": 1291241,
+    "nodes": 1291240,
+    "direct": 1,
+    "build_us": 195048,
+    "verified": 1291240
+  },
+  "l10_limansk": {
+    "faces": 1806707,
+    "nodes": 1806706,
+    "direct": 1,
+    "build_us": 290276,
+    "verified": 1806706
+  },
+  "l11_hospital": {
+    "faces": 466014,
+    "nodes": 466013,
+    "direct": 1,
+    "build_us": 65732,
+    "verified": 466013
+  },
+  "l12_stancia_2": {
+    "faces": 2282121,
+    "nodes": 2282120,
+    "direct": 1,
+    "build_us": 380726,
+    "verified": 2282120
+  },
+  "l03u_agr_underground": {
+    "faces": 862383,
+    "nodes": 862382,
+    "direct": 1,
+    "build_us": 116248,
+    "verified": 862382
+  },
+  "l04u_labx18": {
+    "faces": 471236,
+    "nodes": 471235,
+    "direct": 1,
+    "build_us": 60876,
+    "verified": 471235
+  },
+  "l08u_brainlab": {
+    "faces": 396564,
+    "nodes": 396563,
+    "direct": 1,
+    "build_us": 57545,
+    "verified": 396563
+  },
+  "l10u_bunker": {
+    "faces": 638826,
+    "nodes": 638825,
+    "direct": 1,
+    "build_us": 84368,
+    "verified": 638825
+  },
+  "jupiter_underground": {
+    "faces": 585570,
+    "nodes": 585569,
+    "direct": 1,
+    "build_us": 79971,
+    "verified": 585569
+  },
+  "labx8": {
+    "faces": 172429,
+    "nodes": 172428,
+    "direct": 1,
+    "build_us": 21281,
+    "verified": 172428
+  },
+  "l12u_sarcofag": {
+    "faces": 716999,
+    "nodes": 716998,
+    "direct": 1,
+    "build_us": 101992,
+    "verified": 716998
+  },
+  "l12u_control_monolith": {
+    "faces": 400551,
+    "nodes": 400550,
+    "direct": 1,
+    "build_us": 51062,
+    "verified": 400550
+  },
+  "l13u_warlab": {
+    "faces": 833042,
+    "nodes": 833041,
+    "direct": 1,
+    "build_us": 113917,
+    "verified": 833041
+  },
+  "player": [
+    {
+      "faces": 2949353,
+      "nodes": 2949352,
+      "direct": 1,
+      "build_us": 478162,
+      "verified": 2949352
+    },
+    {
+      "faces": 2754502,
+      "nodes": 2754501,
+      "direct": 1,
+      "build_us": 438796,
+      "verified": 2754501
+    },
+    {
+      "faces": 1951950,
+      "nodes": 1951949,
+      "direct": 1,
+      "build_us": 311945,
+      "verified": 1951949
+    },
+    {
+      "faces": 3077609,
+      "nodes": 3077608,
+      "direct": 1,
+      "build_us": 518631,
+      "verified": 3077608
+    },
+    {
+      "faces": 2493425,
+      "nodes": 2493424,
+      "direct": 1,
+      "build_us": 387193,
+      "verified": 2493424
+    },
+    {
+      "faces": 2882784,
+      "nodes": 2882783,
+      "direct": 1,
+      "build_us": 466359,
+      "verified": 2882783
+    },
+    {
+      "faces": 1581845,
+      "nodes": 1581844,
+      "direct": 1,
+      "build_us": 242256,
+      "verified": 1581844
+    },
+    {
+      "faces": 2766385,
+      "nodes": 2766384,
+      "direct": 1,
+      "build_us": 434554,
+      "verified": 2766384
+    },
+    {
+      "faces": 1896345,
+      "nodes": 1896344,
+      "direct": 1,
+      "build_us": 292179,
+      "verified": 1896344
+    },
+    {
+      "faces": 2134159,
+      "nodes": 2134158,
+      "direct": 1,
+      "build_us": 332650,
+      "verified": 2134158
+    },
+    {
+      "faces": 8810878,
+      "nodes": 8810877,
+      "direct": 1,
+      "build_us": 1497839,
+      "verified": 8810877
+    },
+    {
+      "faces": 1961089,
+      "nodes": 1961088,
+      "direct": 1,
+      "build_us": 303409,
+      "verified": 1961088
+    },
+    {
+      "faces": 2455930,
+      "nodes": 2455929,
+      "direct": 1,
+      "build_us": 387857,
+      "verified": 2455929
+    },
+    {
+      "faces": 2563178,
+      "nodes": 2563177,
+      "direct": 1,
+      "build_us": 419757,
+      "verified": 2563177
+    },
+    {
+      "faces": 3850220,
+      "nodes": 3850219,
+      "direct": 1,
+      "build_us": 633299,
+      "verified": 3850219
+    },
+    {
+      "faces": 3188201,
+      "nodes": 3188200,
+      "direct": 1,
+      "build_us": 513710,
+      "verified": 3188200
+    },
+    {
+      "faces": 2530736,
+      "nodes": 2530735,
+      "direct": 1,
+      "build_us": 396907,
+      "verified": 2530735
+    },
+    {
+      "faces": 1693717,
+      "nodes": 1693716,
+      "direct": 1,
+      "build_us": 266139,
+      "verified": 1693716
+    },
+    {
+      "faces": 3263658,
+      "nodes": 3263657,
+      "direct": 1,
+      "build_us": 559122,
+      "verified": 3263657
+    },
+    {
+      "faces": 1804193,
+      "nodes": 1804192,
+      "direct": 1,
+      "build_us": 266798,
+      "verified": 1804192
+    },
+    {
+      "faces": 1291241,
+      "nodes": 1291240,
+      "direct": 1,
+      "build_us": 198541,
+      "verified": 1291240
+    },
+    {
+      "faces": 1806707,
+      "nodes": 1806706,
+      "direct": 1,
+      "build_us": 294246,
+      "verified": 1806706
+    },
+    {
+      "faces": 466014,
+      "nodes": 466013,
+      "direct": 1,
+      "build_us": 64951,
+      "verified": 466013
+    },
+    {
+      "faces": 2282121,
+      "nodes": 2282120,
+      "direct": 1,
+      "build_us": 376205,
+      "verified": 2282120
+    },
+    {
+      "faces": 862383,
+      "nodes": 862382,
+      "direct": 1,
+      "build_us": 116604,
+      "verified": 862382
+    },
+    {
+      "faces": 471236,
+      "nodes": 471235,
+      "direct": 1,
+      "build_us": 60324,
+      "verified": 471235
+    },
+    {
+      "faces": 396564,
+      "nodes": 396563,
+      "direct": 1,
+      "build_us": 54917,
+      "verified": 396563
+    },
+    {
+      "faces": 638826,
+      "nodes": 638825,
+      "direct": 1,
+      "build_us": 84691,
+      "verified": 638825
+    },
+    {
+      "faces": 585570,
+      "nodes": 585569,
+      "direct": 1,
+      "build_us": 79565,
+      "verified": 585569
+    },
+    {
+      "faces": 172429,
+      "nodes": 172428,
+      "direct": 1,
+      "build_us": 21249,
+      "verified": 172428
+    },
+    {
+      "faces": 716999,
+      "nodes": 716998,
+      "direct": 1,
+      "build_us": 101287,
+      "verified": 716998
+    },
+    {
+      "faces": 400551,
+      "nodes": 400550,
+      "direct": 1,
+      "build_us": 50005,
+      "verified": 400550
+    },
+    {
+      "faces": 833042,
+      "nodes": 833041,
+      "direct": 1,
+      "build_us": 111921,
+      "verified": 833041
+    }
+  ]
+}

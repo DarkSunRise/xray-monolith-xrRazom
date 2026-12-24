@@ -1,0 +1,1802 @@
+{
+  "retain": {
+    "levels": {
+      "l01_escape": {
+        "server": {
+          "private_mib": 1158.92,
+          "working_mib": 1243.68,
+          "peak_working_mib": 1412.61,
+          "handles": 367,
+          "starting_to_running_s": 9.973,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1059.47,
+          "working_mib": 1144.16,
+          "peak_working_mib": 1443.12,
+          "handles": 367,
+          "launch_to_answer_s": 10.282,
+          "optional_modules": 0,
+          "models_loaded": 232.0,
+          "sounds_loaded": 29.0,
+          "decoded_mib": 0.169,
+          "model_seconds": 0.102,
+          "shared_mib": 28.693,
+          "unused_mib": 0.0
+        }
+      },
+      "l02_garbage": {
+        "server": {
+          "private_mib": 1128.14,
+          "working_mib": 1204.99,
+          "peak_working_mib": 1371.8,
+          "handles": 363,
+          "starting_to_running_s": 9.975,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1068.02,
+          "working_mib": 1150.18,
+          "peak_working_mib": 1443.12,
+          "handles": 367,
+          "approved_to_live_s": 9.955,
+          "request_to_answer_s": 20.684,
+          "optional_modules": 0,
+          "models_loaded": 365.0,
+          "sounds_loaded": 71.0,
+          "decoded_mib": 1.818,
+          "model_seconds": 0.25,
+          "shared_mib": 51.195,
+          "unused_mib": 0.063
+        }
+      },
+      "l05_bar": {
+        "server": {
+          "private_mib": 1100.25,
+          "working_mib": 1172.49,
+          "peak_working_mib": 1187.44,
+          "handles": 363,
+          "starting_to_running_s": 9.975,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1061.22,
+          "working_mib": 1137.96,
+          "peak_working_mib": 1443.12,
+          "handles": 367,
+          "approved_to_live_s": 9.136,
+          "request_to_answer_s": 19.674,
+          "optional_modules": 0,
+          "models_loaded": 447.0,
+          "sounds_loaded": 104.0,
+          "decoded_mib": 2.892,
+          "model_seconds": 0.387,
+          "shared_mib": 65.599,
+          "unused_mib": 0.083
+        }
+      },
+      "k00_marsh": {
+        "server": {
+          "private_mib": 1204.99,
+          "working_mib": 1287.66,
+          "peak_working_mib": 1432.97,
+          "handles": 363,
+          "starting_to_running_s": 10.782,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1178.0,
+          "working_mib": 1264.8,
+          "peak_working_mib": 1567.82,
+          "handles": 367,
+          "approved_to_live_s": 9.18,
+          "request_to_answer_s": 20.714,
+          "optional_modules": 0,
+          "models_loaded": 636.0,
+          "sounds_loaded": 154.0,
+          "decoded_mib": 4.15,
+          "model_seconds": 0.605,
+          "shared_mib": 88.793,
+          "unused_mib": 0.085
+        }
+      },
+      "l03_agroprom": {
+        "server": {
+          "private_mib": 1130.88,
+          "working_mib": 1210.57,
+          "peak_working_mib": 1324.85,
+          "handles": 373,
+          "starting_to_running_s": 9.975,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1150.71,
+          "working_mib": 1236.36,
+          "peak_working_mib": 1567.82,
+          "handles": 367,
+          "approved_to_live_s": 9.659,
+          "request_to_answer_s": 20.362,
+          "optional_modules": 0,
+          "models_loaded": 703.0,
+          "sounds_loaded": 177.0,
+          "decoded_mib": 4.991,
+          "model_seconds": 0.741,
+          "shared_mib": 100.397,
+          "unused_mib": 0.124
+        }
+      },
+      "l04_darkvalley": {
+        "server": {
+          "private_mib": 1137.57,
+          "working_mib": 1216.42,
+          "peak_working_mib": 1378.7,
+          "handles": 365,
+          "starting_to_running_s": 10.282,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1189.73,
+          "working_mib": 1275.04,
+          "peak_working_mib": 1570.23,
+          "handles": 367,
+          "approved_to_live_s": 10.036,
+          "request_to_answer_s": 21.243,
+          "optional_modules": 0,
+          "models_loaded": 799.0,
+          "sounds_loaded": 194.0,
+          "decoded_mib": 5.661,
+          "model_seconds": 0.862,
+          "shared_mib": 108.632,
+          "unused_mib": 0.125
+        }
+      },
+      "l06_rostok": {
+        "server": {
+          "private_mib": 992.86,
+          "working_mib": 1061.27,
+          "peak_working_mib": 1111.19,
+          "handles": 363,
+          "starting_to_running_s": 9.677,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1118.91,
+          "working_mib": 1197.97,
+          "peak_working_mib": 1570.23,
+          "handles": 367,
+          "approved_to_live_s": 8.562,
+          "request_to_answer_s": 19.47,
+          "optional_modules": 0,
+          "models_loaded": 960.0,
+          "sounds_loaded": 228.0,
+          "decoded_mib": 6.452,
+          "model_seconds": 0.989,
+          "shared_mib": 115.966,
+          "unused_mib": 0.172
+        }
+      },
+      "l07_military": {
+        "server": {
+          "private_mib": 1146.02,
+          "working_mib": 1225.83,
+          "peak_working_mib": 1396.3,
+          "handles": 367,
+          "starting_to_running_s": 10.488,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1246.25,
+          "working_mib": 1332.84,
+          "peak_working_mib": 1615.27,
+          "handles": 367,
+          "approved_to_live_s": 10.198,
+          "request_to_answer_s": 21.344,
+          "optional_modules": 0,
+          "models_loaded": 1015.0,
+          "sounds_loaded": 264.0,
+          "decoded_mib": 6.71,
+          "model_seconds": 1.05,
+          "shared_mib": 121.59,
+          "unused_mib": 0.227
+        }
+      },
+      "l08_yantar": {
+        "server": {
+          "private_mib": 1061.77,
+          "working_mib": 1133.48,
+          "peak_working_mib": 1191.27,
+          "handles": 363,
+          "starting_to_running_s": 9.984,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1189.76,
+          "working_mib": 1271.21,
+          "peak_working_mib": 1615.27,
+          "handles": 367,
+          "approved_to_live_s": 8.896,
+          "request_to_answer_s": 19.649,
+          "optional_modules": 0,
+          "models_loaded": 1079.0,
+          "sounds_loaded": 280.0,
+          "decoded_mib": 7.309,
+          "model_seconds": 1.212,
+          "shared_mib": 133.697,
+          "unused_mib": 0.252
+        }
+      },
+      "l09_deadcity": {
+        "server": {
+          "private_mib": 1082.72,
+          "working_mib": 1156.7,
+          "peak_working_mib": 1275.79,
+          "handles": 363,
+          "starting_to_running_s": 9.884,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1229.11,
+          "working_mib": 1313.07,
+          "peak_working_mib": 1615.27,
+          "handles": 367,
+          "approved_to_live_s": 8.833,
+          "request_to_answer_s": 19.517,
+          "optional_modules": 0,
+          "models_loaded": 1171.0,
+          "sounds_loaded": 303.0,
+          "decoded_mib": 7.583,
+          "model_seconds": 1.314,
+          "shared_mib": 139.572,
+          "unused_mib": 0.254
+        }
+      },
+      "k02_trucks_cemetery": {
+        "server": {
+          "private_mib": 1506.48,
+          "working_mib": 1595.27,
+          "peak_working_mib": 2496.64,
+          "handles": 371,
+          "starting_to_running_s": 13.515,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1657.97,
+          "working_mib": 1756.46,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 12.721,
+          "request_to_answer_s": 26.967,
+          "optional_modules": 0,
+          "models_loaded": 1248.0,
+          "sounds_loaded": 379.0,
+          "decoded_mib": 8.37,
+          "model_seconds": 1.406,
+          "shared_mib": 148.447,
+          "unused_mib": 0.331
+        }
+      },
+      "l10_red_forest": {
+        "server": {
+          "private_mib": 1068.66,
+          "working_mib": 1140.96,
+          "peak_working_mib": 1202.56,
+          "handles": 363,
+          "starting_to_running_s": 9.988,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1254.74,
+          "working_mib": 1336.77,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 9.129,
+          "request_to_answer_s": 19.851,
+          "optional_modules": 0,
+          "models_loaded": 1398.0,
+          "sounds_loaded": 392.0,
+          "decoded_mib": 8.64,
+          "model_seconds": 1.52,
+          "shared_mib": 155.835,
+          "unused_mib": 0.383
+        }
+      },
+      "l10_radar": {
+        "server": {
+          "private_mib": 1058.76,
+          "working_mib": 1133.41,
+          "peak_working_mib": 1292.52,
+          "handles": 363,
+          "starting_to_running_s": 9.584,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1282.43,
+          "working_mib": 1366.34,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.675,
+          "request_to_answer_s": 19.606,
+          "optional_modules": 0,
+          "models_loaded": 1455.0,
+          "sounds_loaded": 500.0,
+          "decoded_mib": 8.864,
+          "model_seconds": 1.623,
+          "shared_mib": 162.8,
+          "unused_mib": 0.435
+        }
+      },
+      "l11_pripyat": {
+        "server": {
+          "private_mib": 1097.19,
+          "working_mib": 1171.36,
+          "peak_working_mib": 1320.9,
+          "handles": 363,
+          "starting_to_running_s": 10.191,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1322.74,
+          "working_mib": 1407.47,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 9.229,
+          "request_to_answer_s": 20.172,
+          "optional_modules": 0,
+          "models_loaded": 1524.0,
+          "sounds_loaded": 528.0,
+          "decoded_mib": 9.04,
+          "model_seconds": 1.694,
+          "shared_mib": 166.959,
+          "unused_mib": 0.464
+        }
+      },
+      "pripyat": {
+        "server": {
+          "private_mib": 1246.25,
+          "working_mib": 1327.89,
+          "peak_working_mib": 1570.53,
+          "handles": 363,
+          "starting_to_running_s": 11.302,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1427.01,
+          "working_mib": 1517.32,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 9.596,
+          "request_to_answer_s": 21.62,
+          "optional_modules": 0,
+          "models_loaded": 1615.0,
+          "sounds_loaded": 549.0,
+          "decoded_mib": 9.331,
+          "model_seconds": 1.818,
+          "shared_mib": 174.7,
+          "unused_mib": 0.533
+        }
+      },
+      "jupiter": {
+        "server": {
+          "private_mib": 1278.88,
+          "working_mib": 1382.09,
+          "peak_working_mib": 1534.93,
+          "handles": 397,
+          "starting_to_running_s": 11.304,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1451.93,
+          "working_mib": 1564.41,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 9.548,
+          "request_to_answer_s": 21.71,
+          "optional_modules": 0,
+          "models_loaded": 1755.0,
+          "sounds_loaded": 603.0,
+          "decoded_mib": 9.816,
+          "model_seconds": 1.983,
+          "shared_mib": 183.707,
+          "unused_mib": 0.552
+        }
+      },
+      "zaton": {
+        "server": {
+          "private_mib": 1254.19,
+          "working_mib": 1363.96,
+          "peak_working_mib": 1433.3,
+          "handles": 379,
+          "starting_to_running_s": 10.696,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1449.22,
+          "working_mib": 1569.35,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.746,
+          "request_to_answer_s": 20.268,
+          "optional_modules": 0,
+          "models_loaded": 1817.0,
+          "sounds_loaded": 614.0,
+          "decoded_mib": 10.03,
+          "model_seconds": 2.078,
+          "shared_mib": 188.027,
+          "unused_mib": 0.653
+        }
+      },
+      "l12_stancia": {
+        "server": {
+          "private_mib": 1007.2,
+          "working_mib": 1085.54,
+          "peak_working_mib": 1152.69,
+          "handles": 371,
+          "starting_to_running_s": 9.787,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1353.36,
+          "working_mib": 1442.06,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.79,
+          "request_to_answer_s": 20.218,
+          "optional_modules": 0,
+          "models_loaded": 1942.0,
+          "sounds_loaded": 620.0,
+          "decoded_mib": 10.03,
+          "model_seconds": 2.204,
+          "shared_mib": 198.912,
+          "unused_mib": 0.658
+        }
+      },
+      "l13_generators": {
+        "server": {
+          "private_mib": 1090.82,
+          "working_mib": 1167.85,
+          "peak_working_mib": 1459.33,
+          "handles": 373,
+          "starting_to_running_s": 10.493,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1449.88,
+          "working_mib": 1537.42,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 9.303,
+          "request_to_answer_s": 21.171,
+          "optional_modules": 0,
+          "models_loaded": 2003.0,
+          "sounds_loaded": 639.0,
+          "decoded_mib": 10.109,
+          "model_seconds": 2.239,
+          "shared_mib": 201.289,
+          "unused_mib": 0.723
+        }
+      },
+      "k01_darkscape": {
+        "server": {
+          "private_mib": 1063.89,
+          "working_mib": 1154.36,
+          "peak_working_mib": 1201.52,
+          "handles": 385,
+          "starting_to_running_s": 9.892,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1387.88,
+          "working_mib": 1489.28,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.719,
+          "request_to_answer_s": 19.64,
+          "optional_modules": 0,
+          "models_loaded": 2012.0,
+          "sounds_loaded": 667.0,
+          "decoded_mib": 10.189,
+          "model_seconds": 2.268,
+          "shared_mib": 203.58,
+          "unused_mib": 1.031
+        }
+      },
+      "y04_pole": {
+        "server": {
+          "private_mib": 936.86,
+          "working_mib": 1005.25,
+          "peak_working_mib": 1021.1,
+          "handles": 363,
+          "starting_to_running_s": 9.59,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1323.62,
+          "working_mib": 1403.91,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.115,
+          "request_to_answer_s": 18.583,
+          "optional_modules": 0,
+          "models_loaded": 2026.0,
+          "sounds_loaded": 669.0,
+          "decoded_mib": 10.189,
+          "model_seconds": 2.268,
+          "shared_mib": 203.638,
+          "unused_mib": 1.031
+        }
+      },
+      "l10_limansk": {
+        "server": {
+          "private_mib": 993.07,
+          "working_mib": 1060.86,
+          "peak_working_mib": 1156.78,
+          "handles": 363,
+          "starting_to_running_s": 9.492,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1365.5,
+          "working_mib": 1443.54,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.493,
+          "request_to_answer_s": 18.963,
+          "optional_modules": 0,
+          "models_loaded": 2035.0,
+          "sounds_loaded": 671.0,
+          "decoded_mib": 10.224,
+          "model_seconds": 2.285,
+          "shared_mib": 204.514,
+          "unused_mib": 1.055
+        }
+      },
+      "l11_hospital": {
+        "server": {
+          "private_mib": 873.41,
+          "working_mib": 940.09,
+          "peak_working_mib": 940.39,
+          "handles": 365,
+          "starting_to_running_s": 9.29,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1274.54,
+          "working_mib": 1352.8,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.405,
+          "request_to_answer_s": 18.842,
+          "optional_modules": 0,
+          "models_loaded": 2065.0,
+          "sounds_loaded": 674.0,
+          "decoded_mib": 10.224,
+          "model_seconds": 2.325,
+          "shared_mib": 206.574,
+          "unused_mib": 1.055
+        }
+      },
+      "l12_stancia_2": {
+        "server": {
+          "private_mib": 1051.67,
+          "working_mib": 1138.04,
+          "peak_working_mib": 1302.83,
+          "handles": 403,
+          "starting_to_running_s": 9.795,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1446.28,
+          "working_mib": 1542.45,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.45,
+          "request_to_answer_s": 19.524,
+          "optional_modules": 0,
+          "models_loaded": 2082.0,
+          "sounds_loaded": 681.0,
+          "decoded_mib": 10.224,
+          "model_seconds": 2.326,
+          "shared_mib": 206.744,
+          "unused_mib": 1.055
+        }
+      },
+      "l03u_agr_underground": {
+        "server": {
+          "private_mib": 917.27,
+          "working_mib": 986.64,
+          "peak_working_mib": 986.95,
+          "handles": 365,
+          "starting_to_running_s": 9.489,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1352.8,
+          "working_mib": 1430.17,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.637,
+          "request_to_answer_s": 19.088,
+          "optional_modules": 0,
+          "models_loaded": 2147.0,
+          "sounds_loaded": 687.0,
+          "decoded_mib": 10.348,
+          "model_seconds": 2.353,
+          "shared_mib": 208.64,
+          "unused_mib": 1.083
+        }
+      },
+      "l04u_labx18": {
+        "server": {
+          "private_mib": 880.9,
+          "working_mib": 948.66,
+          "peak_working_mib": 948.66,
+          "handles": 363,
+          "starting_to_running_s": 9.394,
+          "optional_modules": 0,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1329.2,
+          "working_mib": 1407.55,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.165,
+          "request_to_answer_s": 18.384,
+          "optional_modules": 0,
+          "models_loaded": 2271.0,
+          "sounds_loaded": 700.0,
+          "decoded_mib": 10.847,
+          "model_seconds": 2.396,
+          "shared_mib": 211.928,
+          "unused_mib": 1.085
+        }
+      },
+      "l08u_brainlab": {
+        "server": {
+          "private_mib": 860.08,
+          "working_mib": 927.38,
+          "peak_working_mib": 927.39,
+          "handles": 363,
+          "starting_to_running_s": 9.393,
+          "optional_modules": 0,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1322.79,
+          "working_mib": 1401.43,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 7.958,
+          "request_to_answer_s": 18.498,
+          "optional_modules": 0,
+          "models_loaded": 2293.0,
+          "sounds_loaded": 720.0,
+          "decoded_mib": 10.847,
+          "model_seconds": 2.403,
+          "shared_mib": 212.265,
+          "unused_mib": 1.526
+        }
+      },
+      "l10u_bunker": {
+        "server": {
+          "private_mib": 928.89,
+          "working_mib": 997.87,
+          "peak_working_mib": 997.88,
+          "handles": 363,
+          "starting_to_running_s": 9.193,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1370.34,
+          "working_mib": 1448.27,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.778,
+          "request_to_answer_s": 18.767,
+          "optional_modules": 0,
+          "models_loaded": 2310.0,
+          "sounds_loaded": 740.0,
+          "decoded_mib": 10.847,
+          "model_seconds": 2.41,
+          "shared_mib": 214.126,
+          "unused_mib": 1.555
+        }
+      },
+      "jupiter_underground": {
+        "server": {
+          "private_mib": 897.29,
+          "working_mib": 966.37,
+          "peak_working_mib": 966.63,
+          "handles": 363,
+          "starting_to_running_s": 9.6,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1365.07,
+          "working_mib": 1444.25,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.622,
+          "request_to_answer_s": 19.26,
+          "optional_modules": 0,
+          "models_loaded": 2353.0,
+          "sounds_loaded": 752.0,
+          "decoded_mib": 10.866,
+          "model_seconds": 2.492,
+          "shared_mib": 217.628,
+          "unused_mib": 1.555
+        }
+      },
+      "labx8": {
+        "server": {
+          "private_mib": 845.8,
+          "working_mib": 913.5,
+          "peak_working_mib": 913.74,
+          "handles": 363,
+          "starting_to_running_s": 9.194,
+          "optional_modules": 0,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1338.74,
+          "working_mib": 1417.05,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.506,
+          "request_to_answer_s": 19.24,
+          "optional_modules": 0,
+          "models_loaded": 2362.0,
+          "sounds_loaded": 763.0,
+          "decoded_mib": 10.89,
+          "model_seconds": 2.507,
+          "shared_mib": 218.009,
+          "unused_mib": 1.61
+        }
+      },
+      "l12u_sarcofag": {
+        "server": {
+          "private_mib": 934.36,
+          "working_mib": 1003.27,
+          "peak_working_mib": 1003.99,
+          "handles": 363,
+          "starting_to_running_s": 9.498,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1384.14,
+          "working_mib": 1462.47,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.836,
+          "request_to_answer_s": 19.099,
+          "optional_modules": 0,
+          "models_loaded": 2375.0,
+          "sounds_loaded": 781.0,
+          "decoded_mib": 10.89,
+          "model_seconds": 2.511,
+          "shared_mib": 218.24,
+          "unused_mib": 1.612
+        }
+      },
+      "l12u_control_monolith": {
+        "server": {
+          "private_mib": 909.53,
+          "working_mib": 977.37,
+          "peak_working_mib": 977.37,
+          "handles": 363,
+          "starting_to_running_s": 9.198,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1371.14,
+          "working_mib": 1448.91,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.553,
+          "request_to_answer_s": 18.811,
+          "optional_modules": 0,
+          "models_loaded": 2404.0,
+          "sounds_loaded": 786.0,
+          "decoded_mib": 11.074,
+          "model_seconds": 2.599,
+          "shared_mib": 221.714,
+          "unused_mib": 1.612
+        }
+      },
+      "l13u_warlab": {
+        "server": {
+          "private_mib": 912.57,
+          "working_mib": 979.69,
+          "peak_working_mib": 980.02,
+          "handles": 363,
+          "starting_to_running_s": 9.406,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1404.11,
+          "working_mib": 1482.23,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.396,
+          "request_to_answer_s": 18.645,
+          "optional_modules": 0,
+          "models_loaded": 2639.0,
+          "sounds_loaded": 789.0,
+          "decoded_mib": 11.102,
+          "model_seconds": 2.694,
+          "shared_mib": 228.088,
+          "unused_mib": 1.612
+        }
+      }
+    },
+    "ode": {
+      "maps": 4,
+      "player": 153
+    },
+    "leaves": 33,
+    "transfers": 32
+  },
+  "discard": {
+    "levels": {
+      "l01_escape": {
+        "server": {
+          "private_mib": 1160.13,
+          "working_mib": 1244.32,
+          "peak_working_mib": 1413.01,
+          "handles": 369,
+          "starting_to_running_s": 9.874,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1051.44,
+          "working_mib": 1137.58,
+          "peak_working_mib": 1403.7,
+          "handles": 373,
+          "launch_to_answer_s": 10.532,
+          "optional_modules": 0,
+          "ode_cumulative": 0,
+          "models_loaded": 232.0,
+          "sounds_loaded": 29.0,
+          "decoded_mib": 0.112,
+          "model_seconds": 0.104,
+          "shared_mib": 28.636,
+          "unused_mib": 0.0
+        }
+      },
+      "l02_garbage": {
+        "server": {
+          "private_mib": 1125.84,
+          "working_mib": 1203.65,
+          "peak_working_mib": 1373.61,
+          "handles": 363,
+          "starting_to_running_s": 10.079,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1066.52,
+          "working_mib": 1149.42,
+          "peak_working_mib": 1417.55,
+          "handles": 373,
+          "approved_to_live_s": 9.139,
+          "request_to_answer_s": 19.971,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 462.0,
+          "sounds_loaded": 70.0,
+          "decoded_mib": 2.159,
+          "model_seconds": 0.283,
+          "shared_mib": 51.325,
+          "unused_mib": 18.719
+        }
+      },
+      "l05_bar": {
+        "server": {
+          "private_mib": 1098.99,
+          "working_mib": 1171.27,
+          "peak_working_mib": 1187.73,
+          "handles": 363,
+          "starting_to_running_s": 10.378,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1047.07,
+          "working_mib": 1124.99,
+          "peak_working_mib": 1417.55,
+          "handles": 373,
+          "approved_to_live_s": 9.442,
+          "request_to_answer_s": 20.354,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 643.0,
+          "sounds_loaded": 104.0,
+          "decoded_mib": 2.967,
+          "model_seconds": 0.455,
+          "shared_mib": 65.704,
+          "unused_mib": 29.714
+        }
+      },
+      "k00_marsh": {
+        "server": {
+          "private_mib": 1203.18,
+          "working_mib": 1286.05,
+          "peak_working_mib": 1431.78,
+          "handles": 365,
+          "starting_to_running_s": 10.985,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1158.71,
+          "working_mib": 1245.93,
+          "peak_working_mib": 1549.2,
+          "handles": 373,
+          "approved_to_live_s": 9.284,
+          "request_to_answer_s": 21.063,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 1020.0,
+          "sounds_loaded": 168.0,
+          "decoded_mib": 4.336,
+          "model_seconds": 0.733,
+          "shared_mib": 88.846,
+          "unused_mib": 49.654
+        }
+      },
+      "l03_agroprom": {
+        "server": {
+          "private_mib": 1127.03,
+          "working_mib": 1206.12,
+          "peak_working_mib": 1323.15,
+          "handles": 363,
+          "starting_to_running_s": 10.078,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1115.88,
+          "working_mib": 1202.94,
+          "peak_working_mib": 1549.2,
+          "handles": 373,
+          "approved_to_live_s": 9.819,
+          "request_to_answer_s": 20.646,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 1273.0,
+          "sounds_loaded": 197.0,
+          "decoded_mib": 5.529,
+          "model_seconds": 0.93,
+          "shared_mib": 100.415,
+          "unused_mib": 59.95
+        }
+      },
+      "l04_darkvalley": {
+        "server": {
+          "private_mib": 1136.18,
+          "working_mib": 1215.42,
+          "peak_working_mib": 1380.78,
+          "handles": 365,
+          "starting_to_running_s": 10.483,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1148.96,
+          "working_mib": 1236.29,
+          "peak_working_mib": 1549.2,
+          "handles": 373,
+          "approved_to_live_s": 9.674,
+          "request_to_answer_s": 21.063,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 1616.0,
+          "sounds_loaded": 217.0,
+          "decoded_mib": 6.666,
+          "model_seconds": 1.139,
+          "shared_mib": 108.962,
+          "unused_mib": 66.309
+        }
+      },
+      "l06_rostok": {
+        "server": {
+          "private_mib": 993.13,
+          "working_mib": 1062.32,
+          "peak_working_mib": 1098.39,
+          "handles": 363,
+          "starting_to_running_s": 9.877,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1067.66,
+          "working_mib": 1147.72,
+          "peak_working_mib": 1549.2,
+          "handles": 373,
+          "approved_to_live_s": 8.584,
+          "request_to_answer_s": 19.641,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 1937.0,
+          "sounds_loaded": 246.0,
+          "decoded_mib": 7.567,
+          "model_seconds": 1.343,
+          "shared_mib": 116.376,
+          "unused_mib": 73.196
+        }
+      },
+      "l07_military": {
+        "server": {
+          "private_mib": 1143.13,
+          "working_mib": 1222.41,
+          "peak_working_mib": 1368.57,
+          "handles": 363,
+          "starting_to_running_s": 10.484,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1183.04,
+          "working_mib": 1271.3,
+          "peak_working_mib": 1555.82,
+          "handles": 373,
+          "approved_to_live_s": 10.139,
+          "request_to_answer_s": 21.567,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 2167.0,
+          "sounds_loaded": 279.0,
+          "decoded_mib": 7.851,
+          "model_seconds": 1.463,
+          "shared_mib": 122.539,
+          "unused_mib": 77.674
+        }
+      },
+      "l08_yantar": {
+        "server": {
+          "private_mib": 1060.14,
+          "working_mib": 1133.07,
+          "peak_working_mib": 1181.3,
+          "handles": 363,
+          "starting_to_running_s": 10.184,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1128.0,
+          "working_mib": 1211.58,
+          "peak_working_mib": 1555.82,
+          "handles": 373,
+          "approved_to_live_s": 9.453,
+          "request_to_answer_s": 20.234,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 2424.0,
+          "sounds_loaded": 293.0,
+          "decoded_mib": 8.477,
+          "model_seconds": 1.707,
+          "shared_mib": 134.216,
+          "unused_mib": 89.897
+        }
+      },
+      "l09_deadcity": {
+        "server": {
+          "private_mib": 1082.88,
+          "working_mib": 1158.63,
+          "peak_working_mib": 1239.98,
+          "handles": 363,
+          "starting_to_running_s": 9.882,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1166.98,
+          "working_mib": 1252.51,
+          "peak_working_mib": 1555.82,
+          "handles": 373,
+          "approved_to_live_s": 8.824,
+          "request_to_answer_s": 19.508,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 2762.0,
+          "sounds_loaded": 329.0,
+          "decoded_mib": 8.904,
+          "model_seconds": 1.898,
+          "shared_mib": 140.214,
+          "unused_mib": 94.857
+        }
+      },
+      "k02_trucks_cemetery": {
+        "server": {
+          "private_mib": 1501.79,
+          "working_mib": 1591.23,
+          "peak_working_mib": 2493.38,
+          "handles": 365,
+          "starting_to_running_s": 13.317,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1595.97,
+          "working_mib": 1695.92,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 12.786,
+          "request_to_answer_s": 26.834,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 3080.0,
+          "sounds_loaded": 404.0,
+          "decoded_mib": 9.466,
+          "model_seconds": 2.047,
+          "shared_mib": 148.899,
+          "unused_mib": 103.239
+        }
+      },
+      "l10_red_forest": {
+        "server": {
+          "private_mib": 1068.88,
+          "working_mib": 1141.25,
+          "peak_working_mib": 1202.16,
+          "handles": 363,
+          "starting_to_running_s": 10.189,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1208.56,
+          "working_mib": 1292.41,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.92,
+          "request_to_answer_s": 19.884,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 3393.0,
+          "sounds_loaded": 418.0,
+          "decoded_mib": 9.732,
+          "model_seconds": 2.247,
+          "shared_mib": 156.065,
+          "unused_mib": 109.845
+        }
+      },
+      "l10_radar": {
+        "server": {
+          "private_mib": 1057.99,
+          "working_mib": 1133.1,
+          "peak_working_mib": 1296.37,
+          "handles": 363,
+          "starting_to_running_s": 9.884,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1246.12,
+          "working_mib": 1331.25,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.78,
+          "request_to_answer_s": 19.97,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 3701.0,
+          "sounds_loaded": 519.0,
+          "decoded_mib": 9.981,
+          "model_seconds": 2.443,
+          "shared_mib": 163.183,
+          "unused_mib": 117.808
+        }
+      },
+      "l11_pripyat": {
+        "server": {
+          "private_mib": 1097.91,
+          "working_mib": 1171.37,
+          "peak_working_mib": 1320.95,
+          "handles": 363,
+          "starting_to_running_s": 10.292,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 1,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1276.93,
+          "working_mib": 1362.98,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 9.701,
+          "request_to_answer_s": 20.977,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 3893.0,
+          "sounds_loaded": 566.0,
+          "decoded_mib": 10.145,
+          "model_seconds": 2.582,
+          "shared_mib": 167.367,
+          "unused_mib": 121.03
+        }
+      },
+      "pripyat": {
+        "server": {
+          "private_mib": 1249.23,
+          "working_mib": 1329.9,
+          "peak_working_mib": 1570.43,
+          "handles": 371,
+          "starting_to_running_s": 11.297,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 2,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1376.62,
+          "working_mib": 1468.61,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 10.048,
+          "request_to_answer_s": 22.415,
+          "optional_modules": 0,
+          "ode_cumulative": 1,
+          "models_loaded": 4302.0,
+          "sounds_loaded": 592.0,
+          "decoded_mib": 10.434,
+          "model_seconds": 2.824,
+          "shared_mib": 175.112,
+          "unused_mib": 127.49
+        }
+      },
+      "jupiter": {
+        "server": {
+          "private_mib": 1271.91,
+          "working_mib": 1374.68,
+          "peak_working_mib": 1527.24,
+          "handles": 371,
+          "starting_to_running_s": 11.299,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1391.68,
+          "working_mib": 1506.05,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 9.454,
+          "request_to_answer_s": 21.592,
+          "optional_modules": 0,
+          "ode_cumulative": 2,
+          "models_loaded": 4746.0,
+          "sounds_loaded": 617.0,
+          "decoded_mib": 10.785,
+          "model_seconds": 3.114,
+          "shared_mib": 183.984,
+          "unused_mib": 134.589
+        }
+      },
+      "zaton": {
+        "server": {
+          "private_mib": 1256.66,
+          "working_mib": 1366.61,
+          "peak_working_mib": 1442.17,
+          "handles": 391,
+          "starting_to_running_s": 11.004,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1388.42,
+          "working_mib": 1509.74,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.849,
+          "request_to_answer_s": 20.725,
+          "optional_modules": 0,
+          "ode_cumulative": 2,
+          "models_loaded": 5031.0,
+          "sounds_loaded": 630.0,
+          "decoded_mib": 10.797,
+          "model_seconds": 3.298,
+          "shared_mib": 189.737,
+          "unused_mib": 140.237
+        }
+      },
+      "l12_stancia": {
+        "server": {
+          "private_mib": 1008.02,
+          "working_mib": 1087.15,
+          "peak_working_mib": 1150.79,
+          "handles": 367,
+          "starting_to_running_s": 9.387,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1262.07,
+          "working_mib": 1352.94,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.784,
+          "request_to_answer_s": 19.282,
+          "optional_modules": 0,
+          "ode_cumulative": 2,
+          "models_loaded": 5355.0,
+          "sounds_loaded": 641.0,
+          "decoded_mib": 10.879,
+          "model_seconds": 3.509,
+          "shared_mib": 200.696,
+          "unused_mib": 152.639
+        }
+      },
+      "l13_generators": {
+        "server": {
+          "private_mib": 1085.78,
+          "working_mib": 1163.07,
+          "peak_working_mib": 1455.7,
+          "handles": 367,
+          "starting_to_running_s": 9.994,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1353.66,
+          "working_mib": 1443.03,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 9.307,
+          "request_to_answer_s": 20.802,
+          "optional_modules": 0,
+          "ode_cumulative": 2,
+          "models_loaded": 5499.0,
+          "sounds_loaded": 666.0,
+          "decoded_mib": 11.02,
+          "model_seconds": 3.632,
+          "shared_mib": 203.13,
+          "unused_mib": 154.126
+        }
+      },
+      "k01_darkscape": {
+        "server": {
+          "private_mib": 1066.58,
+          "working_mib": 1157.21,
+          "peak_working_mib": 1214.54,
+          "handles": 395,
+          "starting_to_running_s": 9.593,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1289.64,
+          "working_mib": 1392.84,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.277,
+          "request_to_answer_s": 18.955,
+          "optional_modules": 0,
+          "ode_cumulative": 3,
+          "models_loaded": 5626.0,
+          "sounds_loaded": 689.0,
+          "decoded_mib": 11.066,
+          "model_seconds": 3.742,
+          "shared_mib": 205.386,
+          "unused_mib": 154.929
+        }
+      },
+      "y04_pole": {
+        "server": {
+          "private_mib": 938.67,
+          "working_mib": 1006.66,
+          "peak_working_mib": 1034.24,
+          "handles": 363,
+          "starting_to_running_s": 9.187,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1222.26,
+          "working_mib": 1304.71,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.839,
+          "request_to_answer_s": 18.941,
+          "optional_modules": 0,
+          "ode_cumulative": 3,
+          "models_loaded": 5775.0,
+          "sounds_loaded": 694.0,
+          "decoded_mib": 11.066,
+          "model_seconds": 3.798,
+          "shared_mib": 205.444,
+          "unused_mib": 156.442
+        }
+      },
+      "l10_limansk": {
+        "server": {
+          "private_mib": 993.82,
+          "working_mib": 1061.0,
+          "peak_working_mib": 1144.05,
+          "handles": 363,
+          "starting_to_running_s": 9.292,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1264.13,
+          "working_mib": 1344.97,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.471,
+          "request_to_answer_s": 18.732,
+          "optional_modules": 0,
+          "ode_cumulative": 3,
+          "models_loaded": 5934.0,
+          "sounds_loaded": 696.0,
+          "decoded_mib": 11.066,
+          "model_seconds": 3.858,
+          "shared_mib": 206.32,
+          "unused_mib": 156.452
+        }
+      },
+      "l11_hospital": {
+        "server": {
+          "private_mib": 875.71,
+          "working_mib": 942.77,
+          "peak_working_mib": 942.96,
+          "handles": 365,
+          "starting_to_running_s": 9.092,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1173.85,
+          "working_mib": 1254.13,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.573,
+          "request_to_answer_s": 18.71,
+          "optional_modules": 0,
+          "ode_cumulative": 3,
+          "models_loaded": 6056.0,
+          "sounds_loaded": 702.0,
+          "decoded_mib": 11.066,
+          "model_seconds": 3.957,
+          "shared_mib": 208.363,
+          "unused_mib": 159.182
+        }
+      },
+      "l12_stancia_2": {
+        "server": {
+          "private_mib": 1039.55,
+          "working_mib": 1125.38,
+          "peak_working_mib": 1295.45,
+          "handles": 365,
+          "starting_to_running_s": 9.494,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1318.39,
+          "working_mib": 1417.27,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 9.0,
+          "request_to_answer_s": 19.752,
+          "optional_modules": 0,
+          "ode_cumulative": 3,
+          "models_loaded": 6125.0,
+          "sounds_loaded": 709.0,
+          "decoded_mib": 11.066,
+          "model_seconds": 3.986,
+          "shared_mib": 208.533,
+          "unused_mib": 159.67
+        }
+      },
+      "l03u_agr_underground": {
+        "server": {
+          "private_mib": 913.63,
+          "working_mib": 982.73,
+          "peak_working_mib": 983.7,
+          "handles": 363,
+          "starting_to_running_s": 9.193,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1207.41,
+          "working_mib": 1287.83,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.609,
+          "request_to_answer_s": 19.232,
+          "optional_modules": 0,
+          "ode_cumulative": 3,
+          "models_loaded": 6288.0,
+          "sounds_loaded": 714.0,
+          "decoded_mib": 11.066,
+          "model_seconds": 4.065,
+          "shared_mib": 210.177,
+          "unused_mib": 161.398
+        }
+      },
+      "l04u_labx18": {
+        "server": {
+          "private_mib": 881.66,
+          "working_mib": 948.95,
+          "peak_working_mib": 948.96,
+          "handles": 363,
+          "starting_to_running_s": 8.994,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1187.7,
+          "working_mib": 1267.31,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.694,
+          "request_to_answer_s": 18.894,
+          "optional_modules": 0,
+          "ode_cumulative": 3,
+          "models_loaded": 6480.0,
+          "sounds_loaded": 725.0,
+          "decoded_mib": 11.561,
+          "model_seconds": 4.13,
+          "shared_mib": 212.46,
+          "unused_mib": 162.007
+        }
+      },
+      "l08u_brainlab": {
+        "server": {
+          "private_mib": 859.85,
+          "working_mib": 927.29,
+          "peak_working_mib": 927.3,
+          "handles": 363,
+          "starting_to_running_s": 8.994,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1178.13,
+          "working_mib": 1258.66,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 7.874,
+          "request_to_answer_s": 18.559,
+          "optional_modules": 0,
+          "ode_cumulative": 3,
+          "models_loaded": 6564.0,
+          "sounds_loaded": 743.0,
+          "decoded_mib": 11.561,
+          "model_seconds": 4.172,
+          "shared_mib": 212.797,
+          "unused_mib": 163.44
+        }
+      },
+      "l10u_bunker": {
+        "server": {
+          "private_mib": 926.82,
+          "working_mib": 995.41,
+          "peak_working_mib": 995.42,
+          "handles": 363,
+          "starting_to_running_s": 9.094,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 3,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1202.77,
+          "working_mib": 1283.1,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.758,
+          "request_to_answer_s": 18.931,
+          "optional_modules": 0,
+          "ode_cumulative": 3,
+          "models_loaded": 6642.0,
+          "sounds_loaded": 763.0,
+          "decoded_mib": 11.561,
+          "model_seconds": 4.21,
+          "shared_mib": 213.084,
+          "unused_mib": 163.075
+        }
+      },
+      "jupiter_underground": {
+        "server": {
+          "private_mib": 897.88,
+          "working_mib": 966.71,
+          "peak_working_mib": 966.84,
+          "handles": 363,
+          "starting_to_running_s": 9.295,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 5,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1197.88,
+          "working_mib": 1279.47,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.069,
+          "request_to_answer_s": 18.812,
+          "optional_modules": 0,
+          "ode_cumulative": 4,
+          "models_loaded": 6781.0,
+          "sounds_loaded": 783.0,
+          "decoded_mib": 11.676,
+          "model_seconds": 4.369,
+          "shared_mib": 215.717,
+          "unused_mib": 165.985
+        }
+      },
+      "labx8": {
+        "server": {
+          "private_mib": 847.91,
+          "working_mib": 915.2,
+          "peak_working_mib": 915.2,
+          "handles": 363,
+          "starting_to_running_s": 8.992,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 5,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1170.89,
+          "working_mib": 1251.61,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.057,
+          "request_to_answer_s": 18.522,
+          "optional_modules": 0,
+          "ode_cumulative": 4,
+          "models_loaded": 6900.0,
+          "sounds_loaded": 792.0,
+          "decoded_mib": 11.704,
+          "model_seconds": 4.421,
+          "shared_mib": 216.101,
+          "unused_mib": 166.049
+        }
+      },
+      "l12u_sarcofag": {
+        "server": {
+          "private_mib": 935.68,
+          "working_mib": 1004.64,
+          "peak_working_mib": 1006.5,
+          "handles": 363,
+          "starting_to_running_s": 9.303,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 5,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1221.11,
+          "working_mib": 1301.43,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 9.032,
+          "request_to_answer_s": 19.073,
+          "optional_modules": 0,
+          "ode_cumulative": 4,
+          "models_loaded": 6969.0,
+          "sounds_loaded": 807.0,
+          "decoded_mib": 11.704,
+          "model_seconds": 4.454,
+          "shared_mib": 216.332,
+          "unused_mib": 166.341
+        }
+      },
+      "l12u_control_monolith": {
+        "server": {
+          "private_mib": 905.05,
+          "working_mib": 973.0,
+          "peak_working_mib": 973.0,
+          "handles": 365,
+          "starting_to_running_s": 8.895,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 5,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1204.13,
+          "working_mib": 1284.72,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.681,
+          "request_to_answer_s": 18.468,
+          "optional_modules": 0,
+          "ode_cumulative": 4,
+          "models_loaded": 7095.0,
+          "sounds_loaded": 813.0,
+          "decoded_mib": 11.938,
+          "model_seconds": 4.657,
+          "shared_mib": 224.053,
+          "unused_mib": 174.216
+        }
+      },
+      "l13u_warlab": {
+        "server": {
+          "private_mib": 912.2,
+          "working_mib": 979.44,
+          "peak_working_mib": 979.8,
+          "handles": 363,
+          "starting_to_running_s": 9.099,
+          "optional_modules": 0,
+          "ode_all_maps_cumulative": 5,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1229.54,
+          "working_mib": 1310.37,
+          "peak_working_mib": 2739.09,
+          "handles": 373,
+          "approved_to_live_s": 8.768,
+          "request_to_answer_s": 18.75,
+          "optional_modules": 0,
+          "ode_cumulative": 4,
+          "models_loaded": 7491.0,
+          "sounds_loaded": 816.0,
+          "decoded_mib": 12.035,
+          "model_seconds": 4.87,
+          "shared_mib": 227.999,
+          "unused_mib": 177.022
+        }
+      }
+    },
+    "ode": {
+      "maps": 5,
+      "player": 4
+    },
+    "leaves": 33,
+    "transfers": 32
+  }
+}

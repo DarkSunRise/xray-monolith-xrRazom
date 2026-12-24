@@ -1,0 +1,119 @@
+{
+  "full_verified": {
+    "l01_escape": {
+      "clips": 9904,
+      "decoded": 9904,
+      "indexed_bytes": 173779588,
+      "decoded_bytes": 173779588,
+      "verified_tracks": 432566
+    },
+    "l05_bar": {
+      "clips": 9671,
+      "decoded": 9671,
+      "indexed_bytes": 170874015,
+      "decoded_bytes": 170874015,
+      "verified_tracks": 421054
+    },
+    "client": {
+      "clips": 9990,
+      "decoded": 9990,
+      "indexed_bytes": 176762368,
+      "decoded_bytes": 176762368,
+      "verified_tracks": 436697
+    }
+  },
+  "pruned_verified": {
+    "l01_escape": {
+      "clips": 9904,
+      "decoded": 9904,
+      "indexed_bytes": 173779588,
+      "decoded_bytes": 173779588,
+      "verified_tracks": 432566
+    },
+    "l05_bar": {
+      "clips": 9630,
+      "decoded": 9630,
+      "indexed_bytes": 170792181,
+      "decoded_bytes": 170792181,
+      "verified_tracks": 420070
+    },
+    "client": {
+      "clips": 9949,
+      "decoded": 9949,
+      "indexed_bytes": 176680534,
+      "decoded_bytes": 176680534,
+      "verified_tracks": 435713
+    }
+  },
+  "full": [
+    {
+      "l01_escape": {
+        "clips": 9904,
+        "decoded": 37,
+        "indexed_bytes": 173779588,
+        "decoded_bytes": 574160,
+        "verified_tracks": 0
+      },
+      "l05_bar": {
+        "clips": 9630,
+        "decoded": 43,
+        "indexed_bytes": 170792181,
+        "decoded_bytes": 1153305,
+        "verified_tracks": 0
+      },
+      "client": {
+        "clips": 9949,
+        "decoded": 123,
+        "indexed_bytes": 176680534,
+        "decoded_bytes": 3680102,
+        "verified_tracks": 0
+      }
+    },
+    {
+      "l01_escape": {
+        "clips": 9904,
+        "decoded": 38,
+        "indexed_bytes": 173779588,
+        "decoded_bytes": 436263,
+        "verified_tracks": 0
+      },
+      "l05_bar": {
+        "clips": 9630,
+        "decoded": 43,
+        "indexed_bytes": 170792181,
+        "decoded_bytes": 1267601,
+        "verified_tracks": 0
+      },
+      "client": {
+        "clips": 9949,
+        "decoded": 117,
+        "indexed_bytes": 176680534,
+        "decoded_bytes": 4101369,
+        "verified_tracks": 0
+      }
+    },
+    {
+      "l01_escape": {
+        "clips": 9904,
+        "decoded": 38,
+        "indexed_bytes": 173779588,
+        "decoded_bytes": 436263,
+        "verified_tracks": 0
+      },
+      "l05_bar": {
+        "clips": 9630,
+        "decoded": 41,
+        "indexed_bytes": 170792181,
+        "decoded_bytes": 1009959,
+        "verified_tracks": 0
+      },
+      "client": {
+        "clips": 9949,
+        "decoded": 112,
+        "indexed_bytes": 176680534,
+        "decoded_bytes": 3451687,
+        "verified_tracks": 0
+      }
+    }
+  ]
+}

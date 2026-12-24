@@ -1,0 +1,351 @@
+{
+  "stock": [
+    {
+      "l01_escape": {
+        "faces": 2949353,
+        "nodes": 2949352,
+        "direct": 0,
+        "build_us": 1220206,
+        "verified": 0
+      },
+      "l05_bar": {
+        "faces": 1951950,
+        "nodes": 1951949,
+        "direct": 0,
+        "build_us": 802727,
+        "verified": 0
+      },
+      "client": [
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 0,
+          "build_us": 1219903,
+          "verified": 0
+        },
+        {
+          "faces": 1951950,
+          "nodes": 1951949,
+          "direct": 0,
+          "build_us": 802182,
+          "verified": 0
+        },
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 0,
+          "build_us": 1215118,
+          "verified": 0
+        }
+      ],
+      "peaks": {
+        "l01_escape": {
+          "server": 1421.7,
+          "client": 1428.13
+        },
+        "l05_bar": {
+          "server": 1193.88,
+          "client": 1428.13
+        }
+      }
+    },
+    {
+      "l01_escape": {
+        "faces": 2949353,
+        "nodes": 2949352,
+        "direct": 0,
+        "build_us": 1219378,
+        "verified": 0
+      },
+      "l05_bar": {
+        "faces": 1951950,
+        "nodes": 1951949,
+        "direct": 0,
+        "build_us": 813484,
+        "verified": 0
+      },
+      "client": [
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 0,
+          "build_us": 1217536,
+          "verified": 0
+        },
+        {
+          "faces": 1951950,
+          "nodes": 1951949,
+          "direct": 0,
+          "build_us": 807192,
+          "verified": 0
+        },
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 0,
+          "build_us": 1215991,
+          "verified": 0
+        }
+      ],
+      "peaks": {
+        "l01_escape": {
+          "server": 1429.16,
+          "client": 1430.23
+        },
+        "l05_bar": {
+          "server": 1198.73,
+          "client": 1430.23
+        }
+      }
+    },
+    {
+      "l01_escape": {
+        "faces": 2949353,
+        "nodes": 2949352,
+        "direct": 0,
+        "build_us": 1225091,
+        "verified": 0
+      },
+      "l05_bar": {
+        "faces": 1951950,
+        "nodes": 1951949,
+        "direct": 0,
+        "build_us": 816958,
+        "verified": 0
+      },
+      "client": [
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 0,
+          "build_us": 1215025,
+          "verified": 0
+        },
+        {
+          "faces": 1951950,
+          "nodes": 1951949,
+          "direct": 0,
+          "build_us": 805543,
+          "verified": 0
+        },
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 0,
+          "build_us": 1220698,
+          "verified": 0
+        }
+      ],
+      "peaks": {
+        "l01_escape": {
+          "server": 1428.32,
+          "client": 1430.3
+        },
+        "l05_bar": {
+          "server": 1197.05,
+          "client": 1430.3
+        }
+      }
+    }
+  ],
+  "direct": [
+    {
+      "l01_escape": {
+        "faces": 2949353,
+        "nodes": 2949352,
+        "direct": 1,
+        "build_us": 471283,
+        "verified": 0
+      },
+      "l05_bar": {
+        "faces": 1951950,
+        "nodes": 1951949,
+        "direct": 1,
+        "build_us": 316798,
+        "verified": 0
+      },
+      "client": [
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 1,
+          "build_us": 471914,
+          "verified": 0
+        },
+        {
+          "faces": 1951950,
+          "nodes": 1951949,
+          "direct": 1,
+          "build_us": 351749,
+          "verified": 0
+        },
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 1,
+          "build_us": 472165,
+          "verified": 0
+        }
+      ],
+      "peaks": {
+        "l01_escape": {
+          "server": 1254.51,
+          "client": 1146.5
+        },
+        "l05_bar": {
+          "server": 1166.27,
+          "client": 1167.61
+        }
+      }
+    },
+    {
+      "l01_escape": {
+        "faces": 2949353,
+        "nodes": 2949352,
+        "direct": 1,
+        "build_us": 469243,
+        "verified": 0
+      },
+      "l05_bar": {
+        "faces": 1951950,
+        "nodes": 1951949,
+        "direct": 1,
+        "build_us": 313873,
+        "verified": 0
+      },
+      "client": [
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 1,
+          "build_us": 473334,
+          "verified": 0
+        },
+        {
+          "faces": 1951950,
+          "nodes": 1951949,
+          "direct": 1,
+          "build_us": 308308,
+          "verified": 0
+        },
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 1,
+          "build_us": 472568,
+          "verified": 0
+        }
+      ],
+      "peaks": {
+        "l01_escape": {
+          "server": 1251.32,
+          "client": 1139.12
+        },
+        "l05_bar": {
+          "server": 1169.73,
+          "client": 1159.7
+        }
+      }
+    },
+    {
+      "l01_escape": {
+        "faces": 2949353,
+        "nodes": 2949352,
+        "direct": 1,
+        "build_us": 471259,
+        "verified": 0
+      },
+      "l05_bar": {
+        "faces": 1951950,
+        "nodes": 1951949,
+        "direct": 1,
+        "build_us": 313268,
+        "verified": 0
+      },
+      "client": [
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 1,
+          "build_us": 470644,
+          "verified": 0
+        },
+        {
+          "faces": 1951950,
+          "nodes": 1951949,
+          "direct": 1,
+          "build_us": 310128,
+          "verified": 0
+        },
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 1,
+          "build_us": 471462,
+          "verified": 0
+        }
+      ],
+      "peaks": {
+        "l01_escape": {
+          "server": 1250.88,
+          "client": 1138.36
+        },
+        "l05_bar": {
+          "server": 1169.07,
+          "client": 1159.55
+        }
+      }
+    }
+  ],
+  "audit": [
+    {
+      "l01_escape": {
+        "faces": 2949353,
+        "nodes": 2949352,
+        "direct": 1,
+        "build_us": 472958,
+        "verified": 2949352
+      },
+      "l05_bar": {
+        "faces": 1951950,
+        "nodes": 1951949,
+        "direct": 1,
+        "build_us": 314631,
+        "verified": 1951949
+      },
+      "client": [
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 1,
+          "build_us": 473692,
+          "verified": 2949352
+        },
+        {
+          "faces": 1951950,
+          "nodes": 1951949,
+          "direct": 1,
+          "build_us": 312861,
+          "verified": 1951949
+        },
+        {
+          "faces": 2949353,
+          "nodes": 2949352,
+          "direct": 1,
+          "build_us": 473232,
+          "verified": 2949352
+        }
+      ],
+      "peaks": {
+        "l01_escape": {
+          "server": 1613.32,
+          "client": 1599.53
+        },
+        "l05_bar": {
+          "server": 1341.31,
+          "client": 1599.53
+        }
+      }
+    }
+  ]
+}

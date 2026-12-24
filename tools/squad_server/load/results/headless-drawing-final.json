@@ -1,0 +1,213 @@
+{
+  "drawing_client_textures": [
+    52
+  ],
+  "measurements": {
+    "l01_escape": {
+      "server": {
+        "private_mib": {
+          "median": 1163.31,
+          "runs": [
+            1163.31
+          ]
+        },
+        "working_mib": {
+          "median": 1247.95,
+          "runs": [
+            1247.95
+          ]
+        },
+        "peak_working_mib": {
+          "median": 1249.45,
+          "runs": [
+            1249.45
+          ]
+        },
+        "starting_to_running_s": {
+          "median": 10.179,
+          "runs": [
+            10.179
+          ]
+        },
+        "handles": {
+          "median": 379,
+          "runs": [
+            379
+          ]
+        },
+        "modules": {
+          "graphics": [
+            0
+          ],
+          "input": [
+            0
+          ],
+          "mixer": [
+            0
+          ],
+          "services": [
+            0
+          ]
+        }
+      },
+      "client": {
+        "private_mib": {
+          "median": 13712.98,
+          "runs": [
+            13712.98
+          ]
+        },
+        "working_mib": {
+          "median": 2266.1,
+          "runs": [
+            2266.1
+          ]
+        },
+        "peak_working_mib": {
+          "median": 2526.92,
+          "runs": [
+            2526.92
+          ]
+        },
+        "launch_to_answer_s": {
+          "median": 26.099,
+          "runs": [
+            26.099
+          ]
+        },
+        "approved_to_live_s": {
+          "median": 8.913,
+          "runs": [
+            8.913
+          ]
+        },
+        "request_to_answer_s": {
+          "median": 9.355,
+          "runs": [
+            9.355
+          ]
+        },
+        "handles": {
+          "median": 2146,
+          "runs": [
+            2146
+          ]
+        },
+        "modules": {
+          "graphics": [
+            15
+          ],
+          "input": [
+            1
+          ],
+          "mixer": [
+            0
+          ],
+          "services": [
+            3
+          ]
+        }
+      }
+    },
+    "l05_bar": {
+      "server": {
+        "private_mib": {
+          "median": 1096.31,
+          "runs": [
+            1096.31
+          ]
+        },
+        "working_mib": {
+          "median": 1167.39,
+          "runs": [
+            1167.39
+          ]
+        },
+        "peak_working_mib": {
+          "median": 1170.44,
+          "runs": [
+            1170.44
+          ]
+        },
+        "starting_to_running_s": {
+          "median": 10.37,
+          "runs": [
+            10.37
+          ]
+        },
+        "handles": {
+          "median": 379,
+          "runs": [
+            379
+          ]
+        },
+        "modules": {
+          "graphics": [
+            0
+          ],
+          "input": [
+            0
+          ],
+          "mixer": [
+            0
+          ],
+          "services": [
+            0
+          ]
+        }
+      },
+      "client": {
+        "private_mib": {
+          "median": 14323.62,
+          "runs": [
+            14323.62
+          ]
+        },
+        "working_mib": {
+          "median": 2196.52,
+          "runs": [
+            2196.52
+          ]
+        },
+        "peak_working_mib": {
+          "median": 2526.92,
+          "runs": [
+            2526.92
+          ]
+        },
+        "approved_to_live_s": {
+          "median": 10.672,
+          "runs": [
+            10.672
+          ]
+        },
+        "request_to_answer_s": {
+          "median": 21.492,
+          "runs": [
+            21.492
+          ]
+        },
+        "handles": {
+          "median": 2135,
+          "runs": [
+            2135
+          ]
+        },
+        "modules": {
+          "graphics": [
+            15
+          ],
+          "input": [
+            1
+          ],
+          "mixer": [
+            0
+          ],
+          "services": [
+            3
+          ]
+        }
+      }
+    }
+  }
+}

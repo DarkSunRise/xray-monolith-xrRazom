@@ -1,0 +1,113 @@
+{
+  "archive": {
+    "mods": {
+      "files": 34370,
+      "models": 10106,
+      "windows": 2781,
+      "shifted": 2781,
+      "triangles": 7687857,
+      "index_bytes": 283921182,
+      "window_bytes": 7965656,
+      "changed": 880,
+      "smaller": 291886838
+    },
+    "stock": {
+      "files": 22241,
+      "models": 3519,
+      "windows": 2063,
+      "shifted": 2063,
+      "triangles": 4436022,
+      "index_bytes": 169136544,
+      "window_bytes": 5943664,
+      "changed": 882,
+      "smaller": 175080208
+    }
+  },
+  "full": {
+    "l01_escape": {
+      "progressive_indices": 1610097,
+      "collision_indices": 268158,
+      "verified_triangles": 89386
+    },
+    "l05_bar": {
+      "progressive_indices": 1894119,
+      "collision_indices": 304785,
+      "verified_triangles": 101595
+    },
+    "client": {
+      "progressive_indices": 2788134,
+      "collision_indices": 458190,
+      "verified_triangles": 152730
+    }
+  },
+  "reduced": {
+    "l01_escape": {
+      "progressive_indices": 283356,
+      "collision_indices": 283356,
+      "verified_triangles": 94452
+    },
+    "l05_bar": {
+      "progressive_indices": 302427,
+      "collision_indices": 302427,
+      "verified_triangles": 100809
+    },
+    "client": {
+      "progressive_indices": 486876,
+      "collision_indices": 486876,
+      "verified_triangles": 162292
+    }
+  },
+  "samples": [
+    {
+      "l01_escape": {
+        "progressive_indices": 1610097,
+        "collision_indices": 268158,
+        "verified_triangles": 0
+      },
+      "l05_bar": {
+        "progressive_indices": 1783041,
+        "collision_indices": 288567,
+        "verified_triangles": 0
+      },
+      "client": {
+        "progressive_indices": 2785053,
+        "collision_indices": 457818,
+        "verified_triangles": 0
+      }
+    },
+    {
+      "l01_escape": {
+        "progressive_indices": 1717680,
+        "collision_indices": 283356,
+        "verified_triangles": 0
+      },
+      "l05_bar": {
+        "progressive_indices": 1878576,
+        "collision_indices": 302067,
+        "verified_triangles": 0
+      },
+      "client": {
+        "progressive_indices": 2892636,
+        "collision_indices": 473016,
+        "verified_triangles": 0
+      }
+    },
+    {
+      "l01_escape": {
+        "progressive_indices": 1700751,
+        "collision_indices": 282018,
+        "verified_triangles": 0
+      },
+      "l05_bar": {
+        "progressive_indices": 2001702,
+        "collision_indices": 319983,
+        "verified_triangles": 0
+      },
+      "client": {
+        "progressive_indices": 2986371,
+        "collision_indices": 487248,
+        "verified_triangles": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,361 @@
+{
+  "retain": [
+    {
+      "trips": [],
+      "shared_blocks_bytes": [
+        29994847,
+        47753492,
+        65867644
+      ],
+      "unreferenced_bytes": [
+        0,
+        65500,
+        1080
+      ],
+      "model_us": [
+        155060,
+        304767,
+        494384
+      ],
+      "models": [
+        225,
+        334,
+        485
+      ]
+    },
+    {
+      "trips": [],
+      "shared_blocks_bytes": [
+        29994847,
+        47573093,
+        69341993
+      ],
+      "unreferenced_bytes": [
+        0,
+        65500,
+        1080
+      ],
+      "model_us": [
+        153980,
+        295224,
+        515445
+      ],
+      "models": [
+        225,
+        331,
+        488
+      ]
+    },
+    {
+      "trips": [],
+      "shared_blocks_bytes": [
+        30054419,
+        47430932,
+        65702584
+      ],
+      "unreferenced_bytes": [
+        0,
+        65500,
+        1080
+      ],
+      "model_us": [
+        157768,
+        304818,
+        506665
+      ],
+      "models": [
+        225,
+        333,
+        488
+      ]
+    }
+  ],
+  "bases": [
+    {
+      "trips": [],
+      "shared_blocks_bytes": [
+        30014955,
+        48036979,
+        67257327
+      ],
+      "unreferenced_bytes": [
+        0,
+        14436382,
+        29457704
+      ],
+      "model_us": [
+        165732,
+        347805,
+        624791
+      ],
+      "models": [
+        225,
+        404,
+        762
+      ]
+    },
+    {
+      "trips": [],
+      "shared_blocks_bytes": [
+        30054419,
+        47205293,
+        67135527
+      ],
+      "unreferenced_bytes": [
+        0,
+        14207496,
+        29951434
+      ],
+      "model_us": [
+        163984,
+        338497,
+        619524
+      ],
+      "models": [
+        225,
+        401,
+        757
+      ]
+    },
+    {
+      "trips": [],
+      "shared_blocks_bytes": [
+        29994847,
+        47342102,
+        68618334
+      ],
+      "unreferenced_bytes": [
+        0,
+        14446478,
+        31450764
+      ],
+      "model_us": [
+        158770,
+        333489,
+        613348
+      ],
+      "models": [
+        225,
+        403,
+        758
+      ]
+    }
+  ],
+  "sweep": [
+    {
+      "trips": [
+        {
+          "unloaded_shared_bytes": 17442530,
+          "sweep_us": 1329
+        },
+        {
+          "unloaded_shared_bytes": 23456076,
+          "sweep_us": 3864
+        }
+      ],
+      "shared_blocks_bytes": [
+        30010655,
+        33389500,
+        37507946
+      ],
+      "unreferenced_bytes": [
+        0,
+        0,
+        0
+      ],
+      "model_us": [
+        161540,
+        333266,
+        613902
+      ],
+      "models": [
+        225,
+        404,
+        761
+      ]
+    },
+    {
+      "trips": [
+        {
+          "unloaded_shared_bytes": 17137242,
+          "sweep_us": 1428
+        },
+        {
+          "unloaded_shared_bytes": 22355616,
+          "sweep_us": 3786
+        }
+      ],
+      "shared_blocks_bytes": [
+        29994847,
+        33158008,
+        37244346
+      ],
+      "unreferenced_bytes": [
+        0,
+        0,
+        0
+      ],
+      "model_us": [
+        157720,
+        339829,
+        612722
+      ],
+      "models": [
+        225,
+        403,
+        758
+      ]
+    },
+    {
+      "trips": [
+        {
+          "unloaded_shared_bytes": 16734488,
+          "sweep_us": 1301
+        },
+        {
+          "unloaded_shared_bytes": 22488650,
+          "sweep_us": 3963
+        }
+      ],
+      "shared_blocks_bytes": [
+        30010655,
+        32996009,
+        37134814
+      ],
+      "unreferenced_bytes": [
+        0,
+        0,
+        0
+      ],
+      "model_us": [
+        159627,
+        329313,
+        602511
+      ],
+      "models": [
+        225,
+        401,
+        758
+      ]
+    }
+  ],
+  "audit": [
+    {
+      "trips": [
+        {
+          "unloaded_shared_bytes": 20590248,
+          "sweep_us": 4184
+        },
+        {
+          "unloaded_shared_bytes": 26400318,
+          "sweep_us": 8000
+        }
+      ],
+      "checks": {
+        "l01_escape": {
+          "faces": {
+            "progressive_indices": 1682373,
+            "collision_indices": 281070,
+            "verified_triangles": 93690
+          },
+          "motions": {
+            "clips": 9904,
+            "decoded": 9904,
+            "indexed_bytes": 173779588,
+            "decoded_bytes": 173779588,
+            "verified_tracks": 432566
+          },
+          "cform": [
+            {
+              "faces": 2949353,
+              "nodes": 2949352,
+              "direct": 1,
+              "build_us": 482094,
+              "verified": 2949352
+            }
+          ]
+        },
+        "l05_bar": {
+          "faces": {
+            "progressive_indices": 1873695,
+            "collision_indices": 302427,
+            "verified_triangles": 100809
+          },
+          "motions": {
+            "clips": 9630,
+            "decoded": 9630,
+            "indexed_bytes": 170792181,
+            "decoded_bytes": 170792181,
+            "verified_tracks": 420070
+          },
+          "cform": [
+            {
+              "faces": 1951950,
+              "nodes": 1951949,
+              "direct": 1,
+              "build_us": 326142,
+              "verified": 1951949
+            }
+          ]
+        },
+        "client": {
+          "faces": {
+            "progressive_indices": 4613634,
+            "collision_indices": 771828,
+            "verified_triangles": 257276
+          },
+          "motions": {
+            "clips": 9949,
+            "decoded": 9949,
+            "indexed_bytes": 176680534,
+            "decoded_bytes": 176680534,
+            "verified_tracks": 435713
+          },
+          "cform": [
+            {
+              "faces": 2949353,
+              "nodes": 2949352,
+              "direct": 1,
+              "build_us": 477113,
+              "verified": 2949352
+            },
+            {
+              "faces": 1951950,
+              "nodes": 1951949,
+              "direct": 1,
+              "build_us": 312881,
+              "verified": 1951949
+            },
+            {
+              "faces": 2949353,
+              "nodes": 2949352,
+              "direct": 1,
+              "build_us": 474497,
+              "verified": 2949352
+            }
+          ]
+        }
+      },
+      "shared_blocks_bytes": [
+        152774603,
+        152594188,
+        156918978
+      ],
+      "unreferenced_bytes": [
+        2216358,
+        1735476,
+        2216358
+      ],
+      "model_us": [
+        385371,
+        589413,
+        894092
+      ],
+      "models": [
+        225,
+        407,
+        765
+      ]
+    }
+  ]
+}

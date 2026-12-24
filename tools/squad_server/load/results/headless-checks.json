@@ -1,0 +1,1442 @@
+{
+  "windowless": {
+    "checks": 24,
+    "elapsed_seconds": 593,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 18,
+          "median": 15.0,
+          "p95": 18.0,
+          "p99": 18.0,
+          "max": 18.0
+        },
+        "main_menu_wall": {
+          "n": 18,
+          "median": 1.74,
+          "p95": 2.093,
+          "p99": 2.093,
+          "max": 2.093
+        },
+        "load_to_ready": {
+          "n": 18,
+          "median": 7.92,
+          "p95": 9.552,
+          "p99": 9.552,
+          "max": 9.552
+        },
+        "precache_wall": {
+          "n": 18,
+          "median": 4.106,
+          "p95": 5.543,
+          "p99": 5.543,
+          "max": 5.543
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.511,
+          "p95": 25.52,
+          "p99": 29.377,
+          "max": 29.377
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 8.249,
+          "p95": 10.476,
+          "p99": 11.533,
+          "max": 11.533
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.3,
+          "p95": 14.775,
+          "p99": 19.399,
+          "max": 19.399
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.252,
+          "p95": 3.028,
+          "p99": 4.501,
+          "max": 4.501
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.583,
+          "p95": 4.153,
+          "p99": 4.369,
+          "max": 4.369
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.554,
+          "p95": 2.823,
+          "p99": 2.929,
+          "max": 2.929
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.709,
+          "p95": 1.181,
+          "p99": 1.373,
+          "max": 1.373
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.181,
+          "p95": 2.518,
+          "p99": 2.574,
+          "max": 2.574
+        }
+      }
+    }
+  },
+  "silent_ui": {
+    "checks": 24,
+    "elapsed_seconds": 579,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 18,
+          "median": 14.0,
+          "p95": 15.0,
+          "p99": 15.0,
+          "max": 15.0
+        },
+        "main_menu_wall": {
+          "n": 18,
+          "median": 1.569,
+          "p95": 1.669,
+          "p99": 1.669,
+          "max": 1.669
+        },
+        "load_to_ready": {
+          "n": 18,
+          "median": 7.353,
+          "p95": 8.096,
+          "p99": 8.096,
+          "max": 8.096
+        },
+        "precache_wall": {
+          "n": 18,
+          "median": 3.843,
+          "p95": 5.028,
+          "p99": 5.028,
+          "max": 5.028
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.115,
+          "p95": 24.872,
+          "p99": 25.832,
+          "max": 25.832
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 8.003,
+          "p95": 10.089,
+          "p99": 11.731,
+          "max": 11.731
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.35,
+          "p95": 14.6,
+          "p99": 15.974,
+          "max": 15.974
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.127,
+          "p95": 2.977,
+          "p99": 4.877,
+          "max": 4.877
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.446,
+          "p95": 3.695,
+          "p99": 4.142,
+          "max": 4.142
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.468,
+          "p95": 2.65,
+          "p99": 2.932,
+          "max": 2.932
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.682,
+          "p95": 1.259,
+          "p99": 1.381,
+          "max": 1.381
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.098,
+          "p95": 2.405,
+          "p99": 2.421,
+          "max": 2.421
+        }
+      }
+    }
+  },
+  "null_renderer": {
+    "checks": 24,
+    "elapsed_seconds": 583,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 18,
+          "median": 14.0,
+          "p95": 16.0,
+          "p99": 16.0,
+          "max": 16.0
+        },
+        "main_menu_wall": {
+          "n": 18,
+          "median": 1.571,
+          "p95": 1.628,
+          "p99": 1.628,
+          "max": 1.628
+        },
+        "load_to_ready": {
+          "n": 18,
+          "median": 7.535,
+          "p95": 8.501,
+          "p99": 8.501,
+          "max": 8.501
+        },
+        "precache_wall": {
+          "n": 18,
+          "median": 3.963,
+          "p95": 5.13,
+          "p99": 5.13,
+          "max": 5.13
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.321,
+          "p95": 25.727,
+          "p99": 25.864,
+          "max": 25.864
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.871,
+          "p95": 10.218,
+          "p99": 11.155,
+          "max": 11.155
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.326,
+          "p95": 15.074,
+          "p99": 16.4,
+          "max": 16.4
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.252,
+          "p95": 3.102,
+          "p99": 4.652,
+          "max": 4.652
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.416,
+          "p95": 3.694,
+          "p99": 4.333,
+          "max": 4.333
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.437,
+          "p95": 2.714,
+          "p99": 2.873,
+          "max": 2.873
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.72,
+          "p95": 1.295,
+          "p99": 1.38,
+          "max": 1.38
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.152,
+          "p95": 2.466,
+          "p99": 2.571,
+          "max": 2.571
+        }
+      }
+    }
+  },
+  "cpu_data": {
+    "checks": 24,
+    "elapsed_seconds": 562,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 19,
+          "median": 12.0,
+          "p95": 13.0,
+          "p99": 13.0,
+          "max": 13.0
+        },
+        "main_menu_wall": {
+          "n": 19,
+          "median": 1.54,
+          "p95": 1.646,
+          "p99": 1.646,
+          "max": 1.646
+        },
+        "load_to_ready": {
+          "n": 19,
+          "median": 7.163,
+          "p95": 8.036,
+          "p99": 8.036,
+          "max": 8.036
+        },
+        "precache_wall": {
+          "n": 19,
+          "median": 3.83,
+          "p95": 4.834,
+          "p99": 4.834,
+          "max": 4.834
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.179,
+          "p95": 23.338,
+          "p99": 27.335,
+          "max": 27.335
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.732,
+          "p95": 9.888,
+          "p99": 10.046,
+          "max": 10.046
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.35,
+          "p95": 13.625,
+          "p99": 17.299,
+          "max": 17.299
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.185,
+          "p95": 3.028,
+          "p99": 3.202,
+          "max": 3.202
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.348,
+          "p95": 3.512,
+          "p99": 4.025,
+          "max": 4.025
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.42,
+          "p95": 2.665,
+          "p99": 2.753,
+          "max": 2.753
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.725,
+          "p95": 1.173,
+          "p99": 1.332,
+          "max": 1.332
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.059,
+          "p95": 2.412,
+          "p99": 2.416,
+          "max": 2.416
+        }
+      }
+    }
+  },
+  "memory": {
+    "checks": 24,
+    "elapsed_seconds": 567,
+    "incomplete": 0,
+    "preloads": 9,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 18,
+          "median": 13.0,
+          "p95": 15.0,
+          "p99": 15.0,
+          "max": 15.0
+        },
+        "main_menu_wall": {
+          "n": 18,
+          "median": 1.769,
+          "p95": 1.918,
+          "p99": 1.918,
+          "max": 1.918
+        },
+        "load_to_ready": {
+          "n": 18,
+          "median": 7.114,
+          "p95": 8.56,
+          "p99": 8.56,
+          "max": 8.56
+        },
+        "precache_wall": {
+          "n": 18,
+          "median": 3.47,
+          "p95": 4.727,
+          "p99": 4.727,
+          "max": 4.727
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.14,
+          "p95": 23.746,
+          "p99": 25.762,
+          "max": 25.762
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.615,
+          "p95": 9.823,
+          "p99": 11.574,
+          "max": 11.574
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.301,
+          "p95": 14.574,
+          "p99": 15.324,
+          "max": 15.324
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 0.877,
+          "p95": 3.003,
+          "p99": 4.927,
+          "max": 4.927
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.393,
+          "p95": 3.666,
+          "p99": 3.992,
+          "max": 3.992
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.402,
+          "p95": 2.704,
+          "p99": 2.835,
+          "max": 2.835
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.734,
+          "p95": 1.177,
+          "p99": 1.341,
+          "max": 1.341
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.196,
+          "p95": 2.464,
+          "p99": 2.614,
+          "max": 2.614
+        }
+      }
+    }
+  },
+  "dialogs": {
+    "checks": 24,
+    "elapsed_seconds": 563,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 18,
+          "median": 11.5,
+          "p95": 13.0,
+          "p99": 13.0,
+          "max": 13.0
+        },
+        "main_menu_wall": {
+          "n": 18,
+          "median": 1.443,
+          "p95": 1.559,
+          "p99": 1.559,
+          "max": 1.559
+        },
+        "load_to_ready": {
+          "n": 18,
+          "median": 6.724,
+          "p95": 7.766,
+          "p99": 7.766,
+          "max": 7.766
+        },
+        "precache_wall": {
+          "n": 18,
+          "median": 3.39,
+          "p95": 4.331,
+          "p99": 4.331,
+          "max": 4.331
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.335,
+          "p95": 22.296,
+          "p99": 23.636,
+          "max": 23.636
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 8.1,
+          "p95": 10.066,
+          "p99": 11.177,
+          "max": 11.177
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.375,
+          "p95": 12.175,
+          "p99": 14.025,
+          "max": 14.025
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.227,
+          "p95": 3.103,
+          "p99": 4.527,
+          "max": 4.527
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.436,
+          "p95": 3.841,
+          "p99": 4.087,
+          "max": 4.087
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.375,
+          "p95": 2.697,
+          "p99": 2.834,
+          "max": 2.834
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.724,
+          "p95": 1.171,
+          "p99": 1.217,
+          "max": 1.217
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.148,
+          "p95": 2.453,
+          "p99": 2.524,
+          "max": 2.524
+        }
+      }
+    }
+  },
+  "final": {
+    "checks": 24,
+    "elapsed_seconds": 564,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 19,
+          "median": 13.0,
+          "p95": 15.0,
+          "p99": 15.0,
+          "max": 15.0
+        },
+        "main_menu_wall": {
+          "n": 19,
+          "median": 1.68,
+          "p95": 1.832,
+          "p99": 1.832,
+          "max": 1.832
+        },
+        "load_to_ready": {
+          "n": 19,
+          "median": 6.834,
+          "p95": 8.42,
+          "p99": 8.42,
+          "max": 8.42
+        },
+        "precache_wall": {
+          "n": 19,
+          "median": 3.404,
+          "p95": 4.442,
+          "p99": 4.442,
+          "max": 4.442
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.216,
+          "p95": 24.165,
+          "p99": 40.017,
+          "max": 40.017
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.817,
+          "p95": 9.802,
+          "p99": 37.318,
+          "max": 37.318
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.375,
+          "p95": 12.275,
+          "p99": 15.05,
+          "max": 15.05
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.086,
+          "p95": 2.852,
+          "p99": 30.72,
+          "max": 30.72
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.432,
+          "p95": 3.838,
+          "p99": 4.058,
+          "max": 4.058
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.315,
+          "p95": 2.708,
+          "p99": 2.832,
+          "max": 2.832
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.823,
+          "p95": 1.162,
+          "p99": 1.259,
+          "max": 1.259
+        },
+        "precache_wall": {
+          "n": 59,
+          "median": 2.084,
+          "p95": 2.426,
+          "p99": 2.53,
+          "max": 2.53
+        }
+      }
+    }
+  },
+  "compact": {
+    "checks": 24,
+    "elapsed_seconds": 564,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 19,
+          "median": 12.0,
+          "p95": 14.0,
+          "p99": 14.0,
+          "max": 14.0
+        },
+        "main_menu_wall": {
+          "n": 19,
+          "median": 1.719,
+          "p95": 1.878,
+          "p99": 1.878,
+          "max": 1.878
+        },
+        "load_to_ready": {
+          "n": 19,
+          "median": 6.841,
+          "p95": 8.045,
+          "p99": 8.045,
+          "max": 8.045
+        },
+        "precache_wall": {
+          "n": 19,
+          "median": 3.238,
+          "p95": 4.192,
+          "p99": 4.192,
+          "max": 4.192
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.094,
+          "p95": 24.093,
+          "p99": 25.512,
+          "max": 25.512
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.747,
+          "p95": 9.791,
+          "p99": 10.81,
+          "max": 10.81
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.25,
+          "p95": 14.025,
+          "p99": 15.35,
+          "max": 15.35
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.078,
+          "p95": 3.002,
+          "p99": 4.252,
+          "max": 4.252
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.427,
+          "p95": 4.055,
+          "p99": 4.163,
+          "max": 4.163
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.343,
+          "p95": 2.676,
+          "p99": 2.847,
+          "max": 2.847
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.759,
+          "p95": 1.226,
+          "p99": 1.39,
+          "max": 1.39
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.107,
+          "p95": 2.425,
+          "p99": 2.487,
+          "max": 2.487
+        }
+      }
+    }
+  },
+  "base": {
+    "checks": 24,
+    "elapsed_seconds": 561,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 19,
+          "median": 12.0,
+          "p95": 14.0,
+          "p99": 14.0,
+          "max": 14.0
+        },
+        "main_menu_wall": {
+          "n": 19,
+          "median": 1.66,
+          "p95": 1.843,
+          "p99": 1.843,
+          "max": 1.843
+        },
+        "load_to_ready": {
+          "n": 19,
+          "median": 6.644,
+          "p95": 8.078,
+          "p99": 8.078,
+          "max": 8.078
+        },
+        "precache_wall": {
+          "n": 19,
+          "median": 3.239,
+          "p95": 4.195,
+          "p99": 4.195,
+          "max": 4.195
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.272,
+          "p95": 23.812,
+          "p99": 24.292,
+          "max": 24.292
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.685,
+          "p95": 10.126,
+          "p99": 11.182,
+          "max": 11.182
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.349,
+          "p95": 13.075,
+          "p99": 14.575,
+          "max": 14.575
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.052,
+          "p95": 3.127,
+          "p99": 4.577,
+          "max": 4.577
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.464,
+          "p95": 3.747,
+          "p99": 4.142,
+          "max": 4.142
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.299,
+          "p95": 2.77,
+          "p99": 2.804,
+          "max": 2.804
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.762,
+          "p95": 1.232,
+          "p99": 1.306,
+          "max": 1.306
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.045,
+          "p95": 2.447,
+          "p99": 2.537,
+          "max": 2.537
+        }
+      }
+    }
+  },
+  "overrides": {
+    "checks": 24,
+    "elapsed_seconds": 574,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 19,
+          "median": 11.0,
+          "p95": 12.0,
+          "p99": 12.0,
+          "max": 12.0
+        },
+        "main_menu_wall": {
+          "n": 19,
+          "median": 1.397,
+          "p95": 1.513,
+          "p99": 1.513,
+          "max": 1.513
+        },
+        "load_to_ready": {
+          "n": 19,
+          "median": 6.34,
+          "p95": 7.25,
+          "p99": 7.25,
+          "max": 7.25
+        },
+        "precache_wall": {
+          "n": 19,
+          "median": 2.998,
+          "p95": 4.075,
+          "p99": 4.075,
+          "max": 4.075
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.101,
+          "p95": 22.019,
+          "p99": 22.936,
+          "max": 22.936
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.829,
+          "p95": 9.702,
+          "p99": 11.234,
+          "max": 11.234
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.399,
+          "p95": 12.1,
+          "p99": 12.799,
+          "max": 12.799
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.102,
+          "p95": 2.902,
+          "p99": 4.627,
+          "max": 4.627
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.379,
+          "p95": 3.597,
+          "p99": 4.031,
+          "max": 4.031
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.378,
+          "p95": 2.661,
+          "p99": 2.852,
+          "max": 2.852
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.736,
+          "p95": 1.197,
+          "p99": 1.334,
+          "max": 1.334
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.095,
+          "p95": 2.397,
+          "p99": 2.405,
+          "max": 2.405
+        }
+      }
+    }
+  },
+  "motions": {
+    "checks": 24,
+    "elapsed_seconds": 550,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 19,
+          "median": 11.0,
+          "p95": 12.0,
+          "p99": 12.0,
+          "max": 12.0
+        },
+        "main_menu_wall": {
+          "n": 19,
+          "median": 1.386,
+          "p95": 1.539,
+          "p99": 1.539,
+          "max": 1.539
+        },
+        "load_to_ready": {
+          "n": 19,
+          "median": 6.575,
+          "p95": 7.422,
+          "p99": 7.422,
+          "max": 7.422
+        },
+        "precache_wall": {
+          "n": 19,
+          "median": 3.424,
+          "p95": 4.267,
+          "p99": 4.267,
+          "max": 4.267
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.145,
+          "p95": 22.85,
+          "p99": 24.921,
+          "max": 24.921
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.699,
+          "p95": 9.873,
+          "p99": 10.724,
+          "max": 10.724
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.349,
+          "p95": 12.9,
+          "p99": 14.5,
+          "max": 14.5
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 0.903,
+          "p95": 3.051,
+          "p99": 4.303,
+          "max": 4.303
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.388,
+          "p95": 3.59,
+          "p99": 4.083,
+          "max": 4.083
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.32,
+          "p95": 2.656,
+          "p99": 2.765,
+          "max": 2.765
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.726,
+          "p95": 1.186,
+          "p99": 1.332,
+          "max": 1.332
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.154,
+          "p95": 2.416,
+          "p99": 2.449,
+          "max": 2.449
+        }
+      }
+    }
+  },
+  "readers": {
+    "checks": 24,
+    "elapsed_seconds": 562,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 19,
+          "median": 11.0,
+          "p95": 12.0,
+          "p99": 12.0,
+          "max": 12.0
+        },
+        "main_menu_wall": {
+          "n": 19,
+          "median": 1.452,
+          "p95": 1.628,
+          "p99": 1.628,
+          "max": 1.628
+        },
+        "load_to_ready": {
+          "n": 19,
+          "median": 6.686,
+          "p95": 7.551,
+          "p99": 7.551,
+          "max": 7.551
+        },
+        "precache_wall": {
+          "n": 19,
+          "median": 3.442,
+          "p95": 4.073,
+          "p99": 4.073,
+          "max": 4.073
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.234,
+          "p95": 23.269,
+          "p99": 24.021,
+          "max": 24.021
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.874,
+          "p95": 9.895,
+          "p99": 11.941,
+          "max": 11.941
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.324,
+          "p95": 13.449,
+          "p99": 14.0,
+          "max": 14.0
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.035,
+          "p95": 2.977,
+          "p99": 5.227,
+          "max": 5.227
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.441,
+          "p95": 3.827,
+          "p99": 4.092,
+          "max": 4.092
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.395,
+          "p95": 2.714,
+          "p99": 2.834,
+          "max": 2.834
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.735,
+          "p95": 1.221,
+          "p99": 1.336,
+          "max": 1.336
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 2.159,
+          "p95": 2.482,
+          "p99": 2.5,
+          "max": 2.5
+        }
+      }
+    }
+  },
+  "tree": {
+    "checks": 24,
+    "elapsed_seconds": 548,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 19,
+          "median": 11.0,
+          "p95": 12.0,
+          "p99": 12.0,
+          "max": 12.0
+        },
+        "main_menu_wall": {
+          "n": 19,
+          "median": 1.409,
+          "p95": 1.55,
+          "p99": 1.55,
+          "max": 1.55
+        },
+        "load_to_ready": {
+          "n": 19,
+          "median": 6.19,
+          "p95": 7.392,
+          "p99": 7.392,
+          "max": 7.392
+        },
+        "precache_wall": {
+          "n": 19,
+          "median": 3.055,
+          "p95": 4.035,
+          "p99": 4.035,
+          "max": 4.035
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 8.754,
+          "p95": 21.785,
+          "p99": 26.391,
+          "max": 26.391
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.096,
+          "p95": 9.207,
+          "p99": 10.566,
+          "max": 10.566
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.349,
+          "p95": 12.5,
+          "p99": 16.449,
+          "max": 16.449
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.136,
+          "p95": 3.052,
+          "p99": 4.627,
+          "max": 4.627
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.371,
+          "p95": 3.597,
+          "p99": 3.673,
+          "max": 3.673
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 1.76,
+          "p95": 2.081,
+          "p99": 2.168,
+          "max": 2.168
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.735,
+          "p95": 1.062,
+          "p99": 1.209,
+          "max": 1.209
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 1.516,
+          "p95": 1.785,
+          "p99": 1.794,
+          "max": 1.794
+        }
+      }
+    }
+  },
+  "sweep_compact": {
+    "checks": 24,
+    "elapsed_seconds": 553,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 19,
+          "median": 11.0,
+          "p95": 12.0,
+          "p99": 12.0,
+          "max": 12.0
+        },
+        "main_menu_wall": {
+          "n": 19,
+          "median": 1.395,
+          "p95": 1.523,
+          "p99": 1.523,
+          "max": 1.523
+        },
+        "load_to_ready": {
+          "n": 19,
+          "median": 6.356,
+          "p95": 7.408,
+          "p99": 7.408,
+          "max": 7.408
+        },
+        "precache_wall": {
+          "n": 19,
+          "median": 2.956,
+          "p95": 4.111,
+          "p99": 4.111,
+          "max": 4.111
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 8.715,
+          "p95": 22.195,
+          "p99": 25.525,
+          "max": 25.525
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.573,
+          "p95": 9.299,
+          "p99": 10.627,
+          "max": 10.627
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.375,
+          "p95": 12.65,
+          "p99": 15.7,
+          "max": 15.7
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.152,
+          "p95": 2.977,
+          "p99": 4.553,
+          "max": 4.553
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.435,
+          "p95": 3.753,
+          "p99": 3.791,
+          "max": 3.791
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 1.959,
+          "p95": 2.138,
+          "p99": 2.254,
+          "max": 2.254
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.777,
+          "p95": 1.234,
+          "p99": 1.299,
+          "max": 1.299
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 1.585,
+          "p95": 1.774,
+          "p99": 1.872,
+          "max": 1.872
+        }
+      }
+    }
+  },
+  "sweep": {
+    "checks": 24,
+    "elapsed_seconds": 551,
+    "incomplete": 0,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 19,
+          "median": 11.0,
+          "p95": 13.0,
+          "p99": 13.0,
+          "max": 13.0
+        },
+        "main_menu_wall": {
+          "n": 19,
+          "median": 1.408,
+          "p95": 1.519,
+          "p99": 1.519,
+          "max": 1.519
+        },
+        "load_to_ready": {
+          "n": 19,
+          "median": 6.338,
+          "p95": 7.766,
+          "p99": 7.766,
+          "max": 7.766
+        },
+        "precache_wall": {
+          "n": 19,
+          "median": 3.115,
+          "p95": 4.282,
+          "p99": 4.282,
+          "max": 4.282
+        }
+      },
+      "client": {
+        "request_to_answer": {
+          "n": 49,
+          "median": 8.649,
+          "p95": 22.622,
+          "p99": 26.736,
+          "max": 26.736
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 7.514,
+          "p95": 9.535,
+          "p99": 10.586,
+          "max": 10.586
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.35,
+          "p95": 13.2,
+          "p99": 16.55,
+          "max": 16.55
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.203,
+          "p95": 3.128,
+          "p99": 4.602,
+          "max": 4.602
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 3.395,
+          "p95": 3.615,
+          "p99": 3.748,
+          "max": 3.748
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 1.96,
+          "p95": 2.182,
+          "p99": 2.351,
+          "max": 2.351
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.65,
+          "p95": 1.086,
+          "p99": 1.361,
+          "max": 1.361
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 1.577,
+          "p95": 1.848,
+          "p99": 1.876,
+          "max": 1.876
+        }
+      }
+    }
+  }
+}

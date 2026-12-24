@@ -1,0 +1,1340 @@
+{
+  "pruned": {
+    "levels": {
+      "l01_escape": {
+        "server": {
+          "private_mib": 1158.92,
+          "working_mib": 1243.68,
+          "peak_working_mib": 1412.61,
+          "handles": 367,
+          "starting_to_running_s": 9.973,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1059.47,
+          "working_mib": 1144.16,
+          "peak_working_mib": 1443.12,
+          "handles": 367,
+          "launch_to_answer_s": 10.282,
+          "optional_modules": 0
+        }
+      },
+      "l02_garbage": {
+        "server": {
+          "private_mib": 1128.14,
+          "working_mib": 1204.99,
+          "peak_working_mib": 1371.8,
+          "handles": 363,
+          "starting_to_running_s": 9.975,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1068.02,
+          "working_mib": 1150.18,
+          "peak_working_mib": 1443.12,
+          "handles": 367,
+          "approved_to_live_s": 9.955,
+          "request_to_answer_s": 20.684,
+          "optional_modules": 0
+        }
+      },
+      "l05_bar": {
+        "server": {
+          "private_mib": 1100.25,
+          "working_mib": 1172.49,
+          "peak_working_mib": 1187.44,
+          "handles": 363,
+          "starting_to_running_s": 9.975,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1061.22,
+          "working_mib": 1137.96,
+          "peak_working_mib": 1443.12,
+          "handles": 367,
+          "approved_to_live_s": 9.136,
+          "request_to_answer_s": 19.674,
+          "optional_modules": 0
+        }
+      },
+      "k00_marsh": {
+        "server": {
+          "private_mib": 1204.99,
+          "working_mib": 1287.66,
+          "peak_working_mib": 1432.97,
+          "handles": 363,
+          "starting_to_running_s": 10.782,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1178.0,
+          "working_mib": 1264.8,
+          "peak_working_mib": 1567.82,
+          "handles": 367,
+          "approved_to_live_s": 9.18,
+          "request_to_answer_s": 20.714,
+          "optional_modules": 0
+        }
+      },
+      "l03_agroprom": {
+        "server": {
+          "private_mib": 1130.88,
+          "working_mib": 1210.57,
+          "peak_working_mib": 1324.85,
+          "handles": 373,
+          "starting_to_running_s": 9.975,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1150.71,
+          "working_mib": 1236.36,
+          "peak_working_mib": 1567.82,
+          "handles": 367,
+          "approved_to_live_s": 9.659,
+          "request_to_answer_s": 20.362,
+          "optional_modules": 0
+        }
+      },
+      "l04_darkvalley": {
+        "server": {
+          "private_mib": 1137.57,
+          "working_mib": 1216.42,
+          "peak_working_mib": 1378.7,
+          "handles": 365,
+          "starting_to_running_s": 10.282,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1189.73,
+          "working_mib": 1275.04,
+          "peak_working_mib": 1570.23,
+          "handles": 367,
+          "approved_to_live_s": 10.036,
+          "request_to_answer_s": 21.243,
+          "optional_modules": 0
+        }
+      },
+      "l06_rostok": {
+        "server": {
+          "private_mib": 992.86,
+          "working_mib": 1061.27,
+          "peak_working_mib": 1111.19,
+          "handles": 363,
+          "starting_to_running_s": 9.677,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1118.91,
+          "working_mib": 1197.97,
+          "peak_working_mib": 1570.23,
+          "handles": 367,
+          "approved_to_live_s": 8.562,
+          "request_to_answer_s": 19.47,
+          "optional_modules": 0
+        }
+      },
+      "l07_military": {
+        "server": {
+          "private_mib": 1146.02,
+          "working_mib": 1225.83,
+          "peak_working_mib": 1396.3,
+          "handles": 367,
+          "starting_to_running_s": 10.488,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1246.25,
+          "working_mib": 1332.84,
+          "peak_working_mib": 1615.27,
+          "handles": 367,
+          "approved_to_live_s": 10.198,
+          "request_to_answer_s": 21.344,
+          "optional_modules": 0
+        }
+      },
+      "l08_yantar": {
+        "server": {
+          "private_mib": 1061.77,
+          "working_mib": 1133.48,
+          "peak_working_mib": 1191.27,
+          "handles": 363,
+          "starting_to_running_s": 9.984,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1189.76,
+          "working_mib": 1271.21,
+          "peak_working_mib": 1615.27,
+          "handles": 367,
+          "approved_to_live_s": 8.896,
+          "request_to_answer_s": 19.649,
+          "optional_modules": 0
+        }
+      },
+      "l09_deadcity": {
+        "server": {
+          "private_mib": 1082.72,
+          "working_mib": 1156.7,
+          "peak_working_mib": 1275.79,
+          "handles": 363,
+          "starting_to_running_s": 9.884,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1229.11,
+          "working_mib": 1313.07,
+          "peak_working_mib": 1615.27,
+          "handles": 367,
+          "approved_to_live_s": 8.833,
+          "request_to_answer_s": 19.517,
+          "optional_modules": 0
+        }
+      },
+      "k02_trucks_cemetery": {
+        "server": {
+          "private_mib": 1506.48,
+          "working_mib": 1595.27,
+          "peak_working_mib": 2496.64,
+          "handles": 371,
+          "starting_to_running_s": 13.515,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1657.97,
+          "working_mib": 1756.46,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 12.721,
+          "request_to_answer_s": 26.967,
+          "optional_modules": 0
+        }
+      },
+      "l10_red_forest": {
+        "server": {
+          "private_mib": 1068.66,
+          "working_mib": 1140.96,
+          "peak_working_mib": 1202.56,
+          "handles": 363,
+          "starting_to_running_s": 9.988,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1254.74,
+          "working_mib": 1336.77,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 9.129,
+          "request_to_answer_s": 19.851,
+          "optional_modules": 0
+        }
+      },
+      "l10_radar": {
+        "server": {
+          "private_mib": 1058.76,
+          "working_mib": 1133.41,
+          "peak_working_mib": 1292.52,
+          "handles": 363,
+          "starting_to_running_s": 9.584,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1282.43,
+          "working_mib": 1366.34,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.675,
+          "request_to_answer_s": 19.606,
+          "optional_modules": 0
+        }
+      },
+      "l11_pripyat": {
+        "server": {
+          "private_mib": 1097.19,
+          "working_mib": 1171.36,
+          "peak_working_mib": 1320.9,
+          "handles": 363,
+          "starting_to_running_s": 10.191,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1322.74,
+          "working_mib": 1407.47,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 9.229,
+          "request_to_answer_s": 20.172,
+          "optional_modules": 0
+        }
+      },
+      "pripyat": {
+        "server": {
+          "private_mib": 1246.25,
+          "working_mib": 1327.89,
+          "peak_working_mib": 1570.53,
+          "handles": 363,
+          "starting_to_running_s": 11.302,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1427.01,
+          "working_mib": 1517.32,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 9.596,
+          "request_to_answer_s": 21.62,
+          "optional_modules": 0
+        }
+      },
+      "jupiter": {
+        "server": {
+          "private_mib": 1278.88,
+          "working_mib": 1382.09,
+          "peak_working_mib": 1534.93,
+          "handles": 397,
+          "starting_to_running_s": 11.304,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1451.93,
+          "working_mib": 1564.41,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 9.548,
+          "request_to_answer_s": 21.71,
+          "optional_modules": 0
+        }
+      },
+      "zaton": {
+        "server": {
+          "private_mib": 1254.19,
+          "working_mib": 1363.96,
+          "peak_working_mib": 1433.3,
+          "handles": 379,
+          "starting_to_running_s": 10.696,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1449.22,
+          "working_mib": 1569.35,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.746,
+          "request_to_answer_s": 20.268,
+          "optional_modules": 0
+        }
+      },
+      "l12_stancia": {
+        "server": {
+          "private_mib": 1007.2,
+          "working_mib": 1085.54,
+          "peak_working_mib": 1152.69,
+          "handles": 371,
+          "starting_to_running_s": 9.787,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1353.36,
+          "working_mib": 1442.06,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.79,
+          "request_to_answer_s": 20.218,
+          "optional_modules": 0
+        }
+      },
+      "l13_generators": {
+        "server": {
+          "private_mib": 1090.82,
+          "working_mib": 1167.85,
+          "peak_working_mib": 1459.33,
+          "handles": 373,
+          "starting_to_running_s": 10.493,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1449.88,
+          "working_mib": 1537.42,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 9.303,
+          "request_to_answer_s": 21.171,
+          "optional_modules": 0
+        }
+      },
+      "k01_darkscape": {
+        "server": {
+          "private_mib": 1063.89,
+          "working_mib": 1154.36,
+          "peak_working_mib": 1201.52,
+          "handles": 385,
+          "starting_to_running_s": 9.892,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1387.88,
+          "working_mib": 1489.28,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.719,
+          "request_to_answer_s": 19.64,
+          "optional_modules": 0
+        }
+      },
+      "y04_pole": {
+        "server": {
+          "private_mib": 936.86,
+          "working_mib": 1005.25,
+          "peak_working_mib": 1021.1,
+          "handles": 363,
+          "starting_to_running_s": 9.59,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1323.62,
+          "working_mib": 1403.91,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.115,
+          "request_to_answer_s": 18.583,
+          "optional_modules": 0
+        }
+      },
+      "l10_limansk": {
+        "server": {
+          "private_mib": 993.07,
+          "working_mib": 1060.86,
+          "peak_working_mib": 1156.78,
+          "handles": 363,
+          "starting_to_running_s": 9.492,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1365.5,
+          "working_mib": 1443.54,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.493,
+          "request_to_answer_s": 18.963,
+          "optional_modules": 0
+        }
+      },
+      "l11_hospital": {
+        "server": {
+          "private_mib": 873.41,
+          "working_mib": 940.09,
+          "peak_working_mib": 940.39,
+          "handles": 365,
+          "starting_to_running_s": 9.29,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1274.54,
+          "working_mib": 1352.8,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.405,
+          "request_to_answer_s": 18.842,
+          "optional_modules": 0
+        }
+      },
+      "l12_stancia_2": {
+        "server": {
+          "private_mib": 1051.67,
+          "working_mib": 1138.04,
+          "peak_working_mib": 1302.83,
+          "handles": 403,
+          "starting_to_running_s": 9.795,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1446.28,
+          "working_mib": 1542.45,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.45,
+          "request_to_answer_s": 19.524,
+          "optional_modules": 0
+        }
+      },
+      "l03u_agr_underground": {
+        "server": {
+          "private_mib": 917.27,
+          "working_mib": 986.64,
+          "peak_working_mib": 986.95,
+          "handles": 365,
+          "starting_to_running_s": 9.489,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1352.8,
+          "working_mib": 1430.17,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.637,
+          "request_to_answer_s": 19.088,
+          "optional_modules": 0
+        }
+      },
+      "l04u_labx18": {
+        "server": {
+          "private_mib": 880.9,
+          "working_mib": 948.66,
+          "peak_working_mib": 948.66,
+          "handles": 363,
+          "starting_to_running_s": 9.394,
+          "optional_modules": 0,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1329.2,
+          "working_mib": 1407.55,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.165,
+          "request_to_answer_s": 18.384,
+          "optional_modules": 0
+        }
+      },
+      "l08u_brainlab": {
+        "server": {
+          "private_mib": 860.08,
+          "working_mib": 927.38,
+          "peak_working_mib": 927.39,
+          "handles": 363,
+          "starting_to_running_s": 9.393,
+          "optional_modules": 0,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1322.79,
+          "working_mib": 1401.43,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 7.958,
+          "request_to_answer_s": 18.498,
+          "optional_modules": 0
+        }
+      },
+      "l10u_bunker": {
+        "server": {
+          "private_mib": 928.89,
+          "working_mib": 997.87,
+          "peak_working_mib": 997.88,
+          "handles": 363,
+          "starting_to_running_s": 9.193,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1370.34,
+          "working_mib": 1448.27,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.778,
+          "request_to_answer_s": 18.767,
+          "optional_modules": 0
+        }
+      },
+      "jupiter_underground": {
+        "server": {
+          "private_mib": 897.29,
+          "working_mib": 966.37,
+          "peak_working_mib": 966.63,
+          "handles": 363,
+          "starting_to_running_s": 9.6,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1365.07,
+          "working_mib": 1444.25,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.622,
+          "request_to_answer_s": 19.26,
+          "optional_modules": 0
+        }
+      },
+      "labx8": {
+        "server": {
+          "private_mib": 845.8,
+          "working_mib": 913.5,
+          "peak_working_mib": 913.74,
+          "handles": 363,
+          "starting_to_running_s": 9.194,
+          "optional_modules": 0,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1338.74,
+          "working_mib": 1417.05,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.506,
+          "request_to_answer_s": 19.24,
+          "optional_modules": 0
+        }
+      },
+      "l12u_sarcofag": {
+        "server": {
+          "private_mib": 934.36,
+          "working_mib": 1003.27,
+          "peak_working_mib": 1003.99,
+          "handles": 363,
+          "starting_to_running_s": 9.498,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1384.14,
+          "working_mib": 1462.47,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.836,
+          "request_to_answer_s": 19.099,
+          "optional_modules": 0
+        }
+      },
+      "l12u_control_monolith": {
+        "server": {
+          "private_mib": 909.53,
+          "working_mib": 977.37,
+          "peak_working_mib": 977.37,
+          "handles": 363,
+          "starting_to_running_s": 9.198,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1371.14,
+          "working_mib": 1448.91,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.553,
+          "request_to_answer_s": 18.811,
+          "optional_modules": 0
+        }
+      },
+      "l13u_warlab": {
+        "server": {
+          "private_mib": 912.57,
+          "working_mib": 979.69,
+          "peak_working_mib": 980.02,
+          "handles": 363,
+          "starting_to_running_s": 9.406,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1404.11,
+          "working_mib": 1482.23,
+          "peak_working_mib": 2814.3,
+          "handles": 369,
+          "approved_to_live_s": 8.396,
+          "request_to_answer_s": 18.645,
+          "optional_modules": 0
+        }
+      }
+    },
+    "ode": {
+      "maps": 4,
+      "player": 153
+    },
+    "leaves": 33,
+    "transfers": 32
+  },
+  "full": {
+    "levels": {
+      "l01_escape": {
+        "server": {
+          "private_mib": 1173.36,
+          "working_mib": 1257.61,
+          "peak_working_mib": 1426.87,
+          "handles": 1141,
+          "starting_to_running_s": 10.272,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1065.54,
+          "working_mib": 1150.89,
+          "peak_working_mib": 1411.67,
+          "handles": 1121,
+          "launch_to_answer_s": 10.786,
+          "optional_modules": 0
+        }
+      },
+      "l02_garbage": {
+        "server": {
+          "private_mib": 1135.43,
+          "working_mib": 1211.94,
+          "peak_working_mib": 1385.29,
+          "handles": 1123,
+          "starting_to_running_s": 10.379,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1073.1,
+          "working_mib": 1155.31,
+          "peak_working_mib": 1431.93,
+          "handles": 1127,
+          "approved_to_live_s": 9.195,
+          "request_to_answer_s": 20.353,
+          "optional_modules": 0
+        }
+      },
+      "l05_bar": {
+        "server": {
+          "private_mib": 1104.2,
+          "working_mib": 1175.55,
+          "peak_working_mib": 1190.51,
+          "handles": 1121,
+          "starting_to_running_s": 12.595,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1067.5,
+          "working_mib": 1144.32,
+          "peak_working_mib": 1431.93,
+          "handles": 1127,
+          "approved_to_live_s": 9.458,
+          "request_to_answer_s": 22.531,
+          "optional_modules": 0
+        }
+      },
+      "k00_marsh": {
+        "server": {
+          "private_mib": 1215.62,
+          "working_mib": 1297.02,
+          "peak_working_mib": 1444.23,
+          "handles": 1147,
+          "starting_to_running_s": 13.1,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1186.98,
+          "working_mib": 1273.93,
+          "peak_working_mib": 1575.02,
+          "handles": 1131,
+          "approved_to_live_s": 9.479,
+          "request_to_answer_s": 23.485,
+          "optional_modules": 0
+        }
+      },
+      "l03_agroprom": {
+        "server": {
+          "private_mib": 1136.8,
+          "working_mib": 1216.46,
+          "peak_working_mib": 1328.74,
+          "handles": 1125,
+          "starting_to_running_s": 10.583,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1157.3,
+          "working_mib": 1242.65,
+          "peak_working_mib": 1575.02,
+          "handles": 1131,
+          "approved_to_live_s": 9.763,
+          "request_to_answer_s": 21.102,
+          "optional_modules": 0
+        }
+      },
+      "l04_darkvalley": {
+        "server": {
+          "private_mib": 1143.03,
+          "working_mib": 1222.14,
+          "peak_working_mib": 1393.41,
+          "handles": 1127,
+          "starting_to_running_s": 10.785,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1192.22,
+          "working_mib": 1278.44,
+          "peak_working_mib": 1575.71,
+          "handles": 1131,
+          "approved_to_live_s": 10.149,
+          "request_to_answer_s": 21.377,
+          "optional_modules": 0
+        }
+      },
+      "l06_rostok": {
+        "server": {
+          "private_mib": 998.66,
+          "working_mib": 1066.83,
+          "peak_working_mib": 1117.2,
+          "handles": 1121,
+          "starting_to_running_s": 11.892,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1110.66,
+          "working_mib": 1190.42,
+          "peak_working_mib": 1575.71,
+          "handles": 1133,
+          "approved_to_live_s": 9.064,
+          "request_to_answer_s": 21.818,
+          "optional_modules": 0
+        }
+      },
+      "l07_military": {
+        "server": {
+          "private_mib": 1154.56,
+          "working_mib": 1233.56,
+          "peak_working_mib": 1373.94,
+          "handles": 1125,
+          "starting_to_running_s": 13.107,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1234.5,
+          "working_mib": 1321.86,
+          "peak_working_mib": 1593.16,
+          "handles": 1135,
+          "approved_to_live_s": 9.886,
+          "request_to_answer_s": 23.995,
+          "optional_modules": 0
+        }
+      },
+      "l08_yantar": {
+        "server": {
+          "private_mib": 1067.13,
+          "working_mib": 1140.42,
+          "peak_working_mib": 1190.41,
+          "handles": 1121,
+          "starting_to_running_s": 12.397,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1181.43,
+          "working_mib": 1263.7,
+          "peak_working_mib": 1593.16,
+          "handles": 1137,
+          "approved_to_live_s": 9.227,
+          "request_to_answer_s": 22.681,
+          "optional_modules": 0
+        }
+      },
+      "l09_deadcity": {
+        "server": {
+          "private_mib": 1095.03,
+          "working_mib": 1170.16,
+          "peak_working_mib": 1256.31,
+          "handles": 1125,
+          "starting_to_running_s": 12.205,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1226.96,
+          "working_mib": 1311.54,
+          "peak_working_mib": 1593.16,
+          "handles": 1139,
+          "approved_to_live_s": 8.894,
+          "request_to_answer_s": 21.928,
+          "optional_modules": 0
+        }
+      },
+      "k02_trucks_cemetery": {
+        "server": {
+          "private_mib": 1515.13,
+          "working_mib": 1602.89,
+          "peak_working_mib": 2506.85,
+          "handles": 1135,
+          "starting_to_running_s": 15.737,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1660.77,
+          "working_mib": 1759.78,
+          "peak_working_mib": 2811.02,
+          "handles": 1139,
+          "approved_to_live_s": 12.182,
+          "request_to_answer_s": 29.003,
+          "optional_modules": 0
+        }
+      },
+      "l10_red_forest": {
+        "server": {
+          "private_mib": 1077.79,
+          "working_mib": 1150.17,
+          "peak_working_mib": 1213.32,
+          "handles": 1121,
+          "starting_to_running_s": 10.19,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1255.38,
+          "working_mib": 1338.03,
+          "peak_working_mib": 2811.02,
+          "handles": 1141,
+          "approved_to_live_s": 9.313,
+          "request_to_answer_s": 20.737,
+          "optional_modules": 0
+        }
+      },
+      "l10_radar": {
+        "server": {
+          "private_mib": 1068.51,
+          "working_mib": 1142.29,
+          "peak_working_mib": 1308.19,
+          "handles": 1123,
+          "starting_to_running_s": 9.986,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1284.94,
+          "working_mib": 1369.29,
+          "peak_working_mib": 2811.02,
+          "handles": 1141,
+          "approved_to_live_s": 9.219,
+          "request_to_answer_s": 20.078,
+          "optional_modules": 0
+        }
+      },
+      "l11_pripyat": {
+        "server": {
+          "private_mib": 1108.07,
+          "working_mib": 1182.35,
+          "peak_working_mib": 1329.66,
+          "handles": 1121,
+          "starting_to_running_s": 12.302,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1321.7,
+          "working_mib": 1406.51,
+          "peak_working_mib": 2811.02,
+          "handles": 1141,
+          "approved_to_live_s": 9.234,
+          "request_to_answer_s": 22.278,
+          "optional_modules": 0
+        }
+      },
+      "pripyat": {
+        "server": {
+          "private_mib": 1255.56,
+          "working_mib": 1336.59,
+          "peak_working_mib": 1579.73,
+          "handles": 1125,
+          "starting_to_running_s": 13.62,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1425.96,
+          "working_mib": 1516.56,
+          "peak_working_mib": 2811.02,
+          "handles": 1141,
+          "approved_to_live_s": 9.933,
+          "request_to_answer_s": 24.255,
+          "optional_modules": 0
+        }
+      },
+      "jupiter": {
+        "server": {
+          "private_mib": 1280.0,
+          "working_mib": 1382.38,
+          "peak_working_mib": 1543.7,
+          "handles": 1151,
+          "starting_to_running_s": 13.216,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1448.83,
+          "working_mib": 1562.48,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 9.527,
+          "request_to_answer_s": 24.013,
+          "optional_modules": 0
+        }
+      },
+      "zaton": {
+        "server": {
+          "private_mib": 1257.05,
+          "working_mib": 1366.91,
+          "peak_working_mib": 1443.15,
+          "handles": 1127,
+          "starting_to_running_s": 11.101,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1450.77,
+          "working_mib": 1571.79,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.866,
+          "request_to_answer_s": 21.164,
+          "optional_modules": 0
+        }
+      },
+      "l12_stancia": {
+        "server": {
+          "private_mib": 1013.64,
+          "working_mib": 1091.49,
+          "peak_working_mib": 1160.57,
+          "handles": 1123,
+          "starting_to_running_s": 11.706,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1332.92,
+          "working_mib": 1422.96,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.831,
+          "request_to_answer_s": 21.767,
+          "optional_modules": 0
+        }
+      },
+      "l13_generators": {
+        "server": {
+          "private_mib": 1095.78,
+          "working_mib": 1172.8,
+          "peak_working_mib": 1473.16,
+          "handles": 1127,
+          "starting_to_running_s": 11.909,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1422.84,
+          "working_mib": 1511.39,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 9.4,
+          "request_to_answer_s": 22.583,
+          "optional_modules": 0
+        }
+      },
+      "k01_darkscape": {
+        "server": {
+          "private_mib": 1075.54,
+          "working_mib": 1165.33,
+          "peak_working_mib": 1226.61,
+          "handles": 1155,
+          "starting_to_running_s": 11.811,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1351.09,
+          "working_mib": 1453.32,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.543,
+          "request_to_answer_s": 21.903,
+          "optional_modules": 0
+        }
+      },
+      "y04_pole": {
+        "server": {
+          "private_mib": 946.03,
+          "working_mib": 1014.14,
+          "peak_working_mib": 1034.27,
+          "handles": 1119,
+          "starting_to_running_s": 9.693,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1297.74,
+          "working_mib": 1378.66,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.205,
+          "request_to_answer_s": 19.297,
+          "optional_modules": 0
+        }
+      },
+      "l10_limansk": {
+        "server": {
+          "private_mib": 1005.7,
+          "working_mib": 1071.8,
+          "peak_working_mib": 1161.82,
+          "handles": 1117,
+          "starting_to_running_s": 11.506,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1337.04,
+          "working_mib": 1417.49,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.72,
+          "request_to_answer_s": 21.599,
+          "optional_modules": 0
+        }
+      },
+      "l11_hospital": {
+        "server": {
+          "private_mib": 885.72,
+          "working_mib": 952.3,
+          "peak_working_mib": 952.59,
+          "handles": 1119,
+          "starting_to_running_s": 11.511,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1248.42,
+          "working_mib": 1327.54,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 7.979,
+          "request_to_answer_s": 20.959,
+          "optional_modules": 0
+        }
+      },
+      "l12_stancia_2": {
+        "server": {
+          "private_mib": 1049.38,
+          "working_mib": 1136.02,
+          "peak_working_mib": 1300.05,
+          "handles": 1125,
+          "starting_to_running_s": 11.611,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1393.05,
+          "working_mib": 1490.72,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.955,
+          "request_to_answer_s": 22.239,
+          "optional_modules": 0
+        }
+      },
+      "l03u_agr_underground": {
+        "server": {
+          "private_mib": 925.36,
+          "working_mib": 994.14,
+          "peak_working_mib": 994.46,
+          "handles": 1121,
+          "starting_to_running_s": 9.697,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1280.27,
+          "working_mib": 1359.7,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.128,
+          "request_to_answer_s": 18.789,
+          "optional_modules": 0
+        }
+      },
+      "l04u_labx18": {
+        "server": {
+          "private_mib": 890.23,
+          "working_mib": 957.45,
+          "peak_working_mib": 957.47,
+          "handles": 1117,
+          "starting_to_running_s": 11.411,
+          "optional_modules": 0,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1260.71,
+          "working_mib": 1339.41,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.724,
+          "request_to_answer_s": 20.967,
+          "optional_modules": 0
+        }
+      },
+      "l08u_brainlab": {
+        "server": {
+          "private_mib": 868.08,
+          "working_mib": 935.02,
+          "peak_working_mib": 935.08,
+          "handles": 1117,
+          "starting_to_running_s": 9.396,
+          "optional_modules": 0,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1254.7,
+          "working_mib": 1334.5,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.256,
+          "request_to_answer_s": 18.868,
+          "optional_modules": 0
+        }
+      },
+      "l10u_bunker": {
+        "server": {
+          "private_mib": 933.97,
+          "working_mib": 1002.61,
+          "peak_working_mib": 1002.66,
+          "handles": 1119,
+          "starting_to_running_s": 9.399,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1280.02,
+          "working_mib": 1359.43,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.831,
+          "request_to_answer_s": 19.067,
+          "optional_modules": 0
+        }
+      },
+      "jupiter_underground": {
+        "server": {
+          "private_mib": 906.49,
+          "working_mib": 974.3,
+          "peak_working_mib": 974.57,
+          "handles": 1119,
+          "starting_to_running_s": 11.512,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1277.76,
+          "working_mib": 1358.37,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.03,
+          "request_to_answer_s": 20.547,
+          "optional_modules": 0
+        }
+      },
+      "labx8": {
+        "server": {
+          "private_mib": 855.0,
+          "working_mib": 921.21,
+          "peak_working_mib": 921.5,
+          "handles": 1121,
+          "starting_to_running_s": 11.009,
+          "optional_modules": 0,
+          "hearing_callback": 0
+        },
+        "client": {
+          "private_mib": 1251.08,
+          "working_mib": 1330.87,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.637,
+          "request_to_answer_s": 20.748,
+          "optional_modules": 0
+        }
+      },
+      "l12u_sarcofag": {
+        "server": {
+          "private_mib": 944.21,
+          "working_mib": 1012.7,
+          "peak_working_mib": 1014.04,
+          "handles": 1119,
+          "starting_to_running_s": 11.417,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1301.62,
+          "working_mib": 1381.5,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.919,
+          "request_to_answer_s": 21.359,
+          "optional_modules": 0
+        }
+      },
+      "l12u_control_monolith": {
+        "server": {
+          "private_mib": 910.81,
+          "working_mib": 978.16,
+          "peak_working_mib": 978.49,
+          "handles": 1119,
+          "starting_to_running_s": 11.219,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1284.66,
+          "working_mib": 1364.77,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.022,
+          "request_to_answer_s": 20.734,
+          "optional_modules": 0
+        }
+      },
+      "l13u_warlab": {
+        "server": {
+          "private_mib": 922.06,
+          "working_mib": 988.62,
+          "peak_working_mib": 989.0,
+          "handles": 1117,
+          "starting_to_running_s": 9.505,
+          "optional_modules": 0,
+          "hearing_callback": 1
+        },
+        "client": {
+          "private_mib": 1320.8,
+          "working_mib": 1400.85,
+          "peak_working_mib": 2811.02,
+          "handles": 1143,
+          "approved_to_live_s": 8.8,
+          "request_to_answer_s": 19.141,
+          "optional_modules": 0
+        }
+      }
+    },
+    "ode": {
+      "maps": 2,
+      "player": 1
+    },
+    "leaves": 33,
+    "transfers": 32
+  }
+}

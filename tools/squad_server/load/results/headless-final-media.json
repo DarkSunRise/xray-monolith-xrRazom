@@ -1,0 +1,26 @@
+{
+  "l01_escape": {
+    "sounds_before": 4541,
+    "sounds_after": 4223,
+    "sounds_matched": 4185,
+    "shapes_before": 421,
+    "shapes_after": 420,
+    "shapes_matched": 401
+  },
+  "l05_bar": {
+    "sounds_before": 4097,
+    "sounds_after": 4068,
+    "sounds_matched": 4039,
+    "shapes_before": 464,
+    "shapes_after": 476,
+    "shapes_matched": 422
+  },
+  "client": {
+    "sounds_before": 5700,
+    "sounds_after": 5708,
+    "sounds_matched": 5660,
+    "shapes_before": 702,
+    "shapes_after": 727,
+    "shapes_matched": 663
+  }
+}

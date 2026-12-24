@@ -1,0 +1,42 @@
+{
+  "motions": {
+    "l01_escape": {
+      "clips": 9904,
+      "decoded": 9904,
+      "indexed_bytes": 173779588,
+      "decoded_bytes": 173779588,
+      "verified_tracks": 432566
+    },
+    "l05_bar": {
+      "clips": 9630,
+      "decoded": 9630,
+      "indexed_bytes": 170792181,
+      "decoded_bytes": 170792181,
+      "verified_tracks": 420070
+    },
+    "client": {
+      "clips": 9949,
+      "decoded": 9949,
+      "indexed_bytes": 176680534,
+      "decoded_bytes": 176680534,
+      "verified_tracks": 435713
+    }
+  },
+  "faces": {
+    "l01_escape": {
+      "progressive_indices": 1610097,
+      "collision_indices": 268158,
+      "verified_triangles": 89386
+    },
+    "l05_bar": {
+      "progressive_indices": 1970067,
+      "collision_indices": 317682,
+      "verified_triangles": 105894
+    },
+    "client": {
+      "progressive_indices": 2972079,
+      "collision_indices": 486933,
+      "verified_triangles": 162311
+    }
+  }
+}
