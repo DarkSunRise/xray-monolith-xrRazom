@@ -46,6 +46,7 @@ def main():
     args.add_argument("--log", action="store_true", help="list the new commits, without merges")
     args.add_argument("--no-fetch", action="store_true", help="use the last fetched state")
     args = args.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")  # commit subjects hold more than a Windows code page
     remote, _, branch = args.ref.partition("/")
     if not args.no_fetch and branch:
         git("fetch", "--no-tags", remote, branch)

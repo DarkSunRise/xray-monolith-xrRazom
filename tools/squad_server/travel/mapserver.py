@@ -147,9 +147,11 @@ class MapServer(Host):
         exe = self.folder / "bin" / EXE
         # Send solver diagnostics to the coordinator's private QA output only on request.
         trace = "-s3_qa_stderr" in extra and "-s3_loopback" in extra
+        # By default the engine pins itself to the fastest cores. Every map would crowd onto the same few.
         # A group of its own: Ctrl+C in the console is for the coordinator, which saves first.
         self.process = subprocess.Popen(
-            [str(exe), "-nointro", "-no_focus", "-silent_error_mode", "-s3_server", "-s3_online", *world, *extra],
+            [str(exe), "-nointro", "-no_focus", "-silent_error_mode", "-no_cpu_affinity", "-s3_server", "-s3_online",
+             *world, *extra],
             cwd=exe.parent, env=dict(os.environ, ALSOFT_DRIVERS="null"), startupinfo=startup,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=None if trace else subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
