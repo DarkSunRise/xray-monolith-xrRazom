@@ -38,7 +38,9 @@ The first start creates every map ahead, one after another, about two minutes ea
 | `restart_at` | When the world restarts every day, in the owner's local time. Players are warned 5 minutes ahead. It gives every map a fresh start, so leave it on. |
 | `maps` | The first one is where everybody logs in, and it always runs. A map that is not in the list has its exits closed. Add new ones at the end, because the order gives the ports. |
 | `maps_at_once` | How many may run together. An empty map makes room for a needed one. |
-| `idle_seconds` | An empty map stops after this time |
+| `idle_seconds` | Empty map timeout in seconds. A value inside a map entry overrides the world policy for that map. |
+| `adaptive_idle` | New template enables it. A first visit keeps a surface map warm for 240 s and an underground for 75 s. Each return before shutdown adds one period, up to four periods or the world timeout. |
+| `reserve_mib` | Below this amount of available Windows RAM, retire one unused map at a time through the ordinary save path. New template sets 3072. Zero disables this. |
 | `autosave_seconds` | What a crash of a map can cost its players |
 
 ### Players
@@ -83,7 +85,7 @@ A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in 
 - **Undergrounds and laboratories are open but hardly tried.** Two clients went down to the Agroprom underground and up again. Nobody has played through a laboratory.
 - **NPCs of the northern factions** disappear from the south, as in GAMMA, also when a player belongs to such a faction. The stock of traders does not depend on who buys.
 - A map knows at most 256 characters, including those that are offline there.
-- The synthetic players of the load test send poses, shots and marks. They do not fight, trade or walk through the world. A crowd of real clients has not been tried. The internet was only simulated: 80 ms of ping, 1% loss and reordering.
+- Synthetic players send poses, shots and marks. They can follow a route but do not run the game. The hybrid test adds four full clients. Sixty full clients have yet to be tried. The internet was only simulated with 80 ms of ping, 1% loss and reordering.
 
 ## Checks
 
@@ -96,13 +98,29 @@ python -B tools\squad_server\test\run_crowd.py ROOT --players 60 --walk  # squad
 python -B tools\squad_server\test\run_crowd.py ROOT --players 60  # synthetic players and one full client
 ```
 
+For the hybrid test, stop the other QA worlds first. Use a separate loopback crowd world with a database ending in `-qa`. These tests erase its characters and saves. Provision four clients from the game installation and build the network driver for the first map.
+
+```powershell
+python -B tools\squad_server\provision.py BASE ROOT --role online --clients 4
+.\tools\squad_server\load\Build.ps1 -Game ROOT\maps\l01_escape
+python -B -u tools\squad_server\test\run_crowd.py ROOT --hybrid --players 60 --maps 4 --seconds 120
+```
+
+With `--hybrid`, the total includes four full clients. The other 56 walk on four maps. The buyer trades with Sidorovich, the courier completes Fanatic's fetch task, the shooter fires at a bandit and the traveller goes to the Bar and back. The test supplies equipment, the requested part and a target. The map must confirm damage and the kill. The buyer and traveller repeat their actions while time permits. The four clients need Cordon and the Bar.
+
+Read `ROOT\sync\result.json` after a pass. `players` counts network clients, `full_clients` counts games and `total` combines them. The per-map counts exclude games, since one travels. `activities` lists durations of completed actions in seconds and the number of rounds fired. Tick interval and work percentiles are in milliseconds. Use the same maps, duration and network settings for comparisons.
+
 Short checks, all of them or by name. The command opens the worlds with the current scripts and builds and with new characters, runs two at the same time and closes them.
 
 ```powershell
 python -B -u tools\squad_server\test\checks.py                 # all
 python -B -u tools\squad_server\test\checks.py zones story     # only these
+python -B -u tools\squad_server\test\checks.py --cold           # no QA preloads
+python -B tools\squad_server\test\load_profile.py ..\build\lab-online ..\build\lab-full
 python -B tools\squad_server\lua_check.py                      # a second: syntax and unknown names in our Lua
 ```
+
+The [load report](test/load_profile.py) reads the last logs. It counts each client's journey separately, including simultaneous ones. `approved_to_live` includes the reconnect and world sync. `live_to_answer` is time the test driver spends waiting after the game is live. `process_to_running` uses the coordinator's whole-second timestamps. The other server phases come from engine logs, which may have fewer samples after crashes. `-s3_profile` on the lab records unlocalizer time and statistics for Lua states replaced during the run. Use `-s3_no_lua_cache` on the online client to compare source-only loads.
 
 While developing, keep a world open with two clients in it and send it short checks. Restart nothing by hand.
 

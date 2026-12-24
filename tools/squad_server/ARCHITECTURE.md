@@ -96,12 +96,23 @@ A shelter and maps that a squad visits for half an hour. It has no story and no 
 | [Roster](travel/roster.py) | The v20 record format | Processes |
 | [Store](travel/store.py), [schema](travel/schema.sql) and its [migrations](travel/migrations) | One owner per character, slots, decisions, squad membership, waiting news | Files, processes |
 | [Online world](travel/online.py) | Which maps run, login, reconciliation, autosave and backups | The rules of one crossing |
+| [Map retention](travel/capacity.py) | How long to keep an empty map, free memory observations and eviction order | Whether a map is safe to stop |
 | [Map process](travel/mapserver.py) | Start, stop, checkpoint and restore of one map | Players |
 | [World clock](travel/worldclock.py) | One time, one next emission and psi storm for all maps | Everything else |
 
 The split between a map process, the coordinator and the store is sound: adding a map means attaching another `Host`. The tests replace either side with a fake. [ONLINE.md](ONLINE.md) describes the lasting world built from these parts.
 
 **Account.** A player is a LAN ID together with a secret key that only their client has. The store keeps a hash of the key. The travel lab has no keys: a LAN ID and a nickname stand in for the account there.
+
+### Empty maps and QA preloading
+
+The entry map, occupied maps, arrivals, outstanding logins and both ends of a move are protected by `World._unused`. The next empty map to expire makes room first. Memory pressure is sampled every five seconds on Windows. The coordinator waits for a retiring process to finish and samples again before retiring another. Existing worlds without the two new settings keep the previous fixed timeout and no memory threshold.
+
+Only a loopback world whose database name ends in `-qa` reads `sync/warm.txt`. A hint names one configured map and has a unique ID. The next test can overwrite it. Normal demand takes priority, and a hint never grants admission, moves characters or bypasses the map count limit. The crash and cold-start checks keep their on-demand starts.
+
+### Loading scripts
+
+[The loader](../../src/xrGame/xrRazom/server/xrr_lua_source.h) reuses the unlocalizer's compiled expressions. Online clients also keep up to 24 MiB of source and LuaJIT bytecode per loading thread. Only buffers of at least 1 KiB with a file name are eligible. A hit requires identical bytes after namespace insertion and mod rewrites. Every VM loads a new function and runs it. A mismatch or failed load falls back to compilation. No bytecode is stored on disk or shared with other processes. Servers keep no chunk cache.
 
 ## The server's own actor
 
@@ -117,6 +128,7 @@ Places where the server does not do what the game means, and what would replace 
 
 | Shortcut | What it costs | The proper way |
 |---|---|---|
+| The hybrid crowd uses four full games and synthetic movement for the rest | Only four exercise actual game logic. The test supplies equipment, a quest item and the encounter. | Run more full clients on separate machines and compare to real sessions |
 | The server keeps an actor of its own | Every script that asks for "the actor" gets it unless somebody redirects that script | GAMMA's scripts would have to name a player. Around 4,600 lines use `db.actor`, so redirect them where it matters |
 | [The world's own life](anomaly/s3_world_host.script) puts the nearest player into `db.actor`, or their rank on the server's actor, for the length of a call | Breaks silently when GAMMA renames these functions | Conditions that take the player as an argument |
 | `grok_dynamic_despawner` is off | A crowded place keeps all of its NPCs | A limit that counts from every player |
