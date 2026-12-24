@@ -11,10 +11,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "test"))
 from load_profile import Samples, client, server, summary
 from run_crowd import ticks
 from headless_results import (BAR, CORDON, FIELDS, MEMORY, TRAVEL, compare_data, module_counts,
-                              summarize, verified_linux, verified_trial, visit_series)
+                              motion_report, summarize, verified_linux, verified_trial, visit_series, wine_media_modules)
 
 
 class HeadlessTests(unittest.TestCase):
+    def test_check_both_wine_and_unix_graphics_libraries(self):
+        names = ["WINED3D.dll", "LIBGL.so.1", "libGL.so.1", "libvulkan.so.1.3", "libopenal.so",
+                 "nvngx_dlss.dll (deleted)", "kernel32.dll", "libglib-2.0.so", "gl.dll.config"]
+        self.assertEqual(wine_media_modules(["00-01 r--p /temp/" + n for n in names] + ["[heap]"]),
+                         ["libgl.so.1", "libopenal.so", "libvulkan.so.1.3", "nvngx_dlss.dll", "wined3d.dll"])
+
+    def test_require_complete_motion_verification(self):
+        partial = b"[s3headless] clips=5 decoded=1 indexed_bytes=100 decoded_bytes=20 verified_tracks=0\n"
+        full = b"[s3headless] clips=6 decoded=6 indexed_bytes=120 decoded_bytes=120 verified_tracks=12\n"
+        self.assertEqual(motion_report(partial)["decoded"], 1)
+        self.assertEqual(motion_report(partial + full, True)["verified_tracks"], 12)
+        for bad in (b"", partial, full.replace(b"tracks=12", b"tracks=0"), full.replace(b"decoded=6", b"decoded=7")):
+            with self.assertRaises(ValueError):
+                motion_report(bad, True)
+
     def test_only_complete_installations_can_draw(self):
         from run_online import check_client_mode
         with tempfile.TemporaryDirectory() as tmp:
@@ -93,6 +108,13 @@ class HeadlessTests(unittest.TestCase):
         self.assertNotIn("identity", str(result))
         self.assertEqual(result[BAR]["server"]["private_mib"], [1, 3])
         self.assertEqual(result[CORDON]["client"]["request_to_answer_s"], [2, 4])
+        for n, row in enumerate(rows):
+            row["client"]["handles"] = 100 + n
+        self.assertEqual(visit_series(rows)[BAR]["client"]["handles"], [100, 102])
+        rows[0]["client"]["handles"] = "private"
+        with self.assertRaises(ValueError):
+            visit_series(rows)
+        rows[0]["client"]["handles"] = 100
         for invalid in ([], rows[:3], list(reversed(rows))):
             with self.assertRaises(ValueError):
                 visit_series(invalid)

@@ -29,6 +29,8 @@ class ContentProfile
     static Counter& sounds() { static Counter c; return c; }
 
 public:
+    inline static std::atomic<u64> indexed_clips{0}, decoded_clips{0}, decoded_key_bytes{0};
+    inline static std::atomic<u64> indexed_key_bytes{0}, verified_tracks{0};
     // Explicit equivalence runs only. Regular timing samples do not log
     // individual sources, which adds substantial work to an eager load.
     static bool auditing()
@@ -74,6 +76,9 @@ public:
     static void report()
     {
         if (!enabled()) return;
+        Msg("[s3headless] clips=%llu decoded=%llu indexed_bytes=%llu decoded_bytes=%llu verified_tracks=%llu",
+            indexed_clips.load(), decoded_clips.load(), indexed_key_bytes.load(), decoded_key_bytes.load(),
+            verified_tracks.load());
         Msg("[s3headless] models=%llu model_us=%llu sounds=%llu sound_us=%llu",
             models().count.load(), models().micros.load(), sounds().count.load(), sounds().micros.load());
         if (g_pSharedMemoryContainer)

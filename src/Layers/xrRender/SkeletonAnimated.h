@@ -5,6 +5,7 @@
 #include		"skeletoncustom.h"
 #include		"animation.h"
 #include		"../../xrEngine/SkeletonMotions.h"
+#include		"../../xrGame/xrRazom/server/xrr_motion_slot.h"
 
 #include		"../../Include/xrRender/KinematicsAnimated.h"
 
@@ -79,11 +80,7 @@ private:
 
 	CBlendInstance* blend_instances;
 
-	struct SMotionsSlot
-	{
-		shared_motions motions;
-		BoneMotionsVec bone_motions;
-	};
+	using SMotionsSlot = xrr_simulation::MotionSlot;
 
 	DEFINE_VECTOR(SMotionsSlot, MotionsSlotVec, MotionsSlotVecIt);
 	MotionsSlotVec m_Motions;
@@ -146,8 +143,8 @@ public:
 	const shared_motions& LL_MotionsSlot(u16 idx) { return m_Motions[idx].motions; }
 
 	IC CMotionDef* LL_GetMotionDef(MotionID id) { return m_Motions[id.slot].motions.motion_def(id.idx); }
-	IC CMotion* LL_GetRootMotion(MotionID id) { return &m_Motions[id.slot].bone_motions[iRoot]->at(id.idx); }
-	IC CMotion* LL_GetMotion(MotionID id, u16 bone_id) { return &m_Motions[id.slot].bone_motions[bone_id]->at(id.idx); }
+	IC CMotion* LL_GetRootMotion(MotionID id) { return m_Motions[id.slot].sample(id.idx, iRoot); }
+	IC CMotion* LL_GetMotion(MotionID id, u16 bone_id) { return m_Motions[id.slot].sample(id.idx, bone_id); }
 
 	virtual IBlendDestroyCallback* GetBlendDestroyCallback();
 	virtual void SetBlendDestroyCallback(IBlendDestroyCallback* cb);

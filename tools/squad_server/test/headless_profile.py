@@ -17,13 +17,13 @@ from run_crowd import Memory
 from run_online import BARRACKS, CORDON, OnlineLab
 from run_travel import log_for, require, same_character, wait_for
 from walk import protect
-from load.headless_results import module_counts
+from load.headless_results import module_counts, motion_report
 
 
 BAR = "l05_bar"
 
 
-def memory(pid):
+def memory(pid, handles=False):
     kernel, psapi = ctypes.WinDLL("kernel32"), ctypes.WinDLL("psapi")
     kernel.OpenProcess.restype = ctypes.c_void_p
     handle = ctypes.c_void_p(kernel.OpenProcess(0x1000, False, pid))
@@ -31,7 +31,12 @@ def memory(pid):
     try:
         info = Memory(ctypes.sizeof(Memory))
         require(psapi.GetProcessMemoryInfo(handle, ctypes.byref(info), info.size), "memory counters unavailable")
-        return {key + "_mib": getattr(info, key) / 2**20 for key in ("private", "working", "peak_working")}
+        result = {key + "_mib": getattr(info, key) / 2**20 for key in ("private", "working", "peak_working")}
+        if handles:
+            count = ctypes.c_ulong()
+            require(kernel.GetProcessHandleCount(handle, ctypes.byref(count)), "process handle count unavailable")
+            result["handles"] = count.value
+        return result
     finally:
         kernel.CloseHandle(handle)
 
@@ -59,7 +64,7 @@ def modules(pid):
         kernel.CloseHandle(handle)
 
 
-def sample(lab, player, level, inspect=False):
+def sample(lab, player, level, inspect=False, handles=False):
     # Keep both processes active on the same map. Give the join, precache and
     # server-side join guard time to finish, then sample over a full second.
     time.sleep(5)
@@ -68,7 +73,7 @@ def sample(lab, player, level, inspect=False):
     readings = []
     for _ in range(5):
         lab.all_alive()
-        readings.append({role: memory(pid) for role, pid in pids.items()})
+        readings.append({role: memory(pid, handles) for role, pid in pids.items()})
         time.sleep(0.2)
     result = {role: {k: round(statistics.median(r[role][k] for r in readings), 2)
                      for k in readings[0][role]} for role in pids}
@@ -179,7 +184,7 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
         check_sound_info(lab, player)
     if check_files:
         check_file_lifetime(lab, player)
-    result = {CORDON: sample(lab, player, CORDON, inspect)}
+    result = {CORDON: sample(lab, player, CORDON, inspect, laps > 1)}
     result[CORDON]["server"]["starting_to_running_s"] = first
     result[CORDON]["client"]["launch_to_answer_s"] = join
     visits = []
@@ -195,13 +200,18 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
             require(after["map"] == level, "guide went to a different map")
             same_character(before, after)
             if index == 0 or laps > 1:
-                reading = sample(lab, player, level, inspect and index == 0)
+                reading = sample(lab, player, level, inspect and index == 0, laps > 1)
                 visits.append(dict(level=level, **reading))
             if index == 0:
                 result[level] = reading
                 result[level]["server"]["starting_to_running_s"] = second
     log = player.release(sessions=1 if quick else 1 + 2 * laps)
     lab.stop()
+    if "-s3_verify_motions" in flags:
+        audits = {k: log_for(lab.root / "maps" / k / "appdata").read_bytes() for k in result}
+        audits["client"] = log
+        for role, data in audits.items():
+            print("Verified motions", role, motion_report(data, verify=True), flush=True)
     if not quick:
         samples = Samples()
         read_client(log.decode("cp1251", "replace").splitlines(), samples)
@@ -258,6 +268,9 @@ if __name__ == "__main__":
     parser.add_argument("--repeat-xml", action="store_true", help="read repeated XML includes individually")
     parser.add_argument("--eager-sounds", action="store_true", help="read every source's metadata at creation")
     parser.add_argument("--eager-dialogs", action="store_true", help="create the menu error boxes at startup")
+    motions = parser.add_mutually_exclusive_group()
+    motions.add_argument("--eager-motions", action="store_true", help="load all external bone tracks at startup")
+    motions.add_argument("--verify-motions", action="store_true", help="compare indexed tracks with the eager loader")
     parser.add_argument("--check-sounds", action="store_true", help="compare GAMMA source lengths on both roles")
     parser.add_argument("--eager-lua-pool", action="store_true", help="commit the entire Lua address pool at startup")
     parser.add_argument("--heap-profile", action="store_true", help="profile the process heap at level changes")
@@ -284,6 +297,10 @@ if __name__ == "__main__":
         extra.append("-s3_eager_sounds")
     if args.eager_dialogs:
         extra.append("-s3_eager_dialogs")
+    if args.eager_motions:
+        extra.append("-s3_eager_motions")
+    if args.verify_motions:
+        extra.append("-s3_verify_motions")
     if args.eager_lua_pool:
         extra.append("-s3_eager_lua_pool")
     if args.heap_profile:
@@ -296,6 +313,8 @@ if __name__ == "__main__":
         parser.error("comparison options require a single NullRenderer server trial")
     if args.verify_vertices and args.full_vertices:
         parser.error("the uncompressed reference has no compact vertices to verify")
+    if args.gpu and args.verify_motions:
+        parser.error("motion verification requires a NullRenderer client")
     if args.laps < 1 or (args.laps > 1 and (args.quick or args.series)):
         parser.error("--laps requires a single full trial")
     root = args.root.resolve(strict=True)

@@ -29,6 +29,27 @@ def module_counts(names):
             for group, prefixes in MODULES.items()}
 
 
+def wine_media_modules(rows):
+    """Names only, from /proc/<wine-pid>/maps in the local diagnostic."""
+    prefixes = ("wined3d",) + tuple(p for group in MODULES.values() for p in group)
+    names = {line.rsplit("/", 1)[-1].lower().removesuffix(" (deleted)") for line in rows if "/" in line}
+    return sorted(name for name in names if (name.startswith(prefixes) and name.endswith(".dll"))
+                  or re.fullmatch(r"lib(?:gl|glx|egl|opengl|glesv[12]|vulkan|openal)\.so(?:\.\d+)*", name))
+
+
+def motion_report(log, verify=False):
+    rows = re.findall(rb"\[s3headless\] clips=(\d+) decoded=(\d+) indexed_bytes=(\d+) "
+                      rb"decoded_bytes=(\d+) verified_tracks=(\d+)", log)
+    if not rows:
+        raise ValueError("no motion samples")
+    total, used, size, read, checked = map(int, rows[-1])
+    if not total or not size or used > total or read > size:
+        raise ValueError("missing or inconsistent motion index")
+    if verify and (total != used or read != size or checked < total):
+        raise ValueError("not all indexed tracks were verified")
+    return dict(clips=total, decoded=used, indexed_bytes=size, decoded_bytes=read, verified_tracks=checked)
+
+
 def summarize(trials):
     if not trials:
         raise ValueError("need a complete trial")
@@ -107,6 +128,11 @@ def visit_series(visits):
         if row["level"] != level:
             raise ValueError("unexpected itinerary")
         for role, names in (("server", MEMORY), ("client", MEMORY + TRAVEL)):
+            if "handles" in visits[0][role]:
+                handles = row[role]["handles"]
+                if type(handles) is not int or handles <= 0:
+                    raise ValueError(f"invalid {role} handle count on visit {index}")
+                report[level][role].setdefault("handles", []).append(handles)
             for name in names:
                 value = row[role][name]
                 if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
@@ -181,6 +207,8 @@ def verified_linux(root):
             log = root / (role + suffix + ".log")
             buf = log.read_bytes()
             verify_log(buf, 6, log)
+            if b"[s3headless] clips=" in buf:
+                result.setdefault(("first_" if suffix else "restart_") + "motions", {})[role] = motion_report(buf)
             if role == "peer1" and (b"leave confirmed=1" not in buf or b"DONE ok failures=0" not in buf):
                 raise ValueError("unconfirmed leave")
 
@@ -193,7 +221,10 @@ def verified_linux(root):
     if data.get("round_trip"):
         for key in ("round_trip", "postgres_owner_checked", "postgres_reconciled"):
             success(key)
-        verify_log((root / "bar.log").read_bytes(), 6, "bar")
+        buf = (root / "bar.log").read_bytes()
+        verify_log(buf, 6, "bar")
+        if b"[s3headless] clips=" in buf:
+            result.setdefault("first_motions", {})["bar"] = motion_report(buf)
         phases.extend(("bar_", "return_"))
         times.extend(("bar_start_s", "bar_request_to_answer_s", "return_request_to_answer_s"))
     result.update({k: number(data[k], True) for k in times})
@@ -206,8 +237,9 @@ def verified_linux(root):
         for role in roles:
             row = data[prefix + "processes"][role]
             rows[role] = {k: number(row[k], True) for k in ("rss_mib", "peak_rss_mib", "threads")}
-            if "private_resident_mib" in row:
-                rows[role]["private_resident_mib"] = number(row["private_resident_mib"])
+            for name in ("private_resident_mib", "pss_mib"):
+                if name in row:
+                    rows[role][name] = number(row[name])
         if prefix + "cgroup" in data:
             group = data[prefix + "cgroup"]
             fields = ("current_mib", "max_mib", "peak_mib", "anon_mib", "file_mib", "shmem_mib",

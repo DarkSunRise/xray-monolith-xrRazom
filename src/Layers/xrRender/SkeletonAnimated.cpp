@@ -350,17 +350,11 @@ float CKinematicsAnimated::get_animation_length(MotionID motion_ID)
 
 	SMotionsSlot& slot = m_Motions[motion_ID.slot];
 
-	VERIFY(LL_GetBoneRoot() < slot.bone_motions.size());
-
-	MotionVec* bone_motions = slot.bone_motions[LL_GetBoneRoot()];
-
-	VERIFY(motion_ID.idx < bone_motions->size());
-
 	CMotionDef* const m_def = slot.motions.motion_def(motion_ID.idx);
 
 	float const anim_speed = m_def ? m_def->Speed() : 1.f;
 
-	return bone_motions->at(motion_ID.idx).GetLength() / anim_speed;
+	return slot.length(motion_ID.idx, LL_GetBoneRoot()) / anim_speed;
 }
 
 void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing,
@@ -388,7 +382,7 @@ void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID 
 	B.speed = Speed;
 	B.motionID = motion_ID;
 	B.timeCurrent = 0;
-	B.timeTotal = m_Motions[B.motionID.slot].bone_motions[LL_GetBoneRoot()]->at(motion_ID.idx).GetLength();
+	B.timeTotal = m_Motions[B.motionID.slot].length(motion_ID.idx, LL_GetBoneRoot());
 	B.bone_or_part = part;
 	B.stop_at_end = noloop;
 	B.playing = TRUE;
@@ -412,7 +406,7 @@ void CKinematicsAnimated::IFXBlendSetup(CBlend& B, MotionID motion_ID, float ble
 	B.speed = Speed;
 	B.motionID = motion_ID;
 	B.timeCurrent = 0;
-	B.timeTotal = m_Motions[B.motionID.slot].bone_motions[bone]->at(motion_ID.idx).GetLength();
+	B.timeTotal = m_Motions[B.motionID.slot].length(motion_ID.idx, bone);
 	B.bone_or_part = bone;
 
 	B.playing = TRUE;
@@ -853,9 +847,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
 		bool create_res = true;
 		if (!g_pMotionsContainer->has(_path)) //optimize fs operations
 		{
-			IReader* MS = FS.r_open(fn);
-			create_res = m_Motions.back().motions.create(_path, MS, bones);
-			FS.r_close(MS);
+			create_res = m_Motions.back().load_external(fn, _path, bones);
 		}
 		if (create_res)
 			m_Motions.back().motions.create(_path, NULL, bones);
@@ -970,13 +962,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
 	// initialize motions
 	for (MotionsSlotVecIt m_it = m_Motions.begin(); m_it != m_Motions.end(); m_it++)
 	{
-		SMotionsSlot& MS = *m_it;
-		MS.bone_motions.resize(bones->size());
-		for (u32 i = 0; i < bones->size(); i++)
-		{
-			CBoneData* BD = (*bones)[i];
-			MS.bone_motions[i] = MS.motions.bone_motions(BD->name);
-		}
+		m_it->bind(*bones);
 	}
 
 	BuildCycleIndex();

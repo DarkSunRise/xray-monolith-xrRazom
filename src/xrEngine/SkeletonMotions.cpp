@@ -3,6 +3,7 @@
 #pragma hdrstop
 
 #include "SkeletonMotions.h"
+#include "../xrGame/xrRazom/server/xrr_motion_files.h"
 //#include "SkeletonAnimated.h"
 #include "Fmesh.h"
 #include "motion.h"
@@ -87,7 +88,7 @@ u16 find_bone_id(vecBones* bones, shared_str nm)
 }
 
 //-----------------------------------------------------------------------
-BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
+BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones, const std::shared_ptr<IReader>& file)
 {
 	m_id = N;
 
@@ -186,6 +187,12 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
 	u32 dwCNT = 0;
 	MS->r_chunk_safe(0, &dwCNT, sizeof(dwCNT));
 	VERIFY(dwCNT < 0x3FFF); // MotionID 2 bit - slot, 14 bit - motion index
+	if (xrr_simulation::MotionFile::attach(*this, file, *MS, dwCNT, *bones, rm_bones) &&
+		!xrr_simulation::MotionFile::verifying())
+	{
+		MS->close();
+		return true;
+	}
 
 	// set per bone motion size
 	for (u32 i = 0; i < bones->size(); i++)
@@ -258,6 +265,7 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
 	}
 	// Msg("Motions %d/%d %4d/%4d/%d, %s",p_cnt,m_cnt, m_load,m_total,m_r,N);
 	MS->close();
+	if (mapped) mapped->verify(*this);
 
 	return bRes;
 }
@@ -293,7 +301,7 @@ bool motions_container::has(shared_str key)
 	return (container.find(key) != container.end());
 }
 
-motions_value* motions_container::dock(shared_str key, IReader* data, vecBones* bones)
+motions_value* motions_container::dock(shared_str key, IReader* data, vecBones* bones, const std::shared_ptr<IReader>& file)
 {
 	motions_value* result = 0;
 	SharedMotionsMapIt I = container.find(key);
@@ -304,7 +312,7 @@ motions_value* motions_container::dock(shared_str key, IReader* data, vecBones* 
 		VERIFY(data);
 		result = xr_new<motions_value>();
 		result->m_dwReference = 0;
-		BOOL bres = result->load(key.c_str(), data, bones);
+		BOOL bres = result->load(key.c_str(), data, bones, file);
 		if (bres)
 			container.insert(mk_pair(key, result));
 		else
@@ -394,9 +402,13 @@ bool CMotionDef::StopAtEnd()
 	return !!(flags & esmStopAtEnd);
 }
 
-bool shared_motions::create(shared_str key, IReader* data, vecBones* bones)
+u16 shared_motions::file_bone(const shared_str& name) const { return p_->mapped->bone(name); }
+float shared_motions::length(u16 clip) const { return p_->mapped->length(clip); }
+CMotion* shared_motions::sample(u16 clip, u16 bone) const { return p_->mapped->sample(clip, bone); }
+
+bool shared_motions::create(shared_str key, IReader* data, vecBones* bones, const std::shared_ptr<IReader>& file)
 {
-	motions_value* v = g_pMotionsContainer->dock(key, data, bones);
+	motions_value* v = g_pMotionsContainer->dock(key, data, bones, file);
 	if (0 != v)
 		v->m_dwReference++;
 	destroy();

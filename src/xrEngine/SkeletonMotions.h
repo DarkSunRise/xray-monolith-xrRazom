@@ -5,6 +5,9 @@
 //#include "skeletoncustom.h"
 #include "bone.h"
 #include "skeletonmotiondefs.h"
+#include <memory>
+
+namespace xrr_simulation { class MotionFile; }
 // refs
 class CKinematicsAnimated;
 class CBlend;
@@ -226,9 +229,10 @@ struct ENGINE_API motions_value
 	MotionDefVec m_mdefs;
 
 	shared_str m_id;
+	std::shared_ptr<xrr_simulation::MotionFile> mapped;
 
 
-	BOOL load(LPCSTR N, IReader* data, vecBones* bones);
+	BOOL load(LPCSTR N, IReader* data, vecBones* bones, const std::shared_ptr<IReader>& file);
 	MotionVec* bone_motions(shared_str bone_name);
 
 	u32 mem_usage()
@@ -251,7 +255,7 @@ public:
 	motions_container();
 	~motions_container();
 	bool has(shared_str key);
-	motions_value* dock(shared_str key, IReader* data, vecBones* bones);
+	motions_value* dock(shared_str key, IReader* data, vecBones* bones, const std::shared_ptr<IReader>& file);
 	void dump();
 	void clean(bool force_destroy);
 };
@@ -272,7 +276,11 @@ protected:
 	}
 
 public:
-	bool create(shared_str key, IReader* data, vecBones* bones);
+	bool create(shared_str key, IReader* data, vecBones* bones, const std::shared_ptr<IReader>& file = {});
+	bool indexed() const { return bool(p_->mapped); }
+	u16 file_bone(const shared_str& name) const;
+	float length(u16 clip) const;
+	CMotion* sample(u16 clip, u16 bone) const;
 	//{ motions_value* v = g_pMotionsContainer->dock(key,data,bones); if (0!=v) v->m_dwReference++; destroy(); p_ = v; }
 	bool create(shared_motions const& rhs);
 	// { motions_value* v = rhs.p_; if (0!=v) v->m_dwReference++; destroy(); p_ = v; }
