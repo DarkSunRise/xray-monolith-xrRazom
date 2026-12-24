@@ -1,0 +1,108 @@
+{
+  "concurrent": [
+    {
+      "trial": 1,
+      "world": "lab-online",
+      "mode": "revised",
+      "profile": true,
+      "start_to_running_s": 19.882,
+      "precache_wall_s": 5.08,
+      "precache_cpu_s": 5.797,
+      "main_loop_to_load_s": 4.512,
+      "load_to_ready_s": 10.88
+    },
+    {
+      "trial": 1,
+      "world": "lab-full",
+      "mode": "stock",
+      "profile": true,
+      "start_to_running_s": 20.488,
+      "precache_wall_s": 6.171,
+      "precache_cpu_s": 7.062,
+      "main_loop_to_load_s": 4.868,
+      "load_to_ready_s": 10.962
+    },
+    {
+      "trial": 2,
+      "world": "lab-online",
+      "mode": "stock",
+      "profile": false,
+      "start_to_running_s": 19.776,
+      "main_loop_to_load_s": 4.416,
+      "load_to_ready_s": 10.892
+    },
+    {
+      "trial": 2,
+      "world": "lab-full",
+      "mode": "revised",
+      "profile": false,
+      "start_to_running_s": 19.572,
+      "main_loop_to_load_s": 4.347,
+      "load_to_ready_s": 10.688
+    },
+    {
+      "trial": 3,
+      "world": "lab-online",
+      "mode": "stock",
+      "profile": true,
+      "start_to_running_s": 19.463,
+      "precache_wall_s": 5.724,
+      "precache_cpu_s": 6.672,
+      "main_loop_to_load_s": 4.668,
+      "load_to_ready_s": 10.515
+    },
+    {
+      "trial": 3,
+      "world": "lab-full",
+      "mode": "revised",
+      "profile": true,
+      "start_to_running_s": 18.96,
+      "precache_wall_s": 4.738,
+      "precache_cpu_s": 5.562,
+      "main_loop_to_load_s": 4.416,
+      "load_to_ready_s": 10.161
+    },
+    {
+      "trial": 4,
+      "world": "lab-online",
+      "mode": "revised",
+      "profile": false,
+      "start_to_running_s": 19.065,
+      "main_loop_to_load_s": 4.586,
+      "load_to_ready_s": 9.972
+    },
+    {
+      "trial": 4,
+      "world": "lab-full",
+      "mode": "stock",
+      "profile": false,
+      "start_to_running_s": 19.469,
+      "main_loop_to_load_s": 4.747,
+      "load_to_ready_s": 10.126
+    }
+  ],
+  "single": [
+    {
+      "trial": 1,
+      "world": "lab-online",
+      "mode": "revised",
+      "profile": true,
+      "start_to_running_s": 16.634,
+      "precache_wall_s": 4.306,
+      "precache_cpu_s": 5.25,
+      "main_loop_to_load_s": 3.725,
+      "load_to_ready_s": 9.098
+    },
+    {
+      "trial": 2,
+      "world": "lab-online",
+      "mode": "stock",
+      "profile": true,
+      "start_to_running_s": 16.832,
+      "precache_wall_s": 5.566,
+      "precache_cpu_s": 6.953,
+      "main_loop_to_load_s": 3.6,
+      "load_to_ready_s": 9.387
+    }
+  ]
+}

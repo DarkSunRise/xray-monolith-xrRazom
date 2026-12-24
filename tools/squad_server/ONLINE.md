@@ -120,7 +120,15 @@ python -B tools\squad_server\test\load_profile.py ..\build\lab-online ..\build\l
 python -B tools\squad_server\lua_check.py                      # a second: syntax and unknown names in our Lua
 ```
 
-The [load report](test/load_profile.py) reads the last logs. It counts each client's journey separately, including simultaneous ones. `approved_to_live` includes the reconnect and world sync. `live_to_answer` is time the test driver spends waiting after the game is live. `process_to_running` uses the coordinator's whole-second timestamps. The other server phases come from engine logs, which may have fewer samples after crashes. `-s3_profile` on the lab records unlocalizer time and statistics for Lua states replaced during the run. Use `-s3_no_lua_cache` on the online client to compare source-only loads.
+The [load report](test/load_profile.py) reads the last logs. It counts each client's journey separately, including simultaneous ones. `approved_to_live` includes leaving the previous map, waiting for the host to start the new session (`connect_to_boot`), loading the level up to `ClientReady` (`boot_to_spawn`) and synchronizing the world (`spawn_to_live`). `live_to_answer` measures the test driver's wait after the game is live.
+
+`process_to_running` uses the coordinator's whole-second timestamps. Engine logs can have fewer samples after crashes. `prefetch` measures the optional resource pass up to `Prefetched Data`. The 60-frame render warmup (`precache_wall`) overlaps world synchronization and can finish after the map opens. Do not add these phases together.
+
+The lab passes `-s3_profile` to report elapsed time (`_wall`), process CPU time across threads (`_cpu`), unlocalizer time and statistics for Lua states replaced during the run. Pass `-s3_stock_loading` to the map and client processes for a comparison with the previous loading, command polling and QA guide behaviour. The Lua bytecode cache and speculative starts have separate controls, `-s3_no_lua_cache` on the online client and `checks.py --cold`.
+
+The [three full runs](load/results/transitions.json) cover the original build (`before`), the first performance pass (`first_pass`) and the loading fixes (`after`). Each includes simultaneous clients and two QA worlds. The [Cordon controls](load/results/cordon.json) use the same binary throughout. Each QA world restored its own pristine checkpoint before every trial. Both worlds started together for each concurrent trial, with the old and new modes trading places. Single starts used just one world. The driver timed the interval between observing `starting` and `running` with a monotonic clock and 100 ms polling. Compare paired runs for small differences.
+
+The [crowd report](load/results/hybrid-loading.json) counts tick intervals of at least 100 ms per map. `slow_intervals_overlapping_saves` counts how many overlap the time between a save request and its confirmation. It is an estimate from batched tick timings and millisecond log timestamps. Other work can run during that interval.
 
 While developing, keep a world open with two clients in it and send it short checks. Restart nothing by hand.
 

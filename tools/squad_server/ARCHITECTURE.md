@@ -110,6 +110,12 @@ The entry map, occupied maps, arrivals, outstanding logins and both ends of a mo
 
 Only a loopback world whose database name ends in `-qa` reads `sync/warm.txt`. A hint names one configured map and has a unique ID. The next test can overwrite it. Normal demand takes priority, and a hint never grants admission, moves characters or bypasses the map count limit. The crash and cold-start checks keep their on-demand starts.
 
+### Loading maps
+
+The [loading policy](../../src/xrGame/xrRazom/server/xrr_loading.h) leaves the console memory report available on demand. Online games skip its automatic startup and menu scans. Servers and headless QA clients also skip optional resource prefetch and drawing intermediate loading screens. They run the full precache countdown without the renderer's frame limiter. The simulation keeps its normal tick scheduler. Visible clients keep their graphics settings.
+
+Online maps check for coordinator commands every 50 ms during normal ticks. Routine maintenance, news and game callbacks stay on a 250 ms interval. A save is acknowledged only after the required files have changed and the player roster passes validation. A consecutive save waits for the file clock to move past any matching whole-second timestamp. The guards after a join or departure still apply.
+
 ### Loading scripts
 
 [The loader](../../src/xrGame/xrRazom/server/xrr_lua_source.h) reuses the unlocalizer's compiled expressions. Online clients also keep up to 24 MiB of source and LuaJIT bytecode per loading thread. Only buffers of at least 1 KiB with a file name are eligible. A hit requires identical bytes after namespace insertion and mod rewrites. Every VM loads a new function and runs it. A mismatch or failed load falls back to compilation. No bytecode is stored on disk or shared with other processes. Servers keep no chunk cache.
@@ -128,6 +134,7 @@ Places where the server does not do what the game means, and what would replace 
 
 | Shortcut | What it costs | The proper way |
 |---|---|---|
+| Hidden QA guides skip the scripted fade | A test journey omits the visual delay before the request. The game still sends the request and waits for permission. | Measure the visible experience on a graphical client |
 | The hybrid crowd uses four full games and synthetic movement for the rest | Only four exercise actual game logic. The test supplies equipment, a quest item and the encounter. | Run more full clients on separate machines and compare to real sessions |
 | The server keeps an actor of its own | Every script that asks for "the actor" gets it unless somebody redirects that script | GAMMA's scripts would have to name a player. Around 4,600 lines use `db.actor`, so redirect them where it matters |
 | [The world's own life](anomaly/s3_world_host.script) puts the nearest player into `db.actor`, or their rank on the server's actor, for the length of a call | Breaks silently when GAMMA renames these functions | Conditions that take the player as an argument |

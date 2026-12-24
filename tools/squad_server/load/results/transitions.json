@@ -21,10 +21,10 @@
         },
         "prefetch": {
           "n": 14,
-          "median": 3.147,
-          "p95": 4.047,
-          "p99": 4.047,
-          "max": 4.047
+          "median": 0.295,
+          "p95": 0.366,
+          "p99": 0.366,
+          "max": 0.366
         },
         "load_to_ready": {
           "n": 14,
@@ -83,11 +83,25 @@
           "p95": 37.334,
           "p99": 45.598,
           "max": 45.598
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 2.169,
+          "p95": 5.927,
+          "p99": 6.428,
+          "max": 6.428
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 4.572,
+          "p95": 6.399,
+          "p99": 6.555,
+          "max": 6.555
         }
       }
     }
   },
-  "after": {
+  "first_pass": {
     "checks": 24,
     "elapsed_seconds": 727,
     "preloads": 10,
@@ -109,10 +123,10 @@
         },
         "prefetch": {
           "n": 18,
-          "median": 3.712,
-          "p95": 3.947,
-          "p99": 3.947,
-          "max": 3.947
+          "median": 0.362,
+          "p95": 0.415,
+          "p99": 0.415,
+          "max": 0.415
         },
         "load_to_ready": {
           "n": 18,
@@ -171,6 +185,20 @@
           "p95": 30.76,
           "p99": 33.892,
           "max": 33.892
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.853,
+          "p95": 5.278,
+          "p99": 5.377,
+          "max": 5.377
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 4.565,
+          "p95": 6.371,
+          "p99": 6.696,
+          "max": 6.696
         }
       }
     },
@@ -187,6 +215,285 @@
         "misses": 5850,
         "hit_us": 0,
         "miss_us": 973848,
+        "peak_bytes": 0
+      }
+    }
+  },
+  "after": {
+    "checks": 24,
+    "elapsed_seconds": 619,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 18,
+          "median": 18.0,
+          "p95": 20.0,
+          "p99": 20.0,
+          "max": 20.0
+        },
+        "materials_wall": {
+          "n": 18,
+          "median": 0.188,
+          "p95": 0.221,
+          "p99": 0.221,
+          "max": 0.221
+        },
+        "materials_cpu": {
+          "n": 18,
+          "median": 0.195,
+          "p95": 0.25,
+          "p99": 0.25,
+          "max": 0.25
+        },
+        "game_globals_wall": {
+          "n": 18,
+          "median": 1.436,
+          "p95": 1.702,
+          "p99": 1.702,
+          "max": 1.702
+        },
+        "game_globals_cpu": {
+          "n": 18,
+          "median": 1.414,
+          "p95": 1.703,
+          "p99": 1.703,
+          "max": 1.703
+        },
+        "environment_wall": {
+          "n": 18,
+          "median": 0.113,
+          "p95": 0.142,
+          "p99": 0.142,
+          "max": 0.142
+        },
+        "environment_cpu": {
+          "n": 18,
+          "median": 0.227,
+          "p95": 0.547,
+          "p99": 0.547,
+          "max": 0.547
+        },
+        "ui_core_wall": {
+          "n": 18,
+          "median": 0.009,
+          "p95": 0.012,
+          "p99": 0.012,
+          "max": 0.012
+        },
+        "ui_core_cpu": {
+          "n": 18,
+          "median": 0.016,
+          "p95": 0.031,
+          "p99": 0.031,
+          "max": 0.031
+        },
+        "main_menu_wall": {
+          "n": 18,
+          "median": 1.945,
+          "p95": 2.324,
+          "p99": 2.324,
+          "max": 2.324
+        },
+        "main_menu_cpu": {
+          "n": 18,
+          "median": 1.945,
+          "p95": 2.297,
+          "p99": 2.297,
+          "max": 2.297
+        },
+        "main_loop_to_load": {
+          "n": 18,
+          "median": 4.52,
+          "p95": 5.166,
+          "p99": 5.166,
+          "max": 5.166
+        },
+        "load_to_ready": {
+          "n": 18,
+          "median": 9.082,
+          "p95": 10.87,
+          "p99": 10.87,
+          "max": 10.87
+        },
+        "precache_wall": {
+          "n": 18,
+          "median": 4.327,
+          "p95": 5.59,
+          "p99": 5.59,
+          "max": 5.59
+        },
+        "precache_cpu": {
+          "n": 18,
+          "median": 5.125,
+          "p95": 6.5,
+          "p99": 6.5,
+          "max": 6.5
+        }
+      },
+      "client": {
+        "materials_wall": {
+          "n": 4,
+          "median": 0.219,
+          "p95": 0.221,
+          "p99": 0.221,
+          "max": 0.221
+        },
+        "materials_cpu": {
+          "n": 4,
+          "median": 0.227,
+          "p95": 0.281,
+          "p99": 0.281,
+          "max": 0.281
+        },
+        "game_globals_wall": {
+          "n": 4,
+          "median": 1.754,
+          "p95": 1.774,
+          "p99": 1.774,
+          "max": 1.774
+        },
+        "game_globals_cpu": {
+          "n": 4,
+          "median": 1.75,
+          "p95": 1.766,
+          "p99": 1.766,
+          "max": 1.766
+        },
+        "environment_wall": {
+          "n": 4,
+          "median": 0.131,
+          "p95": 0.146,
+          "p99": 0.146,
+          "max": 0.146
+        },
+        "environment_cpu": {
+          "n": 4,
+          "median": 0.273,
+          "p95": 0.547,
+          "p99": 0.547,
+          "max": 0.547
+        },
+        "ui_core_wall": {
+          "n": 4,
+          "median": 0.011,
+          "p95": 0.011,
+          "p99": 0.011,
+          "max": 0.011
+        },
+        "ui_core_cpu": {
+          "n": 4,
+          "median": 0.016,
+          "p95": 0.016,
+          "p99": 0.016,
+          "max": 0.016
+        },
+        "main_menu_wall": {
+          "n": 4,
+          "median": 2.151,
+          "p95": 2.302,
+          "p99": 2.302,
+          "max": 2.302
+        },
+        "main_menu_cpu": {
+          "n": 4,
+          "median": 2.148,
+          "p95": 2.297,
+          "p99": 2.297,
+          "max": 2.297
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 1.796,
+          "p95": 2.624,
+          "p99": 2.736,
+          "max": 2.736
+        },
+        "precache_cpu": {
+          "n": 58,
+          "median": 2.297,
+          "p95": 3.766,
+          "p99": 3.969,
+          "max": 3.969
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.35,
+          "p95": 16.274,
+          "p99": 21.399,
+          "max": 21.399
+        },
+        "approved_to_connect": {
+          "n": 49,
+          "median": 1.001,
+          "p95": 1.306,
+          "p99": 1.338,
+          "max": 1.338
+        },
+        "connect_to_spawn": {
+          "n": 49,
+          "median": 5.95,
+          "p95": 8.154,
+          "p99": 9.265,
+          "max": 9.265
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 2.023,
+          "p95": 3.083,
+          "p99": 3.253,
+          "max": 3.253
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.744,
+          "p95": 1.164,
+          "p99": 1.381,
+          "max": 1.381
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 8.922,
+          "p95": 11.136,
+          "p99": 12.417,
+          "max": 12.417
+        },
+        "request_to_answer": {
+          "n": 49,
+          "median": 10.208,
+          "p95": 26.675,
+          "p99": 33.027,
+          "max": 33.027
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.103,
+          "p95": 2.753,
+          "p99": 3.828,
+          "max": 3.828
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 4.526,
+          "p95": 6.36,
+          "p99": 6.512,
+          "max": 6.512
+        }
+      }
+    },
+    "finished_lua_vms": {
+      "client": {
+        "hits": 54519,
+        "misses": 29849,
+        "hit_us": 1350287,
+        "miss_us": 3285844,
+        "peak_bytes": 25165748
+      },
+      "server": {
+        "hits": 0,
+        "misses": 5850,
+        "hit_us": 0,
+        "miss_us": 931635,
         "peak_bytes": 0
       }
     }
