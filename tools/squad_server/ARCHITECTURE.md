@@ -112,9 +112,17 @@ Only a loopback world whose database name ends in `-qa` reads `sync/warm.txt`. A
 
 ### Loading maps
 
-The [loading policy](../../src/xrGame/xrRazom/server/xrr_loading.h) leaves the console memory report available on demand. Online games skip its automatic startup and menu scans. Servers and headless QA clients also skip optional resource prefetch and drawing intermediate loading screens. They run the full precache countdown without the renderer's frame limiter. The simulation keeps its normal tick scheduler. Visible clients keep their graphics settings.
+The [loading policy](../../src/xrGame/xrRazom/server/xrr_loading.h) leaves the console memory report available on demand. Online games skip its automatic startup and menu scans. Servers and headless QA clients also skip optional resource prefetch and drawing intermediate loading screens. They run the full precache countdown without the renderer's frame limiter or intermediate draw calls. Frame 5 still fires `game_loaded`. The last `End` releases the temporary light and textures. The simulation keeps its normal tick scheduler. Visible clients keep their graphics settings.
+
+Headless processes use the software [D3D11 WARP device](../../src/Layers/xrRenderDX10/dx10HW.cpp). The engine still creates a window and swap chain. [Level loading](../../src/xrEngine/IGame_Level.cpp) calls `Render->level_Load`. [Game objects](../../src/xrEngine/xr_object.cpp) get their models through `Render->model_Create`, including the skeletons used for animation and hit locations. Removing presentation and the render targets is a separate step from moving these CPU-side services out of the renderer.
+
+### Online checkpoints
 
 Online maps check for coordinator commands every 50 ms during normal ticks. Routine maintenance, news and game callbacks stay on a 250 ms interval. A save is acknowledged only after the required files have changed and the player roster passes validation. A consecutive save waits for the file clock to move past any matching whole-second timestamp. The guards after a join or departure still apply.
+
+For `s3_world` the map captures GAMMA's `.scoc`, the A-Life stream and the player roster in one simulation tick. Only [compression of the finished stream](../../src/xrGame/xrRazom/server/xrr_checkpoint.h) runs on a worker. The frame pump publishes `.scop` and calls the usual post-save hook on the game thread. The next save or teardown drains any outstanding job. Pending confirmation runs on each tick, and [the coordinator](travel/mapserver.py) still promotes only a confirmed set of files. Online maps skip save thumbnails and the co-op autosave after a new character joins. Recovery uses only the coordinator's checkpoint.
+
+During the object pass, the [wrappers](../../src/xrGame/xrRazom/server/xrr_checkpoint_dispatch.h) check the current luabind method for `can_save` and `STATE_Write` on every call. Native defaults run directly. Overrides still go through Lua. No entity bytes are reused between saves. The [GAMMA adapter](games/gamma/s3_game.script) shares up to 8192 split option paths between two save handlers. Each handler reads the current values on every save.
 
 ### Loading scripts
 
@@ -162,7 +170,9 @@ Places where the server does not do what the game means, and what would replace 
 | Raid: a client can write the variables of its own character, offers and standing included | A changed client can write itself a good task | Variables that only the server may write |
 | An anomaly that throws a player hours ahead only stuns them | The clock stays where it was | None: the clock belongs to everybody |
 | An underground or the generators may draw the next emission only an hour after it was due | None known | A schedule drawn by the coordinator |
-| The server creates a software Direct3D device that draws nothing | About two seconds of a start | Engine code that loads a level without a renderer |
+| Servers and hidden QA clients still create a software Direct3D device | Startup time, window system and render resources in RAM | Separate presentation from level loading and keep CPU models, skeletons and gameplay callbacks |
+| Two GAMMA save handlers share read-only path components | Future changes to `smr_config` or `dph_mcm_save_storage` could mutate a shared table | Check again after mod updates or disable with `-s3_stock_mcm` |
+| The checkpoint fast path recognises luabind's native dispatcher | Its selection rules could change with luabind | Compare object bytes after binding changes or disable with `-s3_stock_objects` |
 
 ## Two independent squads
 

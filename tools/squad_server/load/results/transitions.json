@@ -497,5 +497,284 @@
         "peak_bytes": 0
       }
     }
+  },
+  "checkpoints": {
+    "checks": 24,
+    "elapsed_seconds": 602,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 18,
+          "median": 16.0,
+          "p95": 20.0,
+          "p99": 20.0,
+          "max": 20.0
+        },
+        "materials_wall": {
+          "n": 18,
+          "median": 0.175,
+          "p95": 0.228,
+          "p99": 0.228,
+          "max": 0.228
+        },
+        "materials_cpu": {
+          "n": 18,
+          "median": 0.18,
+          "p95": 0.234,
+          "p99": 0.234,
+          "max": 0.234
+        },
+        "game_globals_wall": {
+          "n": 18,
+          "median": 1.247,
+          "p95": 1.636,
+          "p99": 1.636,
+          "max": 1.636
+        },
+        "game_globals_cpu": {
+          "n": 18,
+          "median": 1.234,
+          "p95": 1.609,
+          "p99": 1.609,
+          "max": 1.609
+        },
+        "environment_wall": {
+          "n": 18,
+          "median": 0.106,
+          "p95": 0.135,
+          "p99": 0.135,
+          "max": 0.135
+        },
+        "environment_cpu": {
+          "n": 18,
+          "median": 0.258,
+          "p95": 0.453,
+          "p99": 0.453,
+          "max": 0.453
+        },
+        "ui_core_wall": {
+          "n": 18,
+          "median": 0.009,
+          "p95": 0.013,
+          "p99": 0.013,
+          "max": 0.013
+        },
+        "ui_core_cpu": {
+          "n": 18,
+          "median": 0.016,
+          "p95": 0.016,
+          "p99": 0.016,
+          "max": 0.016
+        },
+        "main_menu_wall": {
+          "n": 18,
+          "median": 1.678,
+          "p95": 2.379,
+          "p99": 2.379,
+          "max": 2.379
+        },
+        "main_menu_cpu": {
+          "n": 18,
+          "median": 1.68,
+          "p95": 2.359,
+          "p99": 2.359,
+          "max": 2.359
+        },
+        "main_loop_to_load": {
+          "n": 18,
+          "median": 3.904,
+          "p95": 5.166,
+          "p99": 5.166,
+          "max": 5.166
+        },
+        "load_to_ready": {
+          "n": 18,
+          "median": 8.179,
+          "p95": 10.918,
+          "p99": 10.918,
+          "max": 10.918
+        },
+        "precache_wall": {
+          "n": 18,
+          "median": 3.926,
+          "p95": 5.519,
+          "p99": 5.519,
+          "max": 5.519
+        },
+        "precache_cpu": {
+          "n": 18,
+          "median": 4.141,
+          "p95": 5.703,
+          "p99": 5.703,
+          "max": 5.703
+        }
+      },
+      "client": {
+        "materials_wall": {
+          "n": 4,
+          "median": 0.202,
+          "p95": 0.207,
+          "p99": 0.207,
+          "max": 0.207
+        },
+        "materials_cpu": {
+          "n": 4,
+          "median": 0.203,
+          "p95": 0.234,
+          "p99": 0.234,
+          "max": 0.234
+        },
+        "game_globals_wall": {
+          "n": 4,
+          "median": 1.507,
+          "p95": 1.54,
+          "p99": 1.54,
+          "max": 1.54
+        },
+        "game_globals_cpu": {
+          "n": 4,
+          "median": 1.477,
+          "p95": 1.484,
+          "p99": 1.484,
+          "max": 1.484
+        },
+        "environment_wall": {
+          "n": 4,
+          "median": 0.12,
+          "p95": 0.132,
+          "p99": 0.132,
+          "max": 0.132
+        },
+        "environment_cpu": {
+          "n": 4,
+          "median": 0.383,
+          "p95": 0.5,
+          "p99": 0.5,
+          "max": 0.5
+        },
+        "ui_core_wall": {
+          "n": 4,
+          "median": 0.009,
+          "p95": 0.01,
+          "p99": 0.01,
+          "max": 0.01
+        },
+        "ui_core_cpu": {
+          "n": 4,
+          "median": 0.016,
+          "p95": 0.031,
+          "p99": 0.031,
+          "max": 0.031
+        },
+        "main_menu_wall": {
+          "n": 4,
+          "median": 1.69,
+          "p95": 1.746,
+          "p99": 1.746,
+          "max": 1.746
+        },
+        "main_menu_cpu": {
+          "n": 4,
+          "median": 1.68,
+          "p95": 1.734,
+          "p99": 1.734,
+          "max": 1.734
+        },
+        "precache_wall": {
+          "n": 58,
+          "median": 1.501,
+          "p95": 2.116,
+          "p99": 2.195,
+          "max": 2.195
+        },
+        "precache_cpu": {
+          "n": 58,
+          "median": 1.578,
+          "p95": 2.422,
+          "p99": 2.547,
+          "max": 2.547
+        },
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.276,
+          "p95": 17.199,
+          "p99": 17.999,
+          "max": 17.999
+        },
+        "approved_to_connect": {
+          "n": 49,
+          "median": 0.964,
+          "p95": 1.126,
+          "p99": 1.403,
+          "max": 1.403
+        },
+        "connect_to_spawn": {
+          "n": 49,
+          "median": 5.594,
+          "p95": 7.462,
+          "p99": 7.727,
+          "max": 7.727
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 1.758,
+          "p95": 2.657,
+          "p99": 2.747,
+          "max": 2.747
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.846,
+          "p95": 1.397,
+          "p99": 1.407,
+          "max": 1.407
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 8.225,
+          "p95": 10.147,
+          "p99": 10.348,
+          "max": 10.348
+        },
+        "request_to_answer": {
+          "n": 49,
+          "median": 9.651,
+          "p95": 27.051,
+          "p99": 28.149,
+          "max": 28.149
+        },
+        "connect_to_boot": {
+          "n": 49,
+          "median": 1.053,
+          "p95": 2.828,
+          "p99": 2.97,
+          "max": 2.97
+        },
+        "boot_to_spawn": {
+          "n": 49,
+          "median": 4.128,
+          "p95": 4.934,
+          "p99": 5.123,
+          "max": 5.123
+        }
+      }
+    },
+    "finished_lua_vms": {
+      "client": {
+        "hits": 54469,
+        "misses": 29899,
+        "hit_us": 1281608,
+        "miss_us": 3210557,
+        "peak_bytes": 25165020
+      },
+      "server": {
+        "hits": 0,
+        "misses": 5850,
+        "hit_us": 0,
+        "miss_us": 908515,
+        "peak_bytes": 0
+      }
+    }
   }
 }

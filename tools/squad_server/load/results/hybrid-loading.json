@@ -61,7 +61,14 @@
       "kib_per_second_to_each": 14.0,
       "npc_updates_per_second_each": 122.2,
       "intervals_ge_100_ms": 15,
-      "slow_intervals_overlapping_saves": 11
+      "slow_intervals_overlapping_saves": 11,
+      "save_peak_interval_ms": {
+        "n": 11,
+        "median": 169.452,
+        "p95": 240.855,
+        "p99": 240.855,
+        "max": 240.855
+      }
     },
     "l05_bar": {
       "players": 14,
@@ -92,7 +99,14 @@
       "kib_per_second_to_each": 13.9,
       "npc_updates_per_second_each": 168.6,
       "intervals_ge_100_ms": 13,
-      "slow_intervals_overlapping_saves": 11
+      "slow_intervals_overlapping_saves": 11,
+      "save_peak_interval_ms": {
+        "n": 11,
+        "median": 171.483,
+        "p95": 261.915,
+        "p99": 261.915,
+        "max": 261.915
+      }
     },
     "l03_agroprom": {
       "players": 14,
@@ -123,7 +137,14 @@
       "kib_per_second_to_each": 12.8,
       "npc_updates_per_second_each": 150.5,
       "intervals_ge_100_ms": 2,
-      "slow_intervals_overlapping_saves": 2
+      "slow_intervals_overlapping_saves": 2,
+      "save_peak_interval_ms": {
+        "n": 2,
+        "median": 201.796,
+        "p95": 280.669,
+        "p99": 280.669,
+        "max": 280.669
+      }
     },
     "l07_military": {
       "players": 14,
@@ -154,7 +175,21 @@
       "kib_per_second_to_each": 14.9,
       "npc_updates_per_second_each": 191.2,
       "intervals_ge_100_ms": 2,
-      "slow_intervals_overlapping_saves": 2
+      "slow_intervals_overlapping_saves": 2,
+      "save_peak_interval_ms": {
+        "n": 2,
+        "median": 149.943,
+        "p95": 157.738,
+        "p99": 157.738,
+        "max": 157.738
+      }
     }
+  },
+  "save_peak_interval_ms": {
+    "n": 26,
+    "median": 169.379,
+    "p95": 261.915,
+    "p99": 280.669,
+    "max": 280.669
   }
 }
