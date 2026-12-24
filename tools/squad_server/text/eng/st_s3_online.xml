@@ -33,4 +33,25 @@
 	<string id="st_s3_trip_wait">
 		<text>The way is being scouted. Stay here for a moment...</text>
 	</string>
+	<string id="ui_mcm_menu_s3_rules">
+		<text>Squad3 Online</text>
+	</string>
+	<string id="ui_mcm_s3_rules_healing_on">
+		<text>Limbs heal for good</text>
+	</string>
+	<string id="ui_mcm_s3_rules_healing_on_desc">
+		<text>Medkits, bandages and stimulants mend limbs for good. Without this a second medicine has to follow, as in GAMMA. A locked option was decided by the server.</text>
+	</string>
+	<string id="ui_mcm_s3_rules_armour_repair_on">
+		<text>Mechanics mend suits and helmets</text>
+	</string>
+	<string id="ui_mcm_s3_rules_armour_repair_on_desc">
+		<text>For money, with all their parts. Without this only repair kits do it, as in GAMMA. A locked option was decided by the server.</text>
+	</string>
+	<string id="ui_mcm_s3_rules_healing">
+		<text>Healing</text>
+	</string>
+	<string id="ui_mcm_s3_rules_armour_repair">
+		<text>Armour repair</text>
+	</string>
 </string_table>

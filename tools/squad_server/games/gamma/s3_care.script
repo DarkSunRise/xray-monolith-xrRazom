@@ -1,0 +1,51 @@
+-- Less work with wounds and armour than GAMMA asks for, for whoever wants it, see s3_rules_mcm.script.
+-- Both are done by the player's own game: the server knows neither limbs nor the window of a mechanic.
+
+-- What these give a limb stays. GAMMA takes it back by one a minute, unless a second medicine
+-- follows. Painkillers still only help for a while. Body Health System has this as "easyhealing",
+-- which its file keeps to itself.
+local FOR_GOOD = { "bandage", "medkit", "medkit_army", "medkit_scientic", "stimpack", "stimpack_army", "stimpack_scientic" }
+
+local function wounds()
+    local body, game, on, next_look = zzz_player_injuries, {}, false, 0
+    for _, section in ipairs(FOR_GOOD) do game[section] = body.healhelp[section] end
+    RegisterScriptCallback("actor_on_update", function()
+        local now = time_global()
+        if now < next_look then return end
+        next_look = now + 1000
+        if s3_rules_mcm.own("healing") == on then return end
+        on = not on
+        for _, section in ipairs(FOR_GOOD) do
+            body.healhelp[section] = on and body.medkits[section] or game[section]
+        end
+    end)
+
+    -- A mate's medkit is applied by the co-op, in the same callback.
+    RegisterScriptCallback("xrr_on_actor_revived", function(_, section)
+        local gave = section and body.healhelp[section]
+        if not (on and gave) then return end
+        CreateTimeEvent("s3_care", "revived", 0, function()
+            for part, left in pairs(body.timedhp) do
+                body.timedhp[part] = math.max(0, left - (gave[part] or 0))
+                utils_obj.save_var(db.actor, "timedhp." .. part, body.timedhp[part])
+            end
+            return true
+        end)
+    end)
+end
+
+-- A mechanic mends suits and helmets as he does weapons. GAMMA has prices for them, and one line that
+-- refuses them: the only one in its file that asks for a kind of item.
+local function armour()
+    item_exo_device.IsItem = function(kind, ...)
+        if (kind == "outfit" or kind == "helmet") and s3_rules_mcm.own("armour_repair") then return false end
+        return IsItem(kind, ...)
+    end
+end
+
+function on_game_start()
+    local args = " " .. command_line() .. " "
+    if not args:find("%s%-s3_ingame%s") or args:find("%s%-s3_server%s") then return end
+    wounds()
+    armour()
+end

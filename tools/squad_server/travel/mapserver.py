@@ -121,7 +121,7 @@ class MapServer(Host):
         process = RunningProcess.find(state["pid"], folder / "bin" / EXE)
         return process and cls(folder, level, port, process, state["boot"])
 
-    def launch(self, start: str, extra=()):
+    def launch(self, start: str, extra=(), rules=b""):
         """Start from the confirmed save, or as a new world."""
         require(self.process is None, "already launched")
 
@@ -135,6 +135,7 @@ class MapServer(Host):
                 path.unlink()
         insist(clear, 10)  # the previous process has only just ended
         publish(self.app / "s3-command.txt", b"")
+        publish(self.app / "s3-rules.txt", rules)
         source = self._checkpoint()
         if source:
             for name in SAVE:

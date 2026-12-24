@@ -100,6 +100,7 @@ wait_for(lambda: first.lua(MARK.format(box)) == "true", "the mark", 10)
 require(second.lua(MARK.format(box)) == "false", "a stranger sees what the body told")
 print("a stash from a body", flush=True)
 
+LYING = "(function() local all = {} for id in pairs(game_setup.world_itm_on) do all[#all + 1] = id end return table.concat(all, ' ') end)()"
 before, *near = lab.lua(THINGS).split()
 # One of a hundred falls through the floor on a client.
 thing = first.lua("""(function()
@@ -112,16 +113,18 @@ end)()""" % " ".join(near))
 require(thing != "none", "nothing lies around the village")
 walks[first].move(*lab.lua(PLACE.format(thing)).split())
 wait_for(lambda: first.lua(f"level.object_by_id({thing}) ~= nil") == "true", "the thing", 20)
-known = lab.lua("(function() local all = {} for id in pairs(game_setup.world_itm_on) do all[#all + 1] = id end return table.concat(all, ' ') end)()")
+known = lab.lua(LYING).split()
 # Refused as long as the server has not brought it to life after the jump.
 TAKE = f"(function() local one = level.object_by_id({thing}) if one and not one:parent() then db.actor:take_item(one) end return true end)()"
 wait_for(lambda: first.lua(TAKE) and lab.lua(f"game_setup.world_itm_on[{thing}] == nil") == "true", "the thing to be taken", 20, 2)
 time.sleep(6)
-require(int(lab.lua(THINGS).split()[0]) == int(before) - 1, "something came back at once")
+# Somebody of the Zone may have taken another one meanwhile, so the number alone says nothing.
+left = lab.lua(LYING).split()
+print("lay there", before, "now", lab.lua(THINGS).split()[0], flush=True)
+require(set(left) < set(known), "something came back at once")
 lab.lua("do s3_loot_host.WAIT = { 0, 0 } s3_loot_host.hurry() end")
 wait_for(lambda: int(lab.lua(THINGS).split()[0]) >= int(before), "something else to lie there", 20)
-new = [one for one in lab.lua("(function() local all = {} for id in pairs(game_setup.world_itm_on) do all[#all + 1] = id end return table.concat(all, ' ') end)()").split()
-       if one not in known.split()]
+new = [one for one in lab.lua(LYING).split() if one not in known]
 require(new, "nothing new")
 for one in new:
     away = float(lab.lua(f"s3_player_host.distance(alife_object({one}).position)"))

@@ -3,9 +3,9 @@
 -- process of its own with many players, so what is found on a map has to come back on that map,
 -- and a stash belongs to those who have learned of it.
 
-WAIT = { 30 * 60, 60 * 60 }  -- s until something else lies on the map instead of what was taken
-AWAY = 150                   -- m from every player, so that nobody waits next to a place
-SHARED_AFTER = 48 * 3600     -- s of real time, then a stash is open for everybody
+WAIT = nil          -- s until something else lies on the map instead of what was taken, { from, to }
+AWAY = 150          -- m from every player, so that nobody waits next to a place
+SHARED_AFTER = nil  -- s of real time, then a stash is open for everybody
 
 local LOOK = 5000    -- ms
 local MOVED = 10     -- m, further from its place it is not that thing any more, or fell through the floor
@@ -96,7 +96,7 @@ local function things()
     function setup.try_spawn_world_item(anywhere)
         if anywhere then return spawn(anywhere) end  -- a new game. Otherwise something was taken, see look()
     end
-    RegisterScriptCallback("actor_on_update", look)
+    if WAIT then RegisterScriptCallback("actor_on_update", look) end
 end
 
 -- Stashes. treasure_manager.caches says of every box: false, it is free, a text, what will be in
@@ -119,7 +119,7 @@ end
 
 function may_open(box, player)
     local one = owners()[box]
-    if not one or os.time() - one.at > SHARED_AFTER or one.who[player] then return true end
+    if not one or os.time() - one.at >= SHARED_AFTER or one.who[player] then return true end
     for _, mate in ipairs(s3_squad_host.mates(player)) do
         if one.who[mate] then return true end
     end
@@ -202,7 +202,9 @@ local function stashes()
     end
 end
 
-function install()
+-- wait: { from, to } in seconds, or nil when nothing comes back. shared: seconds
+function install(wait, shared)
+    WAIT, SHARED_AFTER = wait, shared
     things()
     stashes()
 end

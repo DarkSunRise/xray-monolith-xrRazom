@@ -1,0 +1,67 @@
+-- The rules of this world that its owner can choose, "rules" in world.json. The coordinator writes them
+-- for each map before it starts, see travel/rules.py.
+--
+-- What only concerns the player is also in the menu of mod settings. If the owner has decided on it,
+-- the players get that value the way the co-op gives them its host's settings, which locks the page.
+-- It locks pages and not lines, so every rule has one of its own.
+local function key(name) return "s3_rules/" .. name .. "/on" end
+local OWN = { "healing", "armour_repair" }  -- of a player
+local rules = {
+    healing = "player",        -- bandages, medkits and stimulants mend limbs for good
+    armour_repair = "player",  -- mechanics mend suits and helmets
+    loot_back_from = 30,       -- minutes until something else lies on the map instead of what was taken,
+    loot_back_to = 60,         -- or -1 for never
+    stash_hours = 48,          -- a stash is only for whoever has learned of it. 0 is for everybody at once
+}
+local args = " " .. command_line() .. " "
+local ingame = args:find("%s%-s3_ingame%s") ~= nil
+local server = args:find("%s%-s3_server%s") ~= nil
+
+-- Client: how this player plays.
+function own(name)
+    return ui_mcm.get(key(name)) == true
+end
+
+-- Server: a number, true or false, or "player" when everybody chooses.
+function get(name)
+    return rules[name]
+end
+
+-- Everybody on the map hears of it, and whoever enters later.
+function decide(name, value)
+    rules[name] = value
+    if value == "player" then
+        XrrMcm():AuthorityRemove(key(name))
+    else
+        XrrMcm():AuthoritySetBool(key(name), value)
+    end
+    XrrMcm():AuthorityFlush()
+end
+
+-- Server, while the scripts load
+function start(options)
+    local file = io.open(options.path("s3-rules.txt"), "r")
+    if not file then return end
+    for name, value in file:read("*a"):gmatch("([%w_]+) (%S+)") do
+        rules[name] = tonumber(value) or value == "true" or value ~= "false" and value
+    end
+    file:close()
+end
+
+function install()
+    for _, name in ipairs(OWN) do decide(name, rules[name]) end
+end
+
+if ingame and not server then
+    function on_mcm_load()
+        local page = { id = "s3_rules", gr = {} }
+        for _, name in ipairs(OWN) do
+            local text = "ui_mcm_s3_rules_" .. name
+            page.gr[#page.gr + 1] = { id = name, sh = true, text = text, gr = {
+                { id = "title", type = "slide", link = "ui_options_slider_player", text = text, size = { 512, 50 }, spacing = 20 },
+                { id = "on", type = "check", val = 1, def = true },
+            } }
+        end
+        return page
+    end
+end

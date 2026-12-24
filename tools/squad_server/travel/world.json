@@ -8,6 +8,12 @@
   "maps_at_once": 5,
   "autosave_seconds": 300,
   "idle_seconds": 900,
+  "rules": {
+    "healing": "player",
+    "armour_repair": "player",
+    "loot_back_minutes": [30, 60],
+    "stash_hours": 48
+  },
   "adaptive_idle": true,
   "reserve_mib": 3072,
   "maps": [

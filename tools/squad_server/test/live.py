@@ -78,6 +78,10 @@ class Live(OnlineLab):
         if self.service.poll() is None:  # else an earlier reload failed halfway
             self.stop()
         if new:
+            if clients:  # else the test driver waits for what the old character had
+                self.clients.clear()
+                for left in self.sync.glob("peer*"):
+                    left.unlink()
             self.forget_world()
             self.prepare(False)
         importlib.reload(provision).redeploy(self.root, clients)  # its list of files may have changed

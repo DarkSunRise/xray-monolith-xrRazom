@@ -17,6 +17,7 @@ from .coordinator import Coordinator
 from .database import DatabaseLost
 from .host import HostFailed, Login, publish
 from .mapserver import MapServer
+from .rules import for_map
 from .store import CharacterStore
 from .worldclock import WorldClock
 
@@ -68,6 +69,7 @@ class World(Coordinator):
         self.hint = None
         self.maps_at_once = config.get("maps_at_once", 10)
         self.flags = config.get("server_flags", [])
+        self.rules = for_map(config)
         self.maps = {}
         for index, one in enumerate(config["maps"]):
             require(re.fullmatch(r"[a-z0-9_]+", one["level"]) and re.fullmatch(r"[a-z0-9_]+", one["start"]),
@@ -153,7 +155,7 @@ class World(Coordinator):
             return
         one.server = MapServer(one.folder, one.level, one.port)
         try:
-            known = one.server.launch(one.start, self.flags)
+            known = one.server.launch(one.start, self.flags, self.rules)
         except FAULTS as error:
             print(one.level, "could not start:", error, flush=True)
             one.failures.append(now)

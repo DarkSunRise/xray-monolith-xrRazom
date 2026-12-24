@@ -35,6 +35,7 @@ The first start creates the initial checkpoints one map at a time. Players can e
 | `port` | UDP port of the first map. Every other map takes the next one, in the order of the list. Forward the whole range on the router. |
 | `players` | Slots of each map |
 | `pvp` | Whether players can hurt each other. Squadmates never do. Takes effect with the next `provision.py`. |
+| `rules` | How the game treats its players, [below](#rules) |
 | `restart_at` | When the world restarts every day, in the owner's local time. Players are warned 5 minutes ahead. It gives every map a fresh start, so leave it on. |
 | `maps` | The first one is where everybody logs in, and it always runs. A map that is not in the list has its exits closed. Add new ones at the end, because the order gives the ports. |
 | `maps_at_once` | How many may run together. An empty map makes room for a needed one. |
@@ -42,6 +43,19 @@ The first start creates the initial checkpoints one map at a time. Players can e
 | `adaptive_idle` | New template enables it. A first visit keeps a surface map warm for 240 s and an underground for 75 s. Each return before shutdown adds one period, up to four periods or the world timeout. |
 | `reserve_mib` | Below this amount of available Windows RAM, retire one unused map at a time through the ordinary save path. New template sets 3072. Zero disables this. |
 | `autosave_seconds` | What a crash of a map can cost its players |
+
+### Rules
+
+`"rules"` in `world.json`, for GAMMA. What is left out stays as it is here. A map reads them when it starts, so restart the world after a change. A wrong name or value stops the world from starting and is named.
+
+| Rule | Unless you say otherwise | Meaning |
+|---|---|---|
+| `healing` | `"player"` | Bandages, medkits and stimulants mend limbs for good. In GAMMA they only lend health, and a second medicine has to follow. Painkillers still lend it |
+| `armour_repair` | `"player"` | Mechanics mend suits and helmets with all their parts, for the price that GAMMA has for it. In GAMMA only repair kits do |
+| `loot_back_minutes` | `[30, 60]` | How long until something else lies on the map instead of a thing that was taken. `false`: nothing comes back |
+| `stash_hours` | `48` | How long a stash waits for the squad that has learned of it. `0`: everybody may open it at once |
+
+`true` and `false` in the first two are for everybody. With `"player"` each player chooses in the menu of mod settings, under Squad3 Online. It is on until the player turns it off, and works at once. If the server has decided, the page of that rule shows the value and is locked.
 
 ### Players
 
@@ -153,6 +167,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 |---|---|
 | `daily` | Trade, looting, food, a stash of one's own, a repaired gun, and a mate who lifts the wounded. All through the windows of the game |
 | `loot` | A stash opens for whoever has learned of it, from a PDA or a body, and for everybody when it is old. The box is used again. What was taken from the map comes back away from the players |
+| `care` | A bandage, a medkit and a stimulant mend a leg for good, a painkiller does not. A mechanic mends a suit and a helmet with their parts, for money. One player turns both off, and then the server decides for everybody |
 | `hired` | A hired companion goes along to the next map with the same things and contract, and does not listen to strangers |
 | `menu` | A player leaves to the main menu, stays there, and comes back with the multiplayer button |
 | `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves, an unloaded gun, and two guns of a kind on the road |

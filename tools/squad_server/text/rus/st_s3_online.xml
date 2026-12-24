@@ -33,4 +33,25 @@
 	<string id="st_s3_trip_wait">
 		<text>Путь разведывают. Подождите здесь немного...</text>
 	</string>
+	<string id="ui_mcm_menu_s3_rules">
+		<text>Squad3 Online</text>
+	</string>
+	<string id="ui_mcm_s3_rules_healing_on">
+		<text>Лечение конечностей навсегда</text>
+	</string>
+	<string id="ui_mcm_s3_rules_healing_on_desc">
+		<text>Аптечки, бинты и стимуляторы лечат конечности насовсем. Без этого, как в GAMMA, нужно второе лекарство. Если пункт закрыт, так решил сервер.</text>
+	</string>
+	<string id="ui_mcm_s3_rules_armour_repair_on">
+		<text>Механик чинит броню и шлемы</text>
+	</string>
+	<string id="ui_mcm_s3_rules_armour_repair_on_desc">
+		<text>За деньги и сразу со всеми деталями. Без этого, как в GAMMA, броню чинят только ремкомплектами. Если пункт закрыт, так решил сервер.</text>
+	</string>
+	<string id="ui_mcm_s3_rules_healing">
+		<text>Лечение</text>
+	</string>
+	<string id="ui_mcm_s3_rules_armour_repair">
+		<text>Ремонт брони</text>
+	</string>
 </string_table>

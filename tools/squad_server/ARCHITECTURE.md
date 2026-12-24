@@ -71,6 +71,8 @@ A module that has to hear of something in a lower layer registers itself there: 
 | Part | Owns | Knows nothing about |
 |---|---|---|
 | [Local work](games/gamma/s3_tasks_host.script) | That a map only offers tasks within itself, and no bounty without a victim | How a task picks its target |
+| [Rules of the world](games/gamma/s3_rules_mcm.script) | What the owner has chosen in `world.json`, what each player has chosen in the menu, and which of them counts | What a rule changes |
+| [Wounds and armour](games/gamma/s3_care.script), only in a client | That medicine mends limbs for good, and mechanics mend armour | Who has chosen it |
 | [Placed tasks](games/gamma/s3_placed_tasks_host.script) | Which tasks of GAMMA wait for the player at a fixed place | How a task travels |
 
 ### Raid into Darkness
@@ -162,6 +164,7 @@ Places where the server does not do what the game means, and what would replace 
 | The server keeps an actor of its own | Every script that asks for "the actor" gets it unless somebody redirects that script | GAMMA's scripts would have to name a player. Around 4,600 lines use `db.actor`, so redirect them where it matters |
 | [The world's own life](anomaly/s3_world_host.script) puts the nearest player into `db.actor`, or their rank on the server's actor, for the length of a call | Breaks silently when GAMMA renames these functions | Conditions that take the player as an argument |
 | `grok_dynamic_despawner` is off | A crowded place keeps all of its NPCs | A limit that counts from every player |
+| Limbs heal for good, and mechanics mend armour. GAMMA wants a second medicine, and repair kits | Medicine and kits are worth less. The owner of the world can turn it off, and so can a player | None, it is a choice of the owner |
 | A thing taken from the map comes back after 30 to 60 minutes, 150 m or more from every player. GAMMA puts it on another map at once | The numbers are a guess. After a restart the time counts anew | Numbers from a game with people |
 | A stash opens for everybody 48 hours after somebody has learned of it | The owner may come too late | Fine for a world that goes on: a box that nobody empties is lost for the next stash |
 | Coordinates always lead to a stash on the map where they were found | GAMMA also takes the maps around | Marks and contents that another map keeps |

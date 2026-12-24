@@ -31,8 +31,8 @@ class FakeServer(FakeHost):
         self.report = self.clock = None
         self.doors, self.answers, self.kept = [], [], False
 
-    def launch(self, start, extra=()):
-        self.dead = False
+    def launch(self, start, extra=(), rules=b""):
+        self.dead, self.rules = False, rules
         return self.level in self.disk
 
     def known(self): return self.level in self.disk or not self.unprepared
@@ -132,6 +132,17 @@ class OnlineTests(unittest.TestCase):
             self.configure(server_flags=["-s3_FULL_VERTICES"])
         self.assertEqual(FakeServer.boots, boots)
         self.configure(server_flags=["-s3_stage_6"])
+
+    def test_rules_of_the_world_reach_a_map(self):
+        self.assertEqual(self.world.maps[CORDON].server.rules, b"")
+        self.configure(rules={"healing": False, "armour_repair": "player", "loot_back_minutes": [5, 10], "stash_hours": 0})
+        self.assertEqual(self.world.maps[CORDON].server.rules, b"healing false\narmour_repair player\nloot_back_from 5\nloot_back_to 10\nstash_hours 0\n")
+        boots = FakeServer.boots
+        for wrong in ({"healing": 1}, {"loot_back_minutes": [10, 5]}, {"loot_back_minutes": True}, {"stash_hours": "48"},
+                      {"heeling": True}, ["healing"]):
+            with self.assertRaises((ValueError, RuntimeError)):
+                self.configure(rules=wrong)
+        self.assertEqual(FakeServer.boots, boots)
 
     def configure(self, **options):
         path = self.root / "world.json"
