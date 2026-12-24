@@ -12,12 +12,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "test"))
 from headless_profile import destinations, startup
 from load_profile import Samples, client, server, summary
 from run_crowd import ticks
-from headless_results import (BAR, CORDON, FIELDS, MEMORY, TRAVEL, compare_data, face_report, module_counts,
+from headless_results import (BAR, CORDON, FIELDS, MEMORY, TRAVEL, cform_reports, compare_data, face_report, module_counts,
                               motion_report, summarize, verified_linux, verified_trial, verify_backend, verify_log,
                               visit_series, wine_media_modules)
 
 
 class HeadlessTests(unittest.TestCase):
+    def test_require_complete_static_tree_on_every_visit(self):
+        complete = b"[s3headless] cform faces=51 nodes=50 direct=1 build_us=298 verified=50\n"
+        timed = complete.replace(b"verified=50", b"verified=0")
+        control = timed.replace(b"direct=1", b"direct=0")
+        self.assertEqual(len(cform_reports(complete * 3, 3, verify=True)), 3)
+        self.assertEqual(cform_reports(timed, 1)[0]["verified"], 0)
+        self.assertEqual(cform_reports(control, 1, direct=False)[0]["faces"], 51)
+        for bad in (timed, control, b"", complete * 2, complete.replace(b"51", b"50"),
+                    complete.replace(b"verified=50", b"verified=49"), complete.replace(b"298", b"0")):
+            with self.assertRaises(ValueError):
+                cform_reports(bad, 1, verify=True)
+
     def test_destination_start_sections_in_config_order(self):
         maps = [{"level": CORDON, "start": "camp"}, {"level": "l11_pripyat", "start": "center"},
                 {"level": "pripyat", "start": "port"}]

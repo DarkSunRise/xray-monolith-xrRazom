@@ -19,7 +19,7 @@ from run_crowd import Memory
 from run_online import BARRACKS, CORDON, OnlineLab
 from run_travel import log_for, require, same_character, wait_for
 from walk import protect
-from load.headless_results import face_report, module_counts, motion_report, verify_backend, verify_log
+from load.headless_results import cform_reports, face_report, module_counts, motion_report, verify_backend, verify_log
 
 
 BAR = "l05_bar"
@@ -66,6 +66,10 @@ def modules(pid):
         kernel.CloseHandle(handle)
 
 
+def solver_counts(paths):
+    return tuple(path.read_bytes().count(b"ODE Message 3: LCP internal error") for path in paths)
+
+
 def sample(lab, player, level, inspect=False, handles=False):
     # Keep both processes active on the same map. Give the join, precache and
     # server-side join guard time to finish, then sample over a full second.
@@ -82,6 +86,12 @@ def sample(lab, player, level, inspect=False, handles=False):
     if inspect:
         for role, pid in pids.items():
             result[role]["modules"] = modules(pid)
+    if "-s3_qa_stderr" in lab.client_flags:
+        # Totals at the end of each sample. Map processes share a stream and
+        # an idle map can still be closing during the next client's visit.
+        maps, client = solver_counts((lab.sync / "world-1.out", lab.sync / "peer1-stderr.log"))
+        result["server"]["ode_all_maps_cumulative"] = maps
+        result["client"]["ode_cumulative"] = client
     print(level, result, flush=True)
     return result
 
@@ -259,7 +269,7 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
             record["server"]["hearing_callback"] = int(b"NPC hearing callback delivered" in data)
             for role in record.values():
                 require(not any(role["modules"].values()), "optional DLLs loaded on " + level)
-    if "-s3_verify_motions" in flags or "-s3_verify_lods" in flags:
+    if any(flag in flags for flag in ("-s3_verify_motions", "-s3_verify_lods", "-s3_verify_cform")):
         audits = {k: log_for(lab.root / "maps" / k / "appdata").read_bytes() for k in result}
         audits["client"] = log
         for role, data in audits.items():
@@ -267,6 +277,9 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
                 print("Verified motions", role, motion_report(data, verify=True), flush=True)
             if "-s3_verify_lods" in flags:
                 print("Verified collision", role, face_report(data, verify=True), flush=True)
+            if "-s3_verify_cform" in flags:
+                trees = cform_reports(data, 1 + moves if role == "client" else 1, verify=True)
+                print("Verified OPCODE nodes", role, sum(row["verified"] for row in trees), flush=True)
     if not quick:
         samples = Samples()
         read_client(log.decode("cp1251", "replace").splitlines(), samples)
@@ -293,7 +306,7 @@ def trial(root, stage, quick, archive=None, laps=1, gpu=False, extra=(), check_s
         stderr_logs = ()
         if "-s3_qa_stderr" in extra:
             stderr_logs = (lab.sync / "world-1.out", lab.sync / "peer1-stderr.log")
-            maps, client = (f.read_bytes().count(b"ODE Message 3: LCP internal error") for f in stderr_logs)
+            maps, client = solver_counts(stderr_logs)
             print("ODE LCP messages, all maps and client", maps, client, flush=True)
         path = lab.sync / "result.json"
         path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -329,6 +342,9 @@ if __name__ == "__main__":
     lods = parser.add_mutually_exclusive_group()
     lods.add_argument("--full-lods", action="store_true", help="keep every progressive drawing mesh in memory")
     lods.add_argument("--verify-lods", action="store_true", help="compare collision triangles with full index buffers")
+    cform = parser.add_mutually_exclusive_group()
+    cform.add_argument("--stock-cform", action="store_true", help="build the intermediate OPCODE tree as well")
+    cform.add_argument("--verify-cform", action="store_true", help="compare every static collision node with OPCODE")
     parser.add_argument("--eager-particles", action="store_true", help="load the whole particle library up front")
     parser.add_argument("--verify-xml", action="store_true", help="compare expanded XML bytes with stock includes")
     parser.add_argument("--repeat-xml", action="store_true", help="read repeated XML includes individually")
@@ -355,6 +371,10 @@ if __name__ == "__main__":
         extra.append("-s3_full_lods")
     if args.verify_lods:
         extra.append("-s3_verify_lods")
+    if args.stock_cform:
+        extra.append("-s3_stock_cform")
+    if args.verify_cform:
+        extra.append("-s3_verify_cform")
     if args.eager_particles:
         extra.append("-s3_eager_particles")
     if args.verify_xml and args.repeat_xml:
@@ -387,6 +407,8 @@ if __name__ == "__main__":
         parser.error("motion verification requires a NullRenderer client")
     if args.gpu and args.verify_lods:
         parser.error("triangle verification requires a NullRenderer client")
+    if args.gpu and args.verify_cform:
+        parser.error("level collision verification requires a NullRenderer client")
     if args.laps < 1 or (args.laps > 1 and (args.quick or args.series)):
         parser.error("--laps requires a single full trial")
     root = args.root.resolve(strict=True)

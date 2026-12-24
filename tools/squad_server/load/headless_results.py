@@ -61,6 +61,22 @@ def face_report(log, verify=False):
     return dict(progressive_indices=total, collision_indices=used, verified_triangles=checked)
 
 
+def cform_reports(log, loads, *, direct=True, verify=False):
+    """One final static level tree per load. Count the client and the servers independently."""
+    rows = re.findall(rb"\[s3headless\] cform faces=(\d+) nodes=(\d+) direct=(\d+) "
+                      rb"build_us=(\d+) verified=(\d+)", log)
+    if len(rows) != loads or loads <= 0:
+        raise ValueError("unexpected number of level collision trees")
+    result = []
+    for row in rows:
+        faces, nodes, built, micros, checked = map(int, row)
+        if (not nodes or nodes + 1 != faces or not micros or built != int(direct)
+                or checked not in (0, nodes) or (checked and not built) or (verify and checked != nodes)):
+            raise ValueError("invalid level collision tree report")
+        result.append(dict(faces=faces, nodes=nodes, direct=built, build_us=micros, verified=checked))
+    return result
+
+
 def summarize(trials):
     if not trials:
         raise ValueError("need a complete trial")
