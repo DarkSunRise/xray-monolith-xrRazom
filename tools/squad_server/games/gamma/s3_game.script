@@ -10,9 +10,36 @@ function routes()
     return s3_routes
 end
 
+-- Both of these GAMMA save callbacks repeatedly split the same MCM paths.
+-- They only read the segments. Limit reuse to their own script environments,
+-- never cache option values, and leave all other callers of str_explode alone.
+local function cache_setting_paths()
+    if command_line():find("%-s3_stock_mcm") then return end
+    local paths, count = {}, 0
+    local split = str_explode
+    local function parts(path, sep, ...)
+        if sep ~= "/" or type(path) ~= "string" or select("#", ...) > 0 then return split(path, sep, ...) end
+        local known = paths[path]
+        if known then return known end
+        local result = split(path, sep)
+        if count < 8192 then
+            paths[path] = result
+            count = count + 1
+        end
+        return result
+    end
+    for _, name in ipairs({"smr_config", "dph_mcm_save_storage"}) do
+        local env = rawget(_G, name)
+        if type(env) == "table" and env ~= _G and env.str_explode == split then
+            rawset(env, "str_explode", parts)
+        end
+    end
+end
+
 -- On the first update of a map, after every patch of the co-op. Whoever wraps a name later is
 -- asked first, so the order matters.
 local function install()
+    cache_setting_paths()
     s3_placed_tasks_host.install()
     s3_task_travel_host.install(s3_placed_tasks_host.PLACED)
     s3_journal_host.install()
