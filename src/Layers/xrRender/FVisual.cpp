@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 #pragma hdrstop
 
 #pragma warning(disable:4995)
@@ -38,6 +39,16 @@ void Fvisual::Release()
 void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
 {
 	dxRender_Visual::Load(N, data, dwFlags);
+	if (xrr_simulation::no_device())
+	{
+		// SkeletonX owns CPU vertices and duplicates the index chunk for
+		// bone faces and ray queries. Static level collision uses the CFORM.
+		vBase = iBase = 0;
+		if (!(dwFlags & VLOAD_NOVERTICES)) vCount = 0;
+		iCount = data->find_chunk(OGF_INDICES) ? data->r_u32() : 0;
+		dwPrimitives = iCount / 3;
+		return;
+	}
 
 	D3DVERTEXELEMENT9 dcl [MAX_FVF_DECL_SIZE];
 	D3DVERTEXELEMENT9* vFormat = 0;

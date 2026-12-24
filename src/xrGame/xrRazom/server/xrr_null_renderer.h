@@ -68,4 +68,42 @@ protected:
         _RELEASE(HW.pDevice);
     }
 };
+
+// Keep the clock, viewport and model library contract of the same game
+// binary. No presentation, driver, command stream, GPU cache or uploads.
+class NullRenderer final : public OffscreenRenderer
+{
+public:
+    void OnDeviceCreate(LPCSTR) override { ::Render->create(); }
+    void OnDeviceDestroy(BOOL) override {}
+    void DeferredLoad(BOOL) override {}
+    void ResourcesDeferredUpload() override
+    {
+        if (xrr_server_has_flag("-s3_profile")) Resources->Dump(true);
+    }
+    void ResourcesDeferredUnload() override {}
+    void ResourcesGetMemoryUsage(u32& m, u32& n, u32& lm, u32& ln) override { m = n = lm = ln = 0; }
+    void ResourcesDestroyNecessaryTextures() override {}
+    void ResourcesStoreNecessaryTextures() override {}
+    void ResourcesDumpMemoryUsage() override {}
+    void ResourcesPrefetchCreateTexture(LPCSTR) override {}
+    bool HWSupportsShaderYUV2RGB() override { return false; }
+    BOOL GetForceGPU_REF() override { return FALSE; }
+    u32 GetCacheStatPolys() override { return 0; }
+    void SetCacheXform(Fmatrix&, Fmatrix&) override {}
+    void SetCacheXform_prev(Fmatrix&, Fmatrix&) override {}
+    void OnAssetsChanged() override {}
+
+private:
+    void create_backend() override
+    {
+        R_ASSERT(!HW.pDevice && !HW.pContext && !HW.m_pSwapChain);
+        Msg("[s3headless] NullRenderer, no D3D device, context or swap chain");
+    }
+
+    void release_backend() override
+    {
+        R_ASSERT(!HW.pDevice && !HW.pContext && !HW.m_pSwapChain);
+    }
+};
 }

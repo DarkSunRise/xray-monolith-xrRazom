@@ -111,12 +111,14 @@ CMainMenu::CMainMenu()
 
 	GetPlayerName();
 	GetCDKeyFromRegistry();
+	menu.done("ui_identity");
 	m_demo_info_loader = NULL;
 
 	if (!g_dedicated_server)
 	{
 		g_btnHint = xr_new<CUIButtonHint>();
 		g_statHint = xr_new<CUIButtonHint>();
+		menu.done("ui_hints");
 		//m_pGameSpyFull					= xr_new<CGameSpy_Full>();
 
 		for (u32 i = 0; i < u32(ErrMax); i++)
@@ -147,6 +149,7 @@ CMainMenu::CMainMenu()
 	}
 
 	Device.seqFrame.Add(this,REG_PRIORITY_LOW - 1000);
+	menu.done("ui_error_boxes");
 }
 
 CMainMenu::~CMainMenu()

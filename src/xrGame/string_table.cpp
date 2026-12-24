@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "string_table.h"
+#include "xrRazom/server/xrr_loading.h"
 
 #include "ui/xrUIXmlParser.h"
 #include "xr_level_controller.h"
@@ -42,6 +43,7 @@ BOOL use_english_text_for_missing_translations = TRUE;
 void CStringTable::Init()
 {
 	if (NULL != pData) return;
+	xrr_loading::Phases phases;
 
 	pData = xr_new<STRING_TABLE_DATA>();
 
@@ -88,6 +90,7 @@ void CStringTable::Init()
 #endif // #ifdef DEBUG
 	//---
 	ReparseKeyBindings();
+	phases.done("translations");
 
 	// xrRazom: brand the main-menu version line and the loading-screen title with the
 	// co-op build's version. DXML has already appended "Modded Exes, <ver>" to

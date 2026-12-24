@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 #pragma hdrstop
 
 #include "Shader.h"
@@ -71,12 +72,12 @@ void resptrcode_shader::create(IBlender* B, LPCSTR s_shader, LPCSTR s_textures, 
 //////////////////////////////////////////////////////////////////////////
 void resptrcode_geom::create(u32 FVF, ID3DVertexBuffer* vb, ID3DIndexBuffer* ib)
 {
-	_set(DEV->CreateGeom(FVF, vb, ib));
+	if (!xrr_simulation::no_device()) _set(DEV->CreateGeom(FVF, vb, ib));
 }
 
 void resptrcode_geom::create(D3DVERTEXELEMENT9* decl, ID3DVertexBuffer* vb, ID3DIndexBuffer* ib)
 {
-	_set(DEV->CreateGeom(decl, vb, ib));
+	if (!xrr_simulation::no_device()) _set(DEV->CreateGeom(decl, vb, ib));
 }
 
 //////////////////////////////////////////////////////////////////////

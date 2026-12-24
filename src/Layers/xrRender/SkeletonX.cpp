@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 #pragma hdrstop
 
 #pragma warning(disable:4995)
@@ -243,7 +244,8 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 
 	//u16			hw_bones_cnt		= u16((HW.Caps.geometry.dwRegisters-22)/3);
 	//	Igor: some shaders in r1 need more free constant registers
-	u16 hw_bones_cnt = u16((HW.Caps.geometry.dwRegisters - 22 - 3) / 3);
+	// A negative limit selects the existing CPU path even for bone index zero.
+	int hw_bones_cnt = xrr_simulation::no_device() ? -1 : u16((HW.Caps.geometry.dwRegisters - 22 - 3) / 3);
 
 #if RENDER == R_R1
 	if (ps_r1_SoftwareSkinning == 1)
@@ -285,7 +287,7 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 			crc						= crc32	(data->pointer(),size);
 			Vertices1W.create		(crc,dwVertCount,(vertBoned1W*)data->pointer());
 #else
-			if (1 == bids.size())
+			if (hw_bones_cnt >= 0 && 1 == bids.size())
 			{
 				// HW- single bone
 				RenderMode = RM_SINGLE;

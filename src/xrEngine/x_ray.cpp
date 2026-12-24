@@ -847,6 +847,7 @@ struct damn_keys_filter
 
 	damn_keys_filter()
 	{
+		if (xrr_simulation::windowless()) return;
 		// Screen saver stuff
 
 		bScreenSaverState = FALSE;
@@ -903,6 +904,7 @@ struct damn_keys_filter
 
 	~damn_keys_filter()
 	{
+		if (xrr_simulation::windowless()) return;
 		if (bScreenSaverState)
 			// Restoring screen saver
 			SystemParametersInfo(SPI_SETSCREENSAVEACTIVE, TRUE, NULL, 0);
@@ -1124,11 +1126,15 @@ int APIENTRY WinMain_impl(HINSTANCE hInstance,
 
 	compute_build_id();
 	Core._initialize("xray", NULL, TRUE, fsgame[0] ? fsgame : NULL);
-	renderdoc_initialize();
+#if defined(STATIC_RENDERER_R4)
+	xrr_simulation::configure();
+#endif
+	if (!xrr_simulation::no_device()) renderdoc_initialize();
 
 	InitSettings();
 	Msg(XRAY_MONOLITH_VERSION);
 
+	if (!xrr_simulation::no_device())
 	{
 		FS_FileSet fset;
 		FS.file_list(fset, "$game_data$", FS_ListFiles, "*");

@@ -7,9 +7,14 @@
 // the complete renderer. Drawing a real warmup also needs the stock backend.
 namespace xrr_simulation
 {
-inline unsigned stage()
+inline unsigned selected_stage = 0;
+inline unsigned stage() { return selected_stage; }
+
+// Called only by the static DX11 executable, once Core has parsed its
+// arguments. Global renderer objects, tools and older backends stay stock.
+inline void configure()
 {
-    static const unsigned value = []() -> unsigned
+    selected_stage = []() -> unsigned
     {
         if (!xrr_headless() || xrr_server_has_flag("-s3_stock_loading") ||
             xrr_server_has_flag("-s3_render_precache") || xrr_server_has_flag("-s3_stage_0"))
@@ -21,7 +26,6 @@ inline unsigned stage()
         if (xrr_server_has_flag("-s3_stage_5")) return 5;
         return 6;
     }();
-    return value;
 }
 
 inline bool skip_texture_descriptions() { return stage() >= 1; }
@@ -29,6 +33,7 @@ inline bool skip_scene() { return stage() >= 2; }
 inline bool windowless() { return stage() >= 3; }
 inline bool sound_events_only() { return stage() >= 4; }
 inline bool skip_ui_draw() { return stage() >= 5; }
+inline bool no_device() { return stage() >= 6; }
 
 inline void heard_sound()
 {

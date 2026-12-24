@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrr_headless.h"
+#include "xrr_loading.h"
 
 // The camera and UI still ask for a viewport. Postprocessing has no
 // consumers on a map server or a hidden QA client.
@@ -38,7 +39,9 @@ inline IRender_Target* target(IRender_Target* real)
 inline void create_models(CRender& render)
 {
     render.Models = xr_new<CModelPool>();
+    xrr_loading::Phases phases;
     render.PSLibrary.OnCreate();
+    phases.done("particle_library");
     Device.ModelDefferClear = xr_make_delegate(render.Models, &CModelPool::DeleteQueuedDeffer);
     Msg("[s3headless] stage=%u CPU models and lights, no scene targets", stage());
 }

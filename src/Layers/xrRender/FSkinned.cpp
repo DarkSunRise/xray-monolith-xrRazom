@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 #pragma hdrstop
 
 #pragma warning(disable:4995)
@@ -460,6 +461,7 @@ void CSkeletonX_ST::Load(const char* N, IReader* data, u32 dwFlags)
 
 void CSkeletonX_ext::_Load_hw(Fvisual& V, void* _verts_)
 {
+	if (xrr_simulation::no_device()) return;
 	// Create HW VB in case this is possible
 //	BOOL	bSoft				= HW.Caps.geometry.bSoftware;
 	//	u32		dwUsage				= /*D3DUSAGE_WRITEONLY |*/ (bSoft?D3DUSAGE_SOFTWAREPROCESSING:0);	// VB may be read by wallmarks code

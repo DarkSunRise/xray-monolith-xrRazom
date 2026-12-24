@@ -15,6 +15,7 @@
 #if defined(USE_DX11)
 #include "../../xrGame/xrRazom/server/xrr_null_renderer.h"
 #include "../../xrGame/xrRazom/server/xrr_null_ui.h"
+#include "../../xrGame/xrRazom/server/xrr_null_effects.h"
 #endif
 #include "dxObjectSpaceRender.h"
 #endif // _EDITOR
@@ -60,6 +61,7 @@ RENDER_FACTORY_IMPLEMENT(ConsoleRender)
 #if defined(USE_DX11)
 IRenderDeviceRender* dxRenderFactory::CreateRenderDeviceRender()
 {
+	if (xrr_simulation::no_device()) return xr_new<xrr_simulation::NullRenderer>();
 	if (xrr_simulation::windowless()) return xr_new<xrr_simulation::OffscreenRenderer>();
 	return xr_new<dxRenderDeviceRender>();
 }
@@ -80,14 +82,26 @@ RENDER_FACTORY_IMPLEMENT(StatsRender)
 #endif // _EDITOR
 
 #ifndef _EDITOR
-RENDER_FACTORY_IMPLEMENT(ThunderboltRender)
-RENDER_FACTORY_IMPLEMENT(ThunderboltDescRender)
-RENDER_FACTORY_IMPLEMENT(RainRender)
-RENDER_FACTORY_IMPLEMENT(LensFlareRender)
+#if defined(USE_DX11)
+#define RENDER_FACTORY_EFFECT(Class) \
+	I##Class* dxRenderFactory::Create##Class() \
+	{ \
+		if (UIRender && xrr_simulation::no_device()) return xr_new<xrr_simulation::Null##Class>(); \
+		return xr_new<dx##Class>(); \
+	} \
+	void dxRenderFactory::Destroy##Class(I##Class* effect) { xr_delete(effect); }
+#else
+#define RENDER_FACTORY_EFFECT RENDER_FACTORY_IMPLEMENT
+#endif
+RENDER_FACTORY_EFFECT(ThunderboltRender)
+RENDER_FACTORY_EFFECT(ThunderboltDescRender)
+RENDER_FACTORY_EFFECT(RainRender)
+RENDER_FACTORY_EFFECT(LensFlareRender)
 RENDER_FACTORY_IMPLEMENT(ImGuiRender)
-RENDER_FACTORY_IMPLEMENT(EnvironmentRender)
-RENDER_FACTORY_IMPLEMENT(EnvDescriptorMixerRender)
-RENDER_FACTORY_IMPLEMENT(EnvDescriptorRender)
-RENDER_FACTORY_IMPLEMENT(FlareRender)
+RENDER_FACTORY_EFFECT(EnvironmentRender)
+RENDER_FACTORY_EFFECT(EnvDescriptorMixerRender)
+RENDER_FACTORY_EFFECT(EnvDescriptorRender)
+RENDER_FACTORY_EFFECT(FlareRender)
+#undef RENDER_FACTORY_EFFECT
 #endif
 RENDER_FACTORY_IMPLEMENT(FontRender)

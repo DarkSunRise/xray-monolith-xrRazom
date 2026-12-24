@@ -14,7 +14,8 @@ inline bool xr_hidden_window()
         bool result = false;
         for (int i = 1; i < argc; ++i)
         {
-            if (!_wcsicmp(argv[i], L"-s3_server") || !_wcsicmp(argv[i], L"-s3_hidden"))
+            if (!_wcsicmp(argv[i], L"-s3_server") || !_wcsicmp(argv[i], L"-s3_hidden") ||
+                !_wcsicmp(argv[i], L"-s3_headless"))
             {
                 result = true;
                 break;

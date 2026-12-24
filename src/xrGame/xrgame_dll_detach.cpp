@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "xrRazom/server/xrr_loading.h"
 #include "ai_space.h"
 #include "object_factory.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
@@ -46,17 +47,21 @@ extern void InitHudSoundSettings();
 
 void init_game_globals()
 {
+	xrr_loading::Phases phases;
 	CreateUIGeom();
 	InitHudSoundSettings();
+	phases.done("hud_config");
 	if (!g_dedicated_server)
 	{
 		//		CInfoPortion::InitInternal					();
 		//.		CEncyclopediaArticle::InitInternal			();
 		CPhraseDialog::InitInternal();
+		phases.done("phrases");
 		InventoryUtilities::CreateShaders();
 	};
 	CCharacterInfo::InitInternal();
 	CSpecificCharacter::InitInternal();
+	phases.done("characters");
 	CHARACTER_COMMUNITY::InitInternal();
 	CHARACTER_RANK::InitInternal();
 	CHARACTER_REPUTATION::InitInternal();

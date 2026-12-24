@@ -50,7 +50,11 @@ light::light()
 	s_spot = NULL;
 	s_point = NULL;
 	vis.frame2test = 0; // xffffffff;
-	CHK_DX(CreateQuery(&vis.Q, D3DQUERYTYPE_OCCLUSION));
+	vis.Q = nullptr;
+	if (!xrr_simulation::no_device())
+	{
+		CHK_DX(CreateQuery(&vis.Q, D3DQUERYTYPE_OCCLUSION));
+	}
 	vis.visible = true;
 	vis.pending = false;
 	m_sectors = {};
