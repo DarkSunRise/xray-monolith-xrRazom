@@ -10,6 +10,7 @@
 #include "NET_Queue.h"
 #include "file_transfer.h"
 #include "hudmanager.h"
+#include "xrRazom/server/xrr_spawn_packets.h"
 
 #include "../xrphysics/iphworld.h"
 
@@ -270,6 +271,7 @@ bool CLevel::net_start_client6()
 
 		//		g_pGamePersistent->LoadTitle		("st_client_synchronising");
 		g_pGamePersistent->LoadTitle();
+		xrr_simulation::spawn_packets_consumed(net_Queue);
 		Device.PreCache(60, true, true);
 		net_start_result_total = TRUE;
 	}

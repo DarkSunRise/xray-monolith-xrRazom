@@ -18,6 +18,7 @@ public:
 	NET_Packet* Create(const NET_Packet& _other);
 	NET_Packet* Retreive();
 	void Release();
+	u32 DiscardUnused(u32 keep);
 	inline void Lock() { cs.Enter(); };
 	inline void Unlock() { cs.Leave(); };
 };

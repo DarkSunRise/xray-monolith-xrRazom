@@ -61,7 +61,7 @@ light::light()
 	X.S.posX = 0;
 	X.S.posY = 0;
 	X.S.size = SMAP_adapt_max;
-	RImplementation.v_all_lights.emplace(this);
+	if (!xrr_simulation::no_device()) RImplementation.v_all_lights.emplace(this);
 #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
 }
 
@@ -69,7 +69,7 @@ light::~light()
 {
 	m_parent = nullptr;
 #if (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
-	RImplementation.v_all_lights.erase(this);
+	if (!xrr_simulation::no_device()) RImplementation.v_all_lights.erase(this);
 	for (int f = 0; f < 6; f++) xr_delete(omnipart[f]);
 	_RELEASE(vis.Q);
 #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
@@ -248,6 +248,9 @@ void light::set_shadow(bool b)
 {
 	flags.bShadow=b;
 #if RENDER!=R_R1
+	// AI queries the actual light through the spatial database. Only the
+	// renderer uses the six extra point-light views for a shadow cubemap.
+	if (xrr_simulation::no_device()) return;
 	if (flags.type==IRender_Light::POINT)
 	{
 		if(flags.bShadow)
@@ -566,6 +569,7 @@ void light::optimize_smap_size()
 
 void light::export_()
 {
+	if (xrr_simulation::no_device()) return;
 	xform_calc();
 	if (flags.bShadow)
 	{

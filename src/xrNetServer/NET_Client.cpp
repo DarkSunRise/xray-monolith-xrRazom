@@ -140,6 +140,18 @@ INetQueue::~INetQueue()
 
 static u32 LastTimeCreate = 0;
 
+u32 INetQueue::DiscardUnused(u32 keep)
+{
+	xrCriticalSectionGuard guard(cs);
+	const u32 previous = unused.size();
+	while (unused.size() > keep)
+	{
+		xr_delete(unused.back());
+		unused.pop_back();
+	}
+	return previous - unused.size();
+}
+
 NET_Packet* INetQueue::Create()
 {
 	NET_Packet* P = 0;
