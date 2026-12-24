@@ -24,6 +24,14 @@ inline bool uncapped_precache(u32 frames_left)
     return frames_left && skip_visuals();
 }
 
+// Keep running FrameMove, including the game_loaded event at frame 5.
+// The final Begin/End pair releases the temporary light and textures.
+inline bool skip_precache_draw(u32 frames_left)
+{
+    static const bool render = xrr_server_has_flag("-s3_render_precache");
+    return frames_left > 1 && !render && skip_visuals();
+}
+
 // Keep process CPU time separate from time spent waiting for other workers.
 class Phases
 {

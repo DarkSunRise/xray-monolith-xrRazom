@@ -473,6 +473,7 @@ void CRenderDevice::on_idle()
 	// that countdown finishes and the loading screen has dismissed itself.
 	const bool simulate_only = headless && g_pGameLevel && g_pGameLevel->bReady &&
 		!dwPrecacheFrame && g_loading_events.empty() && !load_screen_renderer.IsActive() && !IsMainMenuActive();
+	const bool skip_draw = headless && b_is_Active && xrr_loading::skip_precache_draw(dwPrecacheFrame);
 
     if (g_pGamePersistent != nullptr)
     {
@@ -560,7 +561,7 @@ void CRenderDevice::on_idle()
     // TODO: Try to move this upper
 	// Detail and occlusion rendering are unnecessary here. Bones still drive
 	// NPC motion and targeting, and GameThread still owns deferred scheduling.
-	if (!simulate_only)
+	if (!simulate_only && !skip_draw)
 		secondary_tasks.run(&XRay::Engine::PreRenderPostTransformsThread);
 	if (mt_calc_bones)
 		secondary_tasks.run(&XRay::Engine::CalculateBonesThread);
@@ -614,7 +615,9 @@ void CRenderDevice::on_idle()
 	Statistic->RenderTOTAL_Real.FrameStart();
 	Statistic->RenderTOTAL_Real.Begin();
 
-	if (!simulate_only && b_is_Active && Begin())
+	if (skip_draw)
+		--dwPrecacheFrame;
+	else if (!simulate_only && b_is_Active && Begin())
 	{
 		START_PROFILE("Process seqRender", PROF_CAT(Rendering));
 		seqRender.Process(rp_Render);
