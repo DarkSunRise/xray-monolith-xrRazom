@@ -37,6 +37,7 @@ void CSkeletonX::_Copy(CSkeletonX* B)
 {
 	Parent = NULL;
 	ChildIDX = B->ChildIDX;
+	hit_mesh = B->hit_mesh;
 	Vertices1W = B->Vertices1W;
 	Vertices2W = B->Vertices2W;
 	Vertices3W = B->Vertices3W;
@@ -304,8 +305,11 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 			else
 			{
 				// software
-				crc = crc32(data->pointer(), size);
-				Vertices1W.create(crc, dwVertCount, (vertBoned1W*)data->pointer());
+				if (!hit_mesh.load<1>(pVO, dwVertCount))
+				{
+					crc = crc32(data->pointer(), size);
+					Vertices1W.create(crc, dwVertCount, pVO);
+				}
 				Engine.External.SetSkinningMode();
 			}
 #endif
@@ -340,8 +344,11 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 			else
 			{
 				// software
-				crc = crc32(data->pointer(), size);
-				Vertices2W.create(crc, dwVertCount, (vertBoned2W*)data->pointer());
+				if (!hit_mesh.load<2>(pVO, dwVertCount))
+				{
+					crc = crc32(data->pointer(), size);
+					Vertices2W.create(crc, dwVertCount, pVO);
+				}
 				Engine.External.SetSkinningMode();
 			}
 		}
@@ -372,8 +379,11 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 			}
 			else
 			{
-				crc = crc32(data->pointer(), size);
-				Vertices3W.create(crc, dwVertCount, (vertBoned3W*)data->pointer());
+				if (!hit_mesh.load<3>(pVO, dwVertCount))
+				{
+					crc = crc32(data->pointer(), size);
+					Vertices3W.create(crc, dwVertCount, pVO);
+				}
 				Engine.External.SetSkinningMode();
 			}
 		}
@@ -405,8 +415,11 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 			}
 			else
 			{
-				crc = crc32(data->pointer(), size);
-				Vertices4W.create(crc, dwVertCount, (vertBoned4W*)data->pointer());
+				if (!hit_mesh.load<4>(pVO, dwVertCount))
+				{
+					crc = crc32(data->pointer(), size);
+					Vertices4W.create(crc, dwVertCount, pVO);
+				}
 				Engine.External.SetSkinningMode();
 			}
 		}
@@ -505,6 +518,16 @@ void get_pos_bones(const vertBoned4W& vert, Fvector& p, CKinematics* Parent)
 // Wallmarks
 //-----------------------------------------------------------------------------------------------------
 #include "cl_intersect.h"
+
+BOOL CSkeletonX::_PickCollision(IKinematics::pick_result& r, float dist, const Fvector& S, const Fvector& D,
+                               u16* indices, CBoneData::FacesVec& faces)
+{
+	return hit_mesh.visit([&](auto view)
+	{
+		using Vertex = typename decltype(view)::Full;
+		return pick_bone<const Vertex>(view, Parent, r, dist, S, D, indices, faces);
+	});
+}
 
 BOOL CSkeletonX::_PickBoneSoft1W(IKinematics::pick_result& r, float dist, const Fvector& S, const Fvector& D,
                                  u16* indices, CBoneData::FacesVec& faces)

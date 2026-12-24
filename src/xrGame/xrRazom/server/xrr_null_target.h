@@ -2,6 +2,7 @@
 
 #include "xrr_headless.h"
 #include "xrr_loading.h"
+#include "xrr_hit_mesh.h"
 
 // The camera and UI still ask for a viewport. Postprocessing has no
 // consumers on a map server or a hidden QA client.
@@ -48,6 +49,7 @@ inline void create_models(CRender& render)
 
 inline void destroy_models(CRender& render)
 {
+    if (no_device() && xrr_server_has_flag("-s3_profile")) HitMesh::report();
     xr_delete(render.Models);
     render.PSLibrary.OnDestroy();
     Device.seqFrame.Remove(&render);

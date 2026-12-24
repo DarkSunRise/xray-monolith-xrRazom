@@ -8,6 +8,7 @@
 
 #include "SkeletonCustom.h"
 #include "SkeletonXVertRender.h"
+#include "../../xrGame/xrRazom/server/xrr_hit_mesh.h"
 
 // refs
 class CKinematics;
@@ -25,6 +26,7 @@ protected:
 	enum { RM_SKINNING_SOFT, RM_SINGLE, RM_SKINNING_1B, RM_SKINNING_2B, RM_SKINNING_3B, RM_SKINNING_4B };
 
 	CKinematics* Parent; // setted up by parent
+	xrr_simulation::HitMesh hit_mesh;
 	ref_smem<vertBoned1W> Vertices1W; // shared
 	ref_smem<vertBoned2W> Vertices2W; // shared
 	ref_smem<vertBoned3W> Vertices3W; // shared
@@ -77,6 +79,8 @@ protected:
 	virtual void _FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
 	                           Fvisual* V, u16 bone_id, u32 iBase, u32 iCount) =0;
 
+	BOOL _PickCollision(IKinematics::pick_result& r, float range, const Fvector& S, const Fvector& D, u16* indices,
+	                    CBoneData::FacesVec& faces);
 	BOOL _PickBoneSoft1W(IKinematics::pick_result& r, float range, const Fvector& S, const Fvector& D, u16* indices,
 	                     CBoneData::FacesVec& faces);
 	BOOL _PickBoneSoft2W(IKinematics::pick_result& r, float range, const Fvector& S, const Fvector& D, u16* indices,

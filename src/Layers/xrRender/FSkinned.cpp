@@ -811,6 +811,7 @@ void CSkeletonX_ext::_CollectBoneFaces(Fvisual* V, u32 iBase, u32 iCount)
 
 #if defined(USE_DX10) || defined(USE_DX11)
 	indices = *m_Indices;
+	if (hit_mesh) return hit_mesh.collect(Parent, ChildIDX, V->vBase, indices + iBase, iCount);
 #else	//	USE_DX10
 	R_CHK(V->p_rm_Indices->Lock(0,V->dwPrimitives*3,(void**)&indices,D3DLOCK_READONLY));
 #endif	//	USE_DX10
@@ -1120,6 +1121,7 @@ BOOL CSkeletonX_ext::_PickBone(IKinematics::pick_result& r, float dist, const Fv
 	u16* indices = 0;
 #if defined(USE_DX10) || defined(USE_DX11)
 	indices = *m_Indices;
+	if (hit_mesh) return _PickCollision(r, dist, start, dir, indices + iBase, *faces);
 #else	//	USE_DX10
 	CHK_DX(V->p_rm_Indices->Lock(0,V->dwPrimitives*3,(void**)&indices,D3DLOCK_READONLY));
 	// fill vertices
@@ -1410,6 +1412,7 @@ void CSkeletonX_ext::_FillVerticesHW4W(const Fmatrix& view, CSkeletonWallmark& w
 void CSkeletonX_ext::_FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
                                    Fvisual* V, u16 bone_id, u32 iBase, u32 iCount)
 {
+	if (hit_mesh) return;
 	VERIFY(Parent && (ChildIDX != u16(-1)));
 	CBoneData& BD = Parent->LL_GetData(bone_id);
 	CBoneData::FacesVec* faces = &BD.child_faces[ChildIDX];
@@ -1543,6 +1546,7 @@ void CSkeletonX_ext::_EnumBoneVertices(SEnumVerticesCallback& C, Fvisual* V, u16
 #if defined(USE_DX10) || defined(USE_DX11)
 	VERIFY(*m_Indices);
 	indices = *m_Indices;
+	if (hit_mesh) return hit_mesh.visit([&](auto view) { TEnumBoneVertices(view, indices + iBase, *faces, C); });
 #else	USE_DX10
 	CHK_DX(V->p_rm_Indices->Lock(0,V->dwPrimitives*3,(void**)&indices,D3DLOCK_READONLY));
 	// fill vertices
