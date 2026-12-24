@@ -11,11 +11,11 @@
 	<xrr_player_level_spot width="20" height="20" heading="1" stretch="1" alignment="c" location_level="5">
 		<texture r="255" g="150" b="40">ui\xrr_map_arrow</texture>
 	</xrr_player_level_spot>
-	<!-- CMiniMapSpot::Load reads an explicit texture region for a path texture
-	     and defaults it to the spot size, which would crop the 32px file to its
-	     top-left corner; the region must name the whole texture. -->
+	<!-- Minimap spots name a textures_descr id, not a file: a mod that draws them on its
+	     own widget (Wearable Devices' Promin) reads only the name, and a file sets no
+	     texture region there. -->
 	<xrr_player_mini_spot width="12" height="12" heading="1" stretch="1" alignment="c" location_level="10">
-		<texture x="0" y="0" width="32" height="32" r="255" g="150" b="40">ui\xrr_map_arrow</texture>
+		<texture r="255" g="150" b="40">ui_xrr_mmap_player</texture>
 	</xrr_player_mini_spot>
 
 	<!-- A co-op ping (PLAYER_TAG) on the map, on an object or at a point, with the 3D
@@ -29,7 +29,7 @@
 		<texture x="0" y="0" width="64" height="64">ui\ui_xrr_tag_neutral</texture>
 	</xrr_ping_level_spot>
 	<xrr_ping_mini_spot width="14" height="14" stretch="1" alignment="c" location_level="10">
-		<texture x="0" y="0" width="64" height="64">ui\ui_xrr_tag_neutral</texture>
+		<texture>ui_xrr_mmap_ping_neutral</texture>
 	</xrr_ping_mini_spot>
 
 	<xrr_ping_hostile_location>
@@ -40,7 +40,7 @@
 		<texture x="0" y="0" width="64" height="64">ui\ui_xrr_tag_hostile</texture>
 	</xrr_ping_hostile_level_spot>
 	<xrr_ping_hostile_mini_spot width="14" height="14" stretch="1" alignment="c" location_level="10">
-		<texture x="0" y="0" width="64" height="64">ui\ui_xrr_tag_hostile</texture>
+		<texture>ui_xrr_mmap_ping_hostile</texture>
 	</xrr_ping_hostile_mini_spot>
 
 	<!-- Anomaly's quest arrow texture is red, so a tint of it can only darken: arrows in a

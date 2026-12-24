@@ -42,6 +42,14 @@ void xrr_emote_keypress();
 // The local player is emoting in third person. False for every other actor.
 bool xrr_emote_playing(const CActor* actor);
 
+// The emote view. All three do nothing for an actor whose camera no emote drives.
+// How far below the eyes the camera orbits.
+float xrr_emote_pivot_drop(CActor* actor);
+// Moves the active camera between the eyes and the orbit. Call once both are updated.
+void xrr_emote_glide_camera(CActor* actor, float dt);
+// The view would show the inside of the player's own head.
+bool xrr_emote_camera_in_head(CActor* actor);
+
 // Call ahead of the script key callbacks. True = the press only ended the emote; keys
 // that must keep working (movement, chat, pause) and an open dialog's keys are not taken.
 bool xrr_emote_takes_key(int action);

@@ -7,7 +7,7 @@ defined in the [glossary](docs/glossary.md). Building from a fresh clone is in t
 ## Branches
 
 All work happens on `develop-mt`, the multithreaded engine line and the only maintained one. Its
-upstream is `themrdemonized/all-in-one-vs2022-wpo-mt`, merged in release by release
+upstream is `themrdemonized/main`, merged in release by release
 ([docs/mt/](docs/mt/README.md)). The single-threaded `develop` is frozen: no commits, no cherry-picks in
 either direction. GAMMA is a mod set, not an engine variant, so it has no branch of its own.
 `release.ps1` cuts a release from this one engine; there is no single-threaded build.

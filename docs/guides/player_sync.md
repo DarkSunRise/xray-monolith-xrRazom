@@ -459,7 +459,7 @@ machine: `XrrPlayers():SendPeerGesture(base, edge)` sends the edge and applies i
 
 **An emote is a phased gesture the player picks from a wheel.** The `xrr_emote` bind (`kXRR_EMOTE`,
 unbound by default) opens `UIEmoteWheel` (`xrr_emotes.script`) while held. A pick calls
-`XrrPlayers():PlayEmote(base, sound)` → `xrr_emote_start` (`player/xrr_emote.cpp`), which applies ENTER to
+`XrrPlayers():PlayEmote(base, sound, low)` → `xrr_emote_start` (`player/xrr_emote.cpp`), which applies ENTER to
 the own body, sends it, and plays the sound. The clips are Leer's, in `xrr_leer_emote_anims.omf`: eight
 single clips, and `xrr_leer_sit_squat` and `xrr_leer_fright` as families. It also holds
 `xrr_leer_sit_in/_idle/_out` and `xrr_leer_pull_up`, which no wheel entry uses.
@@ -469,10 +469,21 @@ on a ladder, in freelook or under a scripted camera (`can_start`). It also opens
 another pick replaces the running one.
 
 **The view is third person for as long as the gesture runs.** `enter_view` switches to `eacFreeLook`, so
-the mouse orbits while the body keeps its heading, and the wheel zooms. `xrr_emote_frame` returns to first
-person when the local gesture no longer plays the emote, whatever ended it; `leave_view` restores the
-eye's yaw, because activating a camera copies the old one's, and plays the return effect. A downed or
-dead actor keeps the camera that state chose. `xrr_on_emote_view` tells Lua, which hides the mask overlay.
+the mouse orbits while the body keeps its heading, and the wheel zooms. A `low` emote (sit, fright)
+orbits a point 0.6 m lower (`xrr_emote_pivot_drop`). `xrr_on_emote_view` tells Lua, which hides the mask
+overlay.
+
+**The camera glides between the eyes and the orbit** in 0.5 s each way, under a fade to black that peaks
+halfway. The fade runs on `Level().Cameras()`: the actor's own camera manager reaches the screen only in
+first person. `xrr_emote_glide_camera`, called from `CActor::cam_Update`, blends the free-look camera from the
+first-person one, which the engine updates alongside it, so both ends follow a moving player. The own body is
+not drawn while the camera is inside its head (`xrr_emote_camera_in_head`); its shadow is.
+
+**The way back** starts in `xrr_emote_frame` when the local gesture no longer plays the emote, whatever ended
+it. `eacFreeLook` stays active until the glide ends, the mouse already turns the player, and a new pick turns
+the glide around. `cut_view` then restores the eye's yaw, because activating a camera copies the old one's.
+Death, going down, a holder and a session or level reset cut at once, and a downed or dead actor keeps the
+camera that state chose.
 
 **No input is locked.** Moving releases the gesture. Any other key is taken by `xrr_emote_takes_key`
 (`CLevel::IR_OnKeyboardPress`, ahead of the script callbacks) and sends EXIT: a loop plays its `_out`, and

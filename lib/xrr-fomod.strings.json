@@ -62,8 +62,19 @@
           "en": "Ukrainian text and voices.",
           "uk": "Український текст і голоси."
         }
+      },
+      "GAMMA Grass Instancing": {
+        "name": { "en": "Grass fix for GAMMA", "uk": "Виправлення трави для GAMMA" },
+        "text": {
+          "en": "Without it, GAMMA crashes while loading. Update GAMMA before installing xrRazom, and delete the shader cache in the Anomaly launcher before playing.",
+          "uk": "Без нього GAMMA вилітає під час завантаження. Оновіть GAMMA перед встановленням xrRazom і видаліть кеш шейдерів у лаунчері Anomaly перед грою."
+        }
       }
     }
+  },
+  "gamma_addons": {
+    "step":  { "en": "Grass on GAMMA", "uk": "Трава в GAMMA" },
+    "group": { "en": "For an up-to-date GAMMA", "uk": "Для оновленої GAMMA" }
   },
   "finish": {
     "step":  { "en": "Last step", "uk": "Останній крок" },

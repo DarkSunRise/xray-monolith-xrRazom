@@ -591,7 +591,9 @@ void CActor::cam_Update(float dt, float fFOV)
 
 	CCameraBase* C = cam_Active();
 
-	C->Update(point, dangle);
+	Fvector pivot = point;
+	pivot.y -= xrr_emote_pivot_drop(this);	// xrRazom
+	C->Update(pivot, dangle);
 	C->f_fov = fFOV;
 
 	if (eacFirstEye != cam_active)
@@ -603,6 +605,7 @@ void CActor::cam_Update(float dt, float fFOV)
 	{
 		collide_camera(*cameras[eacFirstEye], _viewport_near, this);
 	}
+	xrr_emote_glide_camera(this, dt);	// xrRazom
 
     static bool firstPersonDeathDied = false;
 	if (cam_active == eacFirstEye) {

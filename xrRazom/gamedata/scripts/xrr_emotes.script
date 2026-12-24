@@ -5,7 +5,7 @@
 ]]
 
 -- clip is a phased family (<clip>_in / _idle / _out) or one clip; the key also names
--- the wheel's XML nodes and the caption string.
+-- the wheel's XML nodes and the caption string. low = the body goes down, and the view with it.
 local EMOTES = {
     dance    = { clip = "xrr_leer_dance" },
     wave     = { clip = "xrr_leer_wave" },
@@ -15,8 +15,8 @@ local EMOTES = {
     good_job = { clip = "xrr_leer_good_job" },
     clapping = { clip = "xrr_leer_clapping", sound = "xrr_emotes\\clapping" },
     facepalm = { clip = "xrr_leer_facepalm" },
-    sit      = { clip = "xrr_leer_sit_squat" },
-    fright   = { clip = "xrr_leer_fright" },
+    sit      = { clip = "xrr_leer_sit_squat", low = true },
+    fright   = { clip = "xrr_leer_fright", low = true },
 }
 
 -- A module global, so hide_hud_all() can close it.
@@ -96,7 +96,8 @@ end
 
 function UIEmoteWheel:Pick(name)
     self:Close()
-    XrrPlayers():PlayEmote(EMOTES[name].clip, EMOTES[name].sound or "")
+    local emote = EMOTES[name]
+    XrrPlayers():PlayEmote(emote.clip, emote.sound or "", emote.low or false)
 end
 
 function UIEmoteWheel:Update()

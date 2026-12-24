@@ -8,11 +8,22 @@
 ]]
 
 -- Paths as footstep_sounds / eft_jump_sounds build them; both hard-code the counts.
+-- Two script layouts exist in GAMMA modlists:
+--   modern (Oleh's Extended MovementSFX): footstep\<mat><walk|sprint><n>, 3 jump variants, exo\ (or exo_legacy\)
+--   legacy (472 Dark Signal Extended):    footstep\n_<mat><n>, 5 jump variants, exo-gear-walk-jump-land\
 local STEP_DIR = "footstep\\"
 local COMMON_SPRINT_VARIANTS = 16
 local JUMP_DIR = "jump\\jump_"
-local JUMP_VARIANTS = 3
+local LEGACY_SERVO_DIR = "exo-gear-walk-jump-land\\servo_exo_"
+local LEGACY_EXO_CLASSES = {
+    outfit_exo_proto   = "light",
+    outfit_exo         = "medium",
+    outfit_exo_nosorog = "heavy",
+}
 
+local is_legacy     = false
+local jump_variants = 3
+local exo_classes   = LEGACY_EXO_CLASSES
 local servo_dir     = "exo\\servo_exo_"
 local step_enabled  = true
 local step_volume   = 0.5
@@ -22,7 +33,7 @@ local servo_enabled = true
 local servo_volume  = 0.5
 
 local _outfit_id  = {}   -- [avatar id] = outfit id the kind was read from
-local _outfit_kind = {}  -- [avatar id] = oleh_sound_utils.exo_classes value, or false
+local _outfit_kind = {}  -- [avatar id] = exo_classes value, or false
 local _walk_two   = {}   -- [avatar id] = next walk clip is variant 2
 local _last_step  = {}   -- [avatar id] = last step variant played
 
@@ -36,13 +47,19 @@ local function exo_kind(avatar)
         if string.find(sec, "proto") then class = "outfit_exo_proto" end
         if string.find(sec, "nosorog") then class = "outfit_exo_nosorog" end
         _outfit_id[id] = oid
-        _outfit_kind[id] = oleh_sound_utils.exo_classes[class] or false
+        _outfit_kind[id] = exo_classes[class] or false
     end
     return _outfit_kind[id] or nil
 end
 
 -- footstep_sounds.get_move_state, read from the avatar's state instead of the actor's.
 local function move_state(mstate)
+    if is_legacy then
+        if IsMoveState("mcSprint", mstate) then return "n_", 2 end
+        local accel = IsMoveState("mcAccel", mstate)
+        if IsMoveState("mcCrouch", mstate) then return "n_", accel and 0 or 0.4 end
+        return "n_", accel and 0.4 or 0.8
+    end
     if IsMoveState("mcSprint", mstate) then return "sprint", 1.7 end
     local accel = IsMoveState("mcAccel", mstate)
     if IsMoveState("mcCrouch", mstate) then return "walk", accel and 0 or 0.5 end
@@ -53,12 +70,14 @@ local function play(avatar, path, gain)
     if gain <= 0 then return end
     local snd = sound_object(path)
     snd:play_at_pos(avatar, avatar:position(), 0, sound_object.s3d)
-    -- Clamped: the mod's sprint gain of 1.7 would cancel distance falloff.
+    -- Clamped: the mod's sprint gain (> 1) would cancel distance falloff.
     snd.volume = math.min(gain, 1)
 end
 
--- Never the same variant twice running, as the mod's reroll ensures.
+-- Never the same variant twice running, as the mod's reroll / shuffled queue ensures.
 local function step_variant(id, count)
+    if not count or count < 1 then return nil end
+    if count == 1 then return 1 end
     local last = _last_step[id]
     if last and last > count then last = nil end
     local variant = math.random(last and count - 1 or count)
@@ -71,10 +90,20 @@ local function play_step(avatar, material, mstate, state, volume)
     if IsMoveState("mcClimb", mstate) then return end
     local mats = footstep_sounds.available_materials
     local mat = mats[material] or mats["default"]
-    if mat == "water_" then return end
-    local count = state == "sprint" and footstep_sounds.common_mats[mat] and COMMON_SPRINT_VARIANTS
-        or footstep_sounds.limit[state]
-    play(avatar, STEP_DIR .. mat .. state .. step_variant(avatar:id(), count), volume * step_volume)
+    if not mat or mat == "water_" then return end
+    local count
+    local prefix
+    if is_legacy then
+        count = footstep_sounds.limit[state]
+        prefix = STEP_DIR .. state .. mat
+    else
+        count = state == "sprint" and footstep_sounds.common_mats[mat] and COMMON_SPRINT_VARIANTS
+            or footstep_sounds.limit[state]
+        prefix = STEP_DIR .. mat .. state
+    end
+    local variant = step_variant(avatar:id(), count)
+    if not variant then return end
+    play(avatar, prefix .. variant, volume * step_volume)
 end
 
 local function play_servo_walk(avatar, volume)
@@ -84,7 +113,8 @@ local function play_servo_walk(avatar, volume)
     local id = avatar:id()
     local two = _walk_two[id] ~= false
     _walk_two[id] = not two
-    play(avatar, servo_dir .. "walk_" .. kind .. (two and 2 or 1), volume * servo_volume)
+    local sep = is_legacy and "_" or ""
+    play(avatar, servo_dir .. "walk_" .. kind .. sep .. (two and 2 or 1), volume * servo_volume)
 end
 
 local function on_footstep(avatar, material, power, mstate)
@@ -101,7 +131,7 @@ local function on_jump(avatar)
     local ok, material = pcall(XrrPlayerIdentityCall, avatar, eft_jump_sounds.get_material)
     local mat = ok and material and eft_jump_sounds.available_materials[material]
     if not mat then return end
-    play(avatar, JUMP_DIR .. mat .. math.random(JUMP_VARIANTS), jump_volume)
+    play(avatar, JUMP_DIR .. mat .. math.random(jump_variants), jump_volume)
     if not servo_enabled then return end
     local kind = exo_kind(avatar)
     if kind then play(avatar, servo_dir .. "jump_" .. kind, servo_volume) end
@@ -124,14 +154,30 @@ local function load_settings()
     jump_volume   = ui_mcm.get(prefix .. "volume_jump_sounds") or 0.5
     servo_enabled = ui_mcm.get(prefix .. "enabled_servo_sounds")
     servo_volume  = ui_mcm.get(prefix .. "volume_servo_sounds") or 0.5
-    servo_dir     = ui_mcm.get(prefix .. "legacy_servo_sounds") and "exo_legacy\\servo_exo_" or "exo\\servo_exo_"
+    if not is_legacy then
+        servo_dir = ui_mcm.get(prefix .. "legacy_servo_sounds") and "exo_legacy\\servo_exo_" or "exo\\servo_exo_"
+    end
 end
 
 function on_game_start()
-    if not (oleh_sound_utils and oleh_sound_utils.exo_classes
-        and footstep_sounds and footstep_sounds.limit and footstep_sounds.available_materials
+    if not (footstep_sounds and footstep_sounds.limit and footstep_sounds.available_materials
         and eft_jump_sounds and eft_jump_sounds.get_material and eft_jump_sounds.available_materials
         and XrrPlayerIdentityCall) then return end
+
+    if footstep_sounds.common_mats and footstep_sounds.limit.walk and footstep_sounds.limit.sprint
+        and oleh_sound_utils and oleh_sound_utils.exo_classes then
+        is_legacy     = false
+        jump_variants = 3
+        exo_classes   = oleh_sound_utils.exo_classes
+        servo_dir     = "exo\\servo_exo_"
+    elseif footstep_sounds.limit.n_ then
+        is_legacy     = true
+        jump_variants = 5
+        exo_classes   = LEGACY_EXO_CLASSES
+        servo_dir     = LEGACY_SERVO_DIR
+    else
+        return
+    end
 
     RegisterScriptCallback("avatar_on_footstep", on_footstep)
     RegisterScriptCallback("avatar_on_jump", on_jump)

@@ -27,7 +27,8 @@
 #           archive loses to every loose file, so under MO2 any other mod would
 #           override it whatever its priority.
 #   Bundle  Slim = in every release bundle, Full = only in Full-Bundle,
-#           None = never released; a test-environment mod that only -Mod deploys
+#           None = in no bundle by tier; only -Mod deploys it. The exception is
+#           grass, which release.ps1 adds to both as a GAMMA-only option
 #   Fingerprint  $true when the mod ships mod_system_*.ltx, which reaches the
 #           merged pSettings the co-op config fingerprint hashes. Two bundles
 #           that disagree on such a mod cannot connect - that is why xrMPE is
@@ -46,6 +47,7 @@ $XrrMods = @(
     [pscustomobject]@{ Key = 'xrmpe'; Dir = 'xAGNA';           Db = '';                                Bundle = 'Slim'; Fingerprint = $true;  Mo2Name = 'xrRazom xrMPE Animations'; NoGamma = $false }
     [pscustomobject]@{ Key = 'mas';   Dir = 'MAS';             Db = '20_mas_gamedata.db0';             Bundle = 'None'; Fingerprint = $true;  Mo2Name = 'xrRazom MAS';              NoGamma = $false }
     [pscustomobject]@{ Key = 'devtools'; Dir = 'DevTools';     Db = '30_devtools_gamedata.db0';        Bundle = 'None'; Fingerprint = $false; Mo2Name = 'xrRazom DevTools';         NoGamma = $false }
+    [pscustomobject]@{ Key = 'grass';    Dir = 'GAMMA Grass Instancing'; Db = '';                    Bundle = 'None'; Fingerprint = $false; Mo2Name = 'xrRazom GAMMA Grass Instancing'; NoGamma = $false }
 )
 
 # The one MO2 entry an end user has to manage, and the pre-2026-07-19 entry that

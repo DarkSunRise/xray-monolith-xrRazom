@@ -2466,7 +2466,7 @@ void CActor::renderable_Render(IDSGraphManager* DM)
 	}
 
 	// Third Person Body and Weapon/Item
-	else
+	else if (::Render->active_phase() != 0 || !xrr_emote_camera_in_head(this))	// xrRazom
 	{
 		inherited::renderable_Render(DM);
 		CInventoryOwner::renderable_Render(DM);
