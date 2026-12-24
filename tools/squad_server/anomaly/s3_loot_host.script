@@ -3,9 +3,10 @@
 -- process of its own with many players, so what is found on a map has to come back on that map,
 -- and a stash belongs to those who have learned of it.
 
-WAIT = nil          -- s until something else lies on the map instead of what was taken, { from, to }
+WAIT = false        -- { from, to } in s until something else lies on the map instead of what was taken,
+                    -- or false for never. A nil here would read the WAIT of the game
 AWAY = 150          -- m from every player, so that nobody waits next to a place
-SHARED_AFTER = nil  -- s of real time, then a stash is open for everybody
+SHARED_AFTER = 0    -- s of real time, then a stash is open for everybody
 
 local LOOK = 5000    -- ms
 local MOVED = 10     -- m, further from its place it is not that thing any more, or fell through the floor
@@ -202,7 +203,7 @@ local function stashes()
     end
 end
 
--- wait: { from, to } in seconds, or nil when nothing comes back. shared: seconds
+-- wait: { from, to } in seconds, or false when nothing comes back. shared: seconds
 function install(wait, shared)
     WAIT, SHARED_AFTER = wait, shared
     things()

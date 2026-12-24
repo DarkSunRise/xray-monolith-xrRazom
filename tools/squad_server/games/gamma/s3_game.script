@@ -53,7 +53,7 @@ local function install()
     s3_quest_host.install()
     s3_rules_mcm.install()
     local from, to = s3_rules_mcm.get("loot_back_from"), s3_rules_mcm.get("loot_back_to")
-    s3_loot_host.install(from >= 0 and { from * 60, to * 60 } or nil, s3_rules_mcm.get("stash_hours") * 3600)
+    s3_loot_host.install(from >= 0 and { from * 60, to * 60 }, s3_rules_mcm.get("stash_hours") * 3600)
     -- It keeps 40 NPCs in one player's sight and deletes others at random. Here
     -- everybody's surroundings are on one map.
     grok_dynamic_despawner.enabled = false
