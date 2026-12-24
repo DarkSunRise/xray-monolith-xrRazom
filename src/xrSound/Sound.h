@@ -151,7 +151,8 @@ public:
 	ref_sound_data();
 	ref_sound_data(LPCSTR fName, esound_type sound_type, int game_type);
 	virtual ~ref_sound_data();
-	float get_length_sec() const { return fTimeTotal; };
+	float get_length_sec() const;
+	int get_game_type() const;
 };
 
 typedef resptr_core<ref_sound_data, resptr_base<ref_sound_data>> ref_sound_data_ptr;
@@ -186,7 +187,7 @@ public:
 	IC int _g_type()
 	{
 		VERIFY(_p);
-		return _p->g_type;
+		return _p->get_game_type();
 	}
 
 	IC esound_type _sound_type()
@@ -236,6 +237,16 @@ public:
 	virtual u16 channels_num() const = 0;
 	virtual u32 bytes_total() const = 0;
 };
+
+IC float ref_sound_data::get_length_sec() const
+{
+	return fTimeTotal < 0.f ? handle->length_sec() : fTimeTotal;
+}
+
+IC int ref_sound_data::get_game_type() const
+{
+	return g_type == sg_SourceType && fTimeTotal < 0.f ? int(handle->game_type()) : g_type;
+}
 
 /// definition (Sound Source)
 class XRSOUND_API CSound_environment

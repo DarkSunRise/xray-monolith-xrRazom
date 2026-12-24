@@ -3,6 +3,7 @@
 #pragma once
 
 #include "SoundRender_Cache.h"
+#include "../xrGame/xrRazom/server/xrr_delayed_sounds.h"
 
 // refs
 struct OggVorbis_File;
@@ -24,9 +25,14 @@ public:
 	float m_fMaxDist;
 	float m_fMaxAIDist;
 	u32 m_uGameType;
+	xrr_simulation::DelayedSound metadata;
 private:
 	void i_decompress_fr(OggVorbis_File* ovf, char* dest, u32 size);
-	bool LoadWave(LPCSTR name, bool prefetch);
+	bool LoadWave(bool prefetch);
+	void ensure_info() const
+	{
+		metadata.ensure([this] { const_cast<CSoundRender_Source*>(this)->LoadWave(false); });
+	}
 public:
 	CSoundRender_Source();
 	~CSoundRender_Source();
@@ -35,11 +41,11 @@ public:
 	void unload();
 	void decompress(u32 line, OggVorbis_File* ovf);
 
-	virtual float length_sec() const { return fTimeTotal; }
-	virtual u32 game_type() const { return m_uGameType; }
+	virtual float length_sec() const { ensure_info(); return fTimeTotal; }
+	virtual u32 game_type() const { ensure_info(); return m_uGameType; }
 	virtual LPCSTR file_name() const { return *fname; }
-	virtual float base_volume() const { return m_fBaseVolume; }
-	virtual u16 channels_num() const { return m_wformat.nChannels; }
-	virtual u32 bytes_total() const { return dwBytesTotal; }
+	virtual float base_volume() const { ensure_info(); return m_fBaseVolume; }
+	virtual u16 channels_num() const { ensure_info(); return m_wformat.nChannels; }
+	virtual u32 bytes_total() const { ensure_info(); return dwBytesTotal; }
 };
 #endif

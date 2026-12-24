@@ -323,6 +323,7 @@ void CSoundRender_Core::create(ref_sound& S, const char* fName, esound_type soun
 void CSoundRender_Core::attach_tail(ref_sound& S, const char* fName)
 {
 	if (!bPresent) return;
+	xrr_simulation::DelayedSound::resolve(*S._p);
 	string_path fn;
 	xr_strcpy(fn, fName);
 	if (strext(fn)) *strext(fn) = 0;
@@ -439,12 +440,14 @@ void CSoundRender_Core::_create_data(ref_sound_data& S, LPCSTR fName, esound_typ
 	string_path fn;
 	xr_strcpy(fn, fName);
 	if (strext(fn)) *strext(fn) = 0;
-	S.handle = (CSound_source*)SoundRender->i_create_source(fn);
-	S.g_type = (game_type == sg_SourceType) ? S.handle->game_type() : game_type;
+	auto* source = SoundRender->i_create_source(fn);
+	S.handle = source;
 	S.s_type = sound_type;
 	S.feedback = 0;
 	S.g_object = 0;
 	S.g_userdata = 0;
+	if (source->metadata.initialize(S, game_type)) return;
+	S.g_type = (game_type == sg_SourceType) ? S.handle->game_type() : game_type;
 	S.dwBytesTotal = S.handle->bytes_total();
 	S.fTimeTotal = S.handle->length_sec();
 }

@@ -63,11 +63,10 @@ void CSoundRender_Source::decompress(u32 line, OggVorbis_File* ovf)
 	i_decompress_fr(ovf, dest, left);
 }
 
-bool CSoundRender_Source::LoadWave(LPCSTR pName, bool prefetch)
+bool CSoundRender_Source::LoadWave(bool prefetch)
 {
 	xrr_simulation::ContentProfile cost(xrr_simulation::ContentProfile::SoundInfo);
 	PROF_EVENT("Sound: Load ogg", PROF_CAT(Streaming));
-	pname = pName;
 
 	// Load file into memory and parse WAV-format
 	OggVorbis_File ovf;
@@ -193,7 +192,8 @@ bool CSoundRender_Source::load(LPCSTR name, bool prefetch)
 	fname = N;
 
 	strconcat(sizeof(fn), fn, N, ".ogg");
-	if (!FS.exist("$level$", fn))
+	const bool level = FS.exist("$level$", fn) != nullptr;
+	if (!level)
 		FS.update_path(fn, "$game_sounds$", fn);
 
 	if (!FS.exist(fn)){ 
@@ -203,7 +203,16 @@ bool CSoundRender_Source::load(LPCSTR name, bool prefetch)
 		}
     }
 
-	if (!LoadWave(fn, prefetch))
+	pname = fn;
+	if (metadata.select(prefetch, level))
+	{
+		fTimeTotal = 0.f;
+		dwBytesTotal = 0;
+		m_wformat = {};
+		CAT = {};
+		return true;
+	}
+	if (!LoadWave(prefetch))
 		return false;
 	if (xrr_simulation::sound_events_only()) CAT = {};
 	else SoundRender->cache.cat_create(CAT, dwBytesTotal);
