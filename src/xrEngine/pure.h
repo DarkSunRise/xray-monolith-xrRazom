@@ -6,7 +6,8 @@
 #define REG_PRIORITY_NORMAL 0x22222222ul
 #define REG_PRIORITY_HIGH 0x33333333ul
 #define REG_PRIORITY_CAPTURE 0x7ffffffful
-#define REG_PRIORITY_INVALID 0xfffffffful
+// Same signed type as _REG_INFO::Prio, including on LP64.
+#define REG_PRIORITY_INVALID (-1)
 
 typedef void __fastcall RP_FUNC(void* obj);
 #define DECLARE_MESSAGE_CL(name,calling) extern ENGINE_API RP_FUNC rp_##name; class ENGINE_API pure##name { public: virtual void calling On##name(void)=0; }
@@ -49,7 +50,7 @@ class CRegistrator // the registrator itself
 	{
 		_REG_INFO* p1 = (_REG_INFO*)e1;
 		_REG_INFO* p2 = (_REG_INFO*)e2;
-		return (p2->Prio - p1->Prio);
+		return (p2->Prio > p1->Prio) - (p2->Prio < p1->Prio);
 	}
 
 public:
@@ -98,8 +99,8 @@ public:
 
 	void Process(RP_FUNC* f)
 	{
-		in_process = true;
 		if (R.empty()) return;
+		in_process = true;
 		if (R[0].Prio == REG_PRIORITY_CAPTURE) f(R[0].Object);
 		else
 		{
@@ -113,7 +114,7 @@ public:
 
 	void Resort(void)
 	{
-		qsort(&*R.begin(), R.size(), sizeof(_REG_INFO), _REG_Compare);
+		if (R.size() > 1) qsort(R.data(), R.size(), sizeof(_REG_INFO), _REG_Compare);
 		while ((R.size()) && (R[R.size() - 1].Prio == REG_PRIORITY_INVALID)) R.pop_back();
 		if (R.empty()) R.clear();
 		changed = false;
