@@ -140,13 +140,13 @@ def summarize(trials):
     return report
 
 
-def verify_log(data, stage, path):
-    verify_backend(data, stage, path)
+def verify_log(data, stage, path, *, native=False):
+    verify_backend(data, stage, path, native=native)
     if stage >= 4 and b"NPC hearing callback delivered" not in data:
         raise ValueError(f"missing NPC hearing event in {path}")
 
 
-def verify_backend(data, stage, path):
+def verify_backend(data, stage, path, *, native=False):
     flags = {int(n) for n in re.findall(rb"-s3_stage_(\d+)", data)}
     if flags and flags != {stage}:
         raise ValueError(f"mismatched stage flags in {path}")
@@ -162,12 +162,19 @@ def verify_backend(data, stage, path):
         raise ValueError(f"unexpected mixer in {path}")
     if stage >= 5 and b"[s3headless] UI logic only" not in data:
         raise ValueError(f"unexpected UI backend in {path}")
-    if stage >= 6 and (b"[s3headless] NullRenderer" not in data or b"offscreen WARP" in data):
+    renderer = b"[s3native] Linux x86_64 role=" if native else b"[s3headless] NullRenderer"
+    if stage >= 6 and (renderer not in data or b"offscreen WARP" in data):
         raise ValueError(f"unexpected renderer in {path}")
     if stage >= 6:
         ticks = re.findall(rb"render world_ticks=(\d+) paused_ticks=\d+ submitted=(\d+) paused=\d+ visible=(\d+)", data)
         if not ticks or any(int(t) <= 0 or int(submits) or int(visible) for t, submits, visible in ticks):
             raise ValueError(f"missing simulation ticks, rendering or visible window in {path}")
+        if native:
+            # No resource manager is linked. The Linux runner checks the actual
+            # executable and loaded modules via /proc for every running map.
+            if b"RM_Dump:" in data:
+                raise ValueError(f"GPU resource manager on the native host in {path}")
+            return
         counts = re.findall(rb"RM_Dump:\s+(\w+)\s*:\s*(\d+)", data)
         expected = {b"textures", b"rtargets", b"vs", b"ps", b"dcl", b"v_shaders"}
         if expected.difference(dict(counts)) or any(int(n) for _, n in counts):

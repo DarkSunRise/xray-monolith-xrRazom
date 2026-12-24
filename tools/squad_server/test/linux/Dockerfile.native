@@ -1,0 +1,14 @@
+# Build with stdin as the context. No game files or proprietary SDKs.
+FROM ubuntu:24.04
+ARG DEBUG_TOOLS=0
+RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    export DEBIAN_FRONTEND=noninteractive && apt-get update && \
+    apt-get install -y --no-install-recommends python3 libtbb12 \
+        libvorbisfile3 libprotobuf32t64 libssl3t64 postgresql-common && \
+    echo 'create_main_cluster = false' >> /etc/postgresql-common/createcluster.conf && \
+    apt-get install -y --no-install-recommends postgresql-16 && \
+    if [ "$DEBUG_TOOLS" = 1 ]; then apt-get install -y --no-install-recommends gdb; fi && \
+    useradd --create-home --uid 10001 tester && apt-get clean
+ENV PATH="/usr/lib/postgresql/16/bin:$PATH" LANG=C.UTF-8
+USER tester
+WORKDIR /home/tester

@@ -10,7 +10,7 @@ from travel.store import CharacterStore, SCHEMAS
 
 
 @contextmanager
-def temporary_world():
+def temporary_world(capacity=2):
     # Run as the container's unprivileged user. The cluster lives in the
     # disposable overlay. No TCP listener, host login or persistent volume.
     data = Path.home() / "cluster"
@@ -36,7 +36,7 @@ def temporary_world():
                 sql(step.read_text(encoding="utf-8"))
             require(int(sql("SELECT number FROM s3.version;")) == len(SCHEMAS), "incomplete QA schema")
             print("Local PostgreSQL", sql("SHOW server_version;"), "schema", len(SCHEMAS))
-            yield Coordinator(CharacterStore(sql), capacity=2)
+            yield Coordinator(CharacterStore(sql), capacity=capacity)
         finally:
             execute(*ctl, "stop", "-m", "fast")
 
