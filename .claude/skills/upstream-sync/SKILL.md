@@ -29,7 +29,8 @@ unnecessary? Then our own version goes.
 
 A release about once a month, or a single fix that is needed now, by `git cherry-pick -x`.
 Merge, never rebase the published branch. Then build, `Harness.ps1 -Mode Check`, all of `checks.py`,
-and one `run_online.py`. A new `XRR_PEERS_VERSION` needs a parser in `travel/roster.py` first.
+and one `run_online.py`. Build Linux too ([how](../../../tools/squad_server/native/README.md)) and run its CTest:
+a merge without conflicts can still add Windows-only code that the Linux build lacks. A new `XRR_PEERS_VERSION` needs a parser in `travel/roster.py` first.
 
 ## Give back
 
