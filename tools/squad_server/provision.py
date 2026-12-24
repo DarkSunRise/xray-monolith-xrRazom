@@ -69,8 +69,8 @@ def deploy(game, server, qa, interactive=False):
     deploy_scripts(game, server, qa, interactive)
     exe = 'Squad3Server.exe' if server else 'AnomalyDX11AVX.exe'
     shutil.copyfile(output,game/'bin'/exe)
-    if server:
-        # Nobody listens. GAMMA's own file asks for periods of 20 samples, and
+    if server and not (game/'s3-headless-only.txt').exists():
+        # Stock reference runs still use OpenAL. GAMMA asks for periods of 20 samples, and
         # OpenAL's mixer without a sound card then never sleeps.
         sound = game/'bin/alsoft.ini'
         sound.unlink(missing_ok=True)  # it may be a hard link to the donor's
@@ -128,7 +128,9 @@ def refresh(base, game, server, port, nick, max_players, interactive):
     print('Refreshed', game, flush=True)
 
 
-def install(base, dest, role, qa, port, nick, max_players, interactive=False):
+def install(base, dest, role, qa, port, nick, max_players, interactive=False, headless_only=False):
+    if headless_only:
+        from headless_assets import keep
     server = role == 'server'
     if dest.exists():
         raise FileExistsError(dest)
@@ -142,6 +144,8 @@ def install(base, dest, role, qa, port, nick, max_players, interactive=False):
                 out.mkdir(exist_ok=True,parents=True)
                 for name in filenames:
                     src = here/name
+                    if headless_only and not keep(src.relative_to(base)):
+                        continue
                     if name in own_scripts or name == 'xrrazom_lan_id.bin':
                         continue
                     if sub == 'bin' and src.suffix.lower() not in ('.dll','.ini','.txt'):
@@ -150,8 +154,10 @@ def install(base, dest, role, qa, port, nick, max_players, interactive=False):
                         os.link(src,out/name)
                     else:
                         shutil.copyfile(src,out/name)
-        for name in ('fsgame.ltx','default-44100.mhr','default-48000.mhr'):
+        for name in (('fsgame.ltx',) if headless_only else ('fsgame.ltx','default-44100.mhr','default-48000.mhr')):
             shutil.copyfile(base/name,game/name)
+        if headless_only:
+            (game/'s3-headless-only.txt').write_text('NullRenderer only\n', 'ascii')
         app = game/'appdata'
         for sub in ('logs','savedgames','screenshots'):
             (app/sub).mkdir(parents=True)
@@ -203,7 +209,7 @@ def redeploy(root, clients):
         deploy_travel(game, False, play=True, name=name)
 
 
-def prepare_world(base, root, config, clients):
+def prepare_world(base, root, config, clients, headless_only=False):
     """An online world: one installation per map, and QA clients on request.
 
     Repeated calls only put the current build and settings into what exists.
@@ -213,10 +219,17 @@ def prepare_world(base, root, config, clients):
     if not (root/'world.json').exists():
         shutil.copyfile(config or tools/'travel/world.json', root/'world.json')
     world, name = json.loads((root/'world.json').read_text('utf-8')), game_of(root)
+    if headless_only:
+        from headless_assets import needs_graphics
+        if needs_graphics(world.get('server_flags', [])):
+            raise SystemExit('Renderer comparison switches require a complete installation')
     games = [(root/'maps'/one['level'], 'server', world['port'] + index, 'S3World')
              for index, one in enumerate(world['maps'])]
     games += [(root/f'peer{number}', f'peer{number}', world['port'], f'SquadQA{number}')
               for number in range(1, clients + 1)]
+    for game, *_ in games:
+        if game.exists() and (game/'s3-headless-only.txt').exists() != headless_only:
+            raise SystemExit('Use a new directory to switch between full and simulation-only assets')
     for game, role, port, nick in games:
         server = role == 'server'
         # An unattended client runs the test driver, and a map never does.
@@ -228,7 +241,8 @@ def prepare_world(base, root, config, clients):
             deploy(game, server, True, interactive=server)
             write_settings(base, game/'appdata', server, True, port, nick, world['players'], False)
         else:
-            install(base, game, role, True, port, nick, world['players'], interactive=server)
+            install(base, game, role, True, port, nick, world['players'], interactive=server,
+                    headless_only=headless_only)
         if server:
             allow_pvp(game/'appdata', world['pvp'])
         deploy_travel(game, server, play=True, name=name)
@@ -265,6 +279,8 @@ if __name__ == '__main__':
     parser.add_argument('--role', choices=['server','client','test','load','travel','online','player'], required=True)
     parser.add_argument('--world', type=Path, help='Settings for a new --role online, by default travel/world.json')
     parser.add_argument('--clients', type=int, default=0, help='Unattended clients for tests of --role online')
+    parser.add_argument('--headless-only', action='store_true',
+                        help='Omit visual assets for new online maps and headless-only QA clients')
     parser.add_argument('--address', help='The server for --role player: ADDRESS or ADDRESS:PORT. The launcher asks for it and needs none')
     parser.add_argument('--port', type=int, default=28751)
     parser.add_argument('--max-players', type=int, default=4,
@@ -276,6 +292,8 @@ if __name__ == '__main__':
                         help='Reset an existing --role travel lab and put the current build into it')
     parser.add_argument('--nick')
     a = parser.parse_args()
+    if a.headless_only and a.role != 'online':
+        parser.error('--headless-only requires --role online')
     base, root = a.game.resolve(strict=True), a.dest.resolve()
     if not 1 <= a.max_players <= 100 or (a.role == 'client' and a.max_players != 4):
         parser.error('Use --max-players 1..100 only on a server or test group')
@@ -296,7 +314,7 @@ if __name__ == '__main__':
             parser.error('Pass a destination called Squad3-Online... and a valid --address')
         pack_player(root, a.address)
     elif a.role == 'online':
-        prepare_world(base, root, a.world, a.clients)
+        prepare_world(base, root, a.world, a.clients, a.headless_only)
     elif a.role == 'travel':
         if root.exists() != a.refresh or a.port == 65535 or a.max_players < 2:
             parser.error('Travel requires an unused QA root (or an existing one with --refresh), two consecutive ports and two slots')
