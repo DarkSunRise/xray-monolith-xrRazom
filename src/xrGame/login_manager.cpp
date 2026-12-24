@@ -7,7 +7,9 @@
 #include "ui/UICDkey.h"
 #include "secure_messaging.h"
 
+#ifdef _WIN32
 #include <shellapi.h>
+#endif
 
 //#pragma comment(lib, "shell32.lib")
 

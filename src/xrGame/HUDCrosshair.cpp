@@ -17,7 +17,7 @@ float crosshair_far_size = 1.f;
 float crosshair_depth_begin = 0.f;
 float crosshair_depth_end = 100.f;
 
-u32 C_CROSS D3DCOLOR_RGBA(0xff, 0xff, 0xff, 0xff);
+u32 C_CROSS = D3DCOLOR_RGBA(0xff, 0xff, 0xff, 0xff);
 
 CHUDCrosshair::CHUDCrosshair()
 {
@@ -65,7 +65,7 @@ void CHUDCrosshair::SetDispersion(float d)
 
 extern ENGINE_API xr_atomic_bool g_bRendering;
 
-static float lerp(float a, float b, float t)
+static float lerp_local(float a, float b, float t)
 {
 	clamp(t, 0.f, 1.f);
 	return a * (1 - t) + b * t;

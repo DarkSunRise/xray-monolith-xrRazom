@@ -50,9 +50,13 @@ void CUICursor::InitInternal()
 	m_static->SetWndSize(sz);
 	m_static->SetStretchTexture(true);
 
+#ifdef _WIN32
 	u32 screen_size_x = GetSystemMetrics(SM_CXSCREEN);
 	u32 screen_size_y = GetSystemMetrics(SM_CYSCREEN);
 	m_b_use_win_cursor = (screen_size_y >= Device.dwHeight && screen_size_x >= Device.dwWidth);
+#else
+	m_b_use_win_cursor = false;
+#endif
 }
 
 //--------------------------------------------------------------------
@@ -133,6 +137,7 @@ void CUICursor::UpdateCursorPosition(int _dx, int _dy)
 void CUICursor::SetUICursorPosition(Fvector2 pos)
 {
 	vPos = pos;
+#ifdef _WIN32
 	if (xrr_simulation::windowless()) return;
 	POINT p;
 	p.x = iFloor(vPos.x / (UI_BASE_WIDTH / (float)Device.clientWidth));
@@ -140,4 +145,5 @@ void CUICursor::SetUICursorPosition(Fvector2 pos)
 	if (m_b_use_win_cursor)
 		ClientToScreen(Device.m_hWnd, (LPPOINT)&p);
 	if (!xr_hidden_window()) SetCursorPos(p.x, p.y);
+#endif
 }

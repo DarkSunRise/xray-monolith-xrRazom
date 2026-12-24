@@ -26,7 +26,9 @@
 
 #include "ui/UICDkey.h"
 
+#ifdef _WIN32
 #include <shellapi.h>
+#endif
 #pragma comment(lib, "shell32.lib")
 
 #include "object_broker.h"
@@ -424,6 +426,7 @@ void CMainMenu::IR_OnKeyboardPress(int dik)
 		Render->Screenshot();
 		return;
 
+#ifdef _WIN32
 	case kEDITOR:
 		if (!Device.imgui_shown())
 		{
@@ -439,6 +442,7 @@ void CMainMenu::IR_OnKeyboardPress(int dik)
 
 		Device.imgui().Show(false);
 		return;
+#endif
 	}
 
 	CDialogHolder::IR_UIOnKeyboardPress(dik);
@@ -616,11 +620,13 @@ extern u32 g_screenmode;
 
 void CMainMenu::OnDeviceCreate()
 {
+#ifdef _WIN32
 	if (xr_hidden_window()) return;
 	RECT winRect;
 	GetClientRect(Device.m_hWnd, &winRect);
 	MapWindowPoints(Device.m_hWnd, nullptr, reinterpret_cast<LPPOINT>(&winRect), 2);
 	ClipCursor(&winRect);
+#endif
 }
 
 
@@ -1010,6 +1016,8 @@ demo_info const* CMainMenu::GetDemoInfo(LPCSTR file_name)
 
 void open_originals_link()
 {
+#ifdef _WIN32
 	LPCSTR params = "/C start https://www.stalker-game.com/en/available-on";
 	ShellExecute(0, "open", "cmd.exe", params, NULL, SW_SHOW);
+#endif
 }

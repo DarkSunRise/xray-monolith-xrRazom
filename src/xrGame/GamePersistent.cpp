@@ -110,7 +110,7 @@ CGamePersistent::CGamePersistent(void)
 
 	eQuickLoad = Engine.Event.Handler_Attach("Game:QuickLoad", this);
 	Fvector3* DofValue = Console->GetFVectorPtr("r2_dof");
-	SetBaseDof(*DofValue);
+	SetBaseDof(DofValue ? *DofValue : Fvector3{ -1.25f, 0.f, 600.f });
 
 	m_pWallmarksManager = nullptr;
 }
@@ -555,14 +555,14 @@ void CGamePersistent::update_logo_intro()
 {
 	if (m_intro && (false == m_intro->IsActive()))
 	{
-		m_intro_event = 0;
+		m_intro_event.clear();
 		xr_delete(m_intro);
 		Msg("intro_delete ::update_logo_intro");
 		Console->Execute("main_menu on");
 	}
 	else if (!m_intro)
 	{
-		m_intro_event = 0;
+		m_intro_event.clear();
 	}
 }
 
@@ -640,7 +640,7 @@ void CGamePersistent::game_loaded()
             }
 		}
 
-		m_intro_event = 0;
+		m_intro_event.clear();
 	}
 }
 
@@ -679,7 +679,7 @@ void CGamePersistent::start_game_intro()
 {
 	if (!allow_intro())
 	{
-		m_intro_event = 0;
+		m_intro_event.clear();
 		return;
 	}
 
@@ -702,11 +702,11 @@ void CGamePersistent::update_game_intro()
 	{
 		xr_delete(m_intro);
 		Msg("intro_delete ::update_game_intro");
-		m_intro_event = 0;
+		m_intro_event.clear();
 	}
 	else if (!m_intro)
 	{
-		m_intro_event = 0;
+		m_intro_event.clear();
 	}
 }
 

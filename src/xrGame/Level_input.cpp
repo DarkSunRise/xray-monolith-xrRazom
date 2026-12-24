@@ -138,12 +138,14 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
 		if (IR) IR->IR_OnMouseMove(dx, dy);
 	}
 
+#ifdef _WIN32
     if (xr_hidden_window()) return;
     POINT p;
     p.x = Device.clientWidth / 2;
     p.y = Device.clientHeight / 2;
     ClientToScreen(Device.m_hWnd, &p);
     SetCursorPos(p.x, p.y);
+#endif
 }
 
 // Обработка нажатия клавиш
@@ -186,6 +188,7 @@ void CLevel::IR_OnKeyboardPress(int key)
 
 	EGameActions _curr = get_binded_action(key);
 
+#ifdef _WIN32
     if (_curr == kEDITOR)
     {
         if (!Device.imgui_shown())
@@ -203,6 +206,7 @@ void CLevel::IR_OnKeyboardPress(int key)
         Device.imgui().Show(false);
         return;
     }
+#endif
 
 	const bool kb_key = is_kb_key(key);
 	const bool to_text_field = kb_key && _curr != kSCREENSHOT && bReady && is_text_field_receiving_keys();

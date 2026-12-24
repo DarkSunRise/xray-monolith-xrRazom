@@ -14,8 +14,6 @@
 #include "../UIGameCustom.h"
 #include "../UIDialogHolder.h"
 
-xr_token game_types [];
-
 CUIChangeMap::CUIChangeMap()
 {
 	m_prev_upd_time = 0;

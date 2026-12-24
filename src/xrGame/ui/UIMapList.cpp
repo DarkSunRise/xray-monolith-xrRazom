@@ -70,6 +70,7 @@ CUIMapList::~CUIMapList()
 
 void CUIMapList::StartDedicatedServer()
 {
+#ifdef _WIN32
 	string_path ModuleFileName;
 	GetModuleFileName(NULL, ModuleFileName, sizeof(ModuleFileName));
 
@@ -88,6 +89,7 @@ void CUIMapList::StartDedicatedServer()
 	Msg("Working folder is:%s", g_sLaunchWorkingFolder);
 	Msg("%s %s", g_sLaunchOnExit_app, g_sLaunchOnExit_params);
 	Console->Execute("quit");
+#endif
 }
 
 
@@ -148,7 +150,7 @@ void CUIMapList::OnListItemClicked()
 	m_pMapInfo->InitMap(M.map_name.c_str(), M.map_ver.c_str());
 }
 
-xr_token g_GameModes[];
+extern xr_token g_GameModes[];
 
 void CUIMapList::OnModeChange()
 {

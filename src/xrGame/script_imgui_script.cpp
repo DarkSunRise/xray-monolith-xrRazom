@@ -1,6 +1,8 @@
 #include "pch_script.h"
 #include "script_imgui.h"
+#ifndef S3_NATIVE
 #include "script_imgui_inline.h"
+#endif
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
 
@@ -8,6 +10,7 @@ using namespace luabind;
 #pragma optimize("s",on)
 void ScriptImGui::script_register(::lua_State* L)
 {
+#ifndef S3_NATIVE
 	module(L, "ImGui")
 	[
 		def("GetVersion", &ImGui_GetVersion),
@@ -316,6 +319,12 @@ void ScriptImGui::script_register(::lua_State* L)
 		def("DrawText", &ImGui_DrawText),
 		def("DrawTriangleFilled", &ImGui_DrawTriangleFilled)
 	],
+#else
+	// Mods register their UI callbacks and read flag constants at startup,
+	// even on a host that never enters a drawing frame.
+	lua_newtable(L);
+	lua_setglobal(L, "ImGui");
+#endif
 	
 	module(L)
 	[
