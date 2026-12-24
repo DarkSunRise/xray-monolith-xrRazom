@@ -120,6 +120,19 @@ class OnlineTests(unittest.TestCase):
         self.assertEqual([self.state(one) for one in (CORDON, GARBAGE, BAR)], ["running", "stopped", "stopped"])
         self.assertEqual(self.knock(CORDON), [(5, "open")])
 
+    def test_check_changed_renderer_flags_before_booting_any_map(self):
+        game = self.root / "maps" / BAR
+        game.mkdir(parents=True, exist_ok=True)
+        (game / "s3-headless-only.txt").touch()
+        boots = FakeServer.boots
+        with self.assertRaisesRegex(ValueError, "complete installation"):
+            self.configure(server_flags=["-S3_Stage_0"])
+        (game / "s3-media.txt").touch()
+        with self.assertRaisesRegex(ValueError, "original models"):
+            self.configure(server_flags=["-s3_FULL_VERTICES"])
+        self.assertEqual(FakeServer.boots, boots)
+        self.configure(server_flags=["-s3_stage_6"])
+
     def configure(self, **options):
         path = self.root / "world.json"
         path.write_text(json.dumps({**json.loads(path.read_text()), **options}))

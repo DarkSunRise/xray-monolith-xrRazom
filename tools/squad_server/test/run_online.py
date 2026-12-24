@@ -14,6 +14,7 @@ from uuid import uuid4
 
 from run_travel import (CORDON, GARBAGE, HERE, PARTNER, TRAVELLER, Client, Lab, distance, log_for, require,
                         same_character, wait_for)
+from headless_assets import check_maps
 from travel.database import Database
 from travel.host import publish
 from travel.mapserver import RunningProcess
@@ -31,6 +32,7 @@ class OnlineLab(Lab):
         self.settings = (root / "world.json").read_text("utf-8")
         self.config = json.loads(self.settings)
         require(self.config["database"].endswith("-qa"), "not a QA world")
+        check_maps(root, self.config)
         self.port, self.ingame = self.config["port"], True
         self.processes, self.clients, self.hosts, self.service = [], {}, {}, None
         self.client_flags = ["-s3_headless"]

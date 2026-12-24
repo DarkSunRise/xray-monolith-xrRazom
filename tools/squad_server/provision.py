@@ -222,12 +222,11 @@ def prepare_world(base, root, config, clients, headless_only=False):
         shutil.copyfile(config or tools/'travel/world.json', root/'world.json')
     world, name = json.loads((root/'world.json').read_text('utf-8')), game_of(root)
     if headless_only:
-        from headless_assets import needs_graphics
-        if needs_graphics(world.get('server_flags', [])):
-            raise SystemExit('Renderer comparison switches require a complete installation')
-        if (base/'s3-media.txt').is_file() and set(world.get('server_flags', [])).intersection(
-                ('-s3_verify_vertices', '-s3_full_vertices')):
-            raise SystemExit('Vertex comparison requires the original models')
+        from headless_assets import check_flags
+        try:
+            check_flags(world.get('server_flags', []), base, compact=True)
+        except ValueError as error:
+            raise SystemExit(str(error)) from error
     games = [(root/'maps'/one['level'], 'server', world['port'] + index, 'S3World')
              for index, one in enumerate(world['maps'])]
     games += [(root/f'peer{number}', f'peer{number}', world['port'], f'SquadQA{number}')

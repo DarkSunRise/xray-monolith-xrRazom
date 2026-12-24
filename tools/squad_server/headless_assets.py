@@ -3,8 +3,24 @@ from pathlib import PurePath
 
 
 def needs_graphics(flags):
-    return bool(set(flags).intersection({"-s3_stock_loading", "-s3_render_precache",
-                                         *(f"-s3_stage_{i}" for i in range(6))}))
+    # Match the case-insensitive startup switches in xrr_headless.h.
+    return bool({flag.lower() for flag in flags}.intersection(
+        {"-s3_stock_loading", "-s3_render_precache", *(f"-s3_stage_{i}" for i in range(6))}))
+
+
+def check_flags(flags, game, *, compact=False):
+    if needs_graphics(flags) and (compact or (game / "s3-headless-only.txt").is_file()):
+        raise ValueError("Renderer comparison switches require a complete installation")
+    compare = any(flag.lower() in ("-s3_verify_vertices", "-s3_full_vertices") for flag in flags)
+    if compare and (game / "s3-media.txt").is_file():
+        raise ValueError("Vertex comparison requires the original models")
+
+
+def check_maps(root, config):
+    """Recheck the installed payload when flags change after provisioning."""
+    flags = config.get("server_flags", [])
+    for one in config["maps"]:
+        check_flags(flags, root / "maps" / one["level"])
 
 
 def keep(path: PurePath):

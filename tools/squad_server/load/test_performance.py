@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "test"))
 from load_profile import Samples, client, server, summary
 from run_crowd import ticks
-from headless_results import (BAR, CORDON, FIELDS, MEMORY, TRAVEL, compare_data, module_counts,
+from headless_results import (BAR, CORDON, FIELDS, MEMORY, TRAVEL, compare_data, face_report, module_counts,
                               motion_report, summarize, verified_linux, verified_trial, visit_series, wine_media_modules)
 
 
@@ -29,6 +29,31 @@ class HeadlessTests(unittest.TestCase):
         for bad in (b"", partial, full.replace(b"tracks=12", b"tracks=0"), full.replace(b"decoded=6", b"decoded=7")):
             with self.assertRaises(ValueError):
                 motion_report(bad, True)
+
+    def test_require_all_collision_triangles(self):
+        row = b"[s3headless] progressive_indices=18 collision_indices=12 verified_triangles=4\n"
+        partial = row.replace(b"triangles=4", b"triangles=1")
+        self.assertEqual(face_report(partial + row, True)["verified_triangles"], 4)
+        self.assertEqual(face_report(partial)["collision_indices"], 12)
+        for bad in (b"", partial, row.replace(b"=12", b"=0"), row.replace(b"=18", b"=9")):
+            with self.assertRaises(ValueError):
+                face_report(bad, True)
+
+    def test_invalid_map_mode_rejected_before_lab_reset(self):
+        from run_online import OnlineLab
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root / "maps" / CORDON
+            game.mkdir(parents=True)
+            (game / "s3-headless-only.txt").touch()
+            (root / "world.json").write_text(json.dumps({"database": "world-qa", "maps": [{"level": CORDON}],
+                                                        "server_flags": ["-s3_loopback", "-s3_render_precache"]}))
+            (root / "sync").mkdir()
+            marker = root / "sync/marker"
+            marker.touch()
+            with self.assertRaisesRegex(ValueError, "complete installation"):
+                OnlineLab(root)
+            self.assertTrue(marker.exists())
 
     def test_only_complete_installations_can_draw(self):
         from run_online import check_client_mode

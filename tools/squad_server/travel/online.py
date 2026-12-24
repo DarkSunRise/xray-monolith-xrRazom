@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import time
 
+from headless_assets import check_maps
 from .capacity import Capacity
 from .common import require
 from .coordinator import Coordinator
@@ -73,6 +74,7 @@ class World(Coordinator):
                     "invalid map in world.json")
             self.maps[one["level"]] = Map(one["level"], one["start"], root / "maps" / one["level"],
                                           config["port"] + index)
+        check_maps(root, config)
         self.entry = next(iter(self.maps.values()))  # new characters begin here, and it never sleeps
         self.waiting, self.trips = [], []
         self.unborn = [one for one in self.maps.values() if not MapServer(one.folder, one.level, one.port).known()]
