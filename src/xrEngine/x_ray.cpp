@@ -8,6 +8,7 @@
 #include "stdafx.h"
 #include "xrRazom/server/xrr_loading.h"
 #include "xrRazom/server/xrr_headless.h"
+#include "xrRazom/server/xrr_heap.h"
 #include "HiddenWindow.h"
 #include "igame_level.h"
 #include "igame_persistent.h"
@@ -39,7 +40,7 @@
 #include "MonitorList.h"
 #include "renderdoc_integration.h"
 
-extern "C" void XR_EARLY_INIT();
+extern "C" void XR_EARLY_INIT(int on_demand);
 
 //#include "securom_api.h"
 
@@ -1127,9 +1128,6 @@ int APIENTRY WinMain_impl(HINSTANCE hInstance,
 
 	compute_build_id();
 	Core._initialize("xray", NULL, TRUE, fsgame[0] ? fsgame : NULL);
-#if defined(STATIC_RENDERER_R4)
-	xrr_simulation::configure();
-#endif
 	if (!xrr_simulation::no_device()) renderdoc_initialize();
 
 	InitSettings();
@@ -1301,13 +1299,17 @@ int APIENTRY WinMain(HINSTANCE hInstance,
 {
   // Initialize LuaJIT low-memory pool FIRST, before any DLLs load and fragment
 	// the lower 2GB address space.
-	XR_EARLY_INIT();
+#if defined(STATIC_RENDERER_R4)
+	xrr_simulation::configure(lpCmdLine);
+#endif
+	XR_EARLY_INIT(xrr_simulation::no_device() && !xrr_simulation::startup_flag(lpCmdLine, "-s3_eager_lua_pool"));
   
 	// Enable per-monitor DPI awareness so GetMonitorInfo returns real pixel sizes.
 	// Without this, monitors with different DPI scaling report wrong resolutions
 	// (e.g. a 1920x1080 secondary monitor reports 2400x1290 when primary is at 125%).
 	// Uses dynamic loading since _WIN32_WINNT is too old for these APIs.
 	// Try Win10 1703+ API first, fall back to Win 8.1+ API, silently skip on Win 7 or older.
+	if (!xrr_simulation::windowless())
 	{
 		bool dpi_set = false;
 		HMODULE user32 = GetModuleHandleA("user32.dll");
@@ -1505,6 +1507,7 @@ void CApplication::OnEvent(EVENT E, u64 P1, u64 P2)
 			Console->Hide();
 			g_pGameLevel->net_Stop();
 			DEL_INSTANCE(g_pGameLevel);
+			xrr_simulation::level_released();
 			Console->Show();
 
 			if ((FALSE == Engine.Event.Peek("KERNEL:quit")) && (FALSE == Engine.Event.Peek("KERNEL:start")))

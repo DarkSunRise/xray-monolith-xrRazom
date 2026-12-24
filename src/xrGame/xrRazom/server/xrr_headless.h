@@ -10,22 +10,35 @@ namespace xrr_simulation
 inline unsigned selected_stage = 0;
 inline unsigned stage() { return selected_stage; }
 
-// Called only by the static DX11 executable, once Core has parsed its
-// arguments. Global renderer objects, tools and older backends stay stock.
-inline void configure()
+// WinMain must reserve the low Lua address range before loading any DLL.
+// Core.Params is not ready yet. Match the same space/tab-delimited flags
+// without allocating memory or initializing the later Core flag caches.
+inline bool startup_flag(const char* args, const char* flag)
 {
-    selected_stage = []() -> unsigned
+    const size_t count = strlen(flag);
+    while (*args)
     {
-        if (!xrr_headless() || xrr_server_has_flag("-s3_stock_loading") ||
-            xrr_server_has_flag("-s3_render_precache") || xrr_server_has_flag("-s3_stage_0"))
-            return 0;
-        if (xrr_server_has_flag("-s3_stage_1")) return 1;
-        if (xrr_server_has_flag("-s3_stage_2")) return 2;
-        if (xrr_server_has_flag("-s3_stage_3")) return 3;
-        if (xrr_server_has_flag("-s3_stage_4")) return 4;
-        if (xrr_server_has_flag("-s3_stage_5")) return 5;
-        return 6;
-    }();
+        args += strspn(args, " \t");
+        const auto size = strcspn(args, " \t");
+        if (size == count && !_strnicmp(args, flag, count)) return true;
+        args += size;
+    }
+    return false;
+}
+
+// Only the static DX11 executable selects a stage. Tools and older
+// backends keep their original renderer and allocator.
+inline void configure(const char* args)
+{
+    const auto has = [args](const char* flag) { return startup_flag(args, flag); };
+    if ((!has("-s3_server") && !has("-s3_headless")) || has("-s3_stock_loading") ||
+        has("-s3_render_precache") || has("-s3_stage_0")) selected_stage = 0;
+    else if (has("-s3_stage_1")) selected_stage = 1;
+    else if (has("-s3_stage_2")) selected_stage = 2;
+    else if (has("-s3_stage_3")) selected_stage = 3;
+    else if (has("-s3_stage_4")) selected_stage = 4;
+    else if (has("-s3_stage_5")) selected_stage = 5;
+    else selected_stage = 6;
 }
 
 inline bool skip_texture_descriptions() { return stage() >= 1; }

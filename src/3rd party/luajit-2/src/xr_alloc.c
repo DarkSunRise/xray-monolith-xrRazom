@@ -24,6 +24,8 @@ extern PNTAVM ntavm;
 #define CHUNKS_FROM_SIZE(x) ((x + CHUNK_SIZE - 1) / CHUNK_SIZE)
 
 static int inited = 0;
+static int demand_commit = 0;
+static SRWLOCK pool_lock = SRWLOCK_INIT;
 void* g_heap;
 char g_heapMap[CHUNK_COUNT + 1];
 char* g_firstFreeChunk;
@@ -42,7 +44,11 @@ void XR_INIT()
 	g_heap = NULL;
 	size_t size = CHUNK_SIZE * CHUNK_COUNT;
 	long st = ntavm(INVALID_HANDLE_VALUE, &g_heap, NTAVM_ZEROBITS, &size,
-	                MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
+	                demand_commit ? MEM_RESERVE : (MEM_RESERVE|MEM_COMMIT), PAGE_READWRITE);
+	if (st < 0 || !g_heap || size < CHUNK_SIZE * CHUNK_COUNT) {
+		g_heap = NULL;
+		return;
+	}
 
 	for (int i = 0; i < CHUNK_COUNT; i++)
 		g_heapMap[i] = 'x';
@@ -62,16 +68,25 @@ void* XR_MMAP(size_t size)
 	sprintf(buf, "XR_MMAP(%Iu)", size);
 	OutputDebugString(buf);
 #endif
-	int chunks = CHUNKS_FROM_SIZE(size);
+	if (!g_heap || !size || size > CHUNK_SIZE * CHUNK_COUNT) return MFAIL;
+	if (demand_commit) AcquireSRWLockExclusive(&pool_lock);
+	int chunks = (int)CHUNKS_FROM_SIZE(size);
 	char* s = find_free(chunks);
 	void* ptr = MFAIL;
 	if (s != NULL) {
 		ptr = (char*)g_heap + CHUNK_SIZE * (s - g_heapMap);
+		// Keep the full low-address reservation. Publish a run only after
+		// every page is committed, so failed allocations can be retried.
+		if (demand_commit && !VirtualAlloc(ptr, chunks * CHUNK_SIZE, MEM_COMMIT, PAGE_READWRITE)) {
+			ReleaseSRWLockExclusive(&pool_lock);
+			return MFAIL;
+		}
 		for (int i = 0; i < chunks; i++)
 			s[i] = 'a';
 		if (s == g_firstFreeChunk)
 			g_firstFreeChunk = find_free(1);
 	}
+	if (demand_commit) ReleaseSRWLockExclusive(&pool_lock);
 #ifdef DEBUG_MEM
 	sprintf(buf, " ptr=%p chunks %d\r\n", ptr, chunks);
 	OutputDebugString(buf);
@@ -88,12 +103,20 @@ void XR_DESTROY(void* ptr, size_t size)
 	sprintf(buf, "XR_DESTROY(ptr=%p, size=%Iu)", ptr, size);
 	OutputDebugString(buf);
 #endif
+	if (!size) return;
 	char* s = g_heapMap + ((char*)ptr - (char*)g_heap) / CHUNK_SIZE;
-	int count = CHUNKS_FROM_SIZE(size);
+	int count = (int)CHUNKS_FROM_SIZE(size);
+	// Windows LuaJIT requests 128 KiB multiples, including direct maps.
+	// Return whole pages on state teardown, retaining the address range.
+	if (demand_commit) {
+		AcquireSRWLockExclusive(&pool_lock);
+		VirtualFree(ptr, count * CHUNK_SIZE, MEM_DECOMMIT);
+	}
 	for (int i = 0; i < count; i++)
 		s[i] = 'x';
 	if (s < g_firstFreeChunk || !g_firstFreeChunk)
 		g_firstFreeChunk = s;
+	if (demand_commit) ReleaseSRWLockExclusive(&pool_lock);
 #ifdef DEBUG_MEM	
 	dump_map(ptr, size, 'X');
 #endif
@@ -119,8 +142,9 @@ char* find_free(int size)
 	return NULL;
 }
 
-void XR_EARLY_INIT()
+void XR_EARLY_INIT(int on_demand)
 {
+	if (!inited) demand_commit = on_demand;
 	ntavm = (PNTAVM)GetProcAddress(GetModuleHandleA("ntdll.dll"),
 	                               "NtAllocateVirtualMemory");
 	XR_INIT();

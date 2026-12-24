@@ -26,6 +26,7 @@ bool xrr_session_active();          // xrRazom: defined in xrGame, declared in b
 #include "xrRazom/server/xrr_loading.h"
 #include "xrRazom/server/xrr_headless.h"
 #include "xrRazom/server/xrr_content_profile.h"
+#include "xrRazom/server/xrr_heap.h"
 #include "xrRazom/core/xrr_bench_phases.h"
 #include "xrr_server_frame.h"
 #include <chrono>
@@ -150,6 +151,7 @@ void CRenderDevice::End(void)
 		{
 			xrr_loading::precache().done("precache");
 			xrr_simulation::ContentProfile::report();
+			xrr_simulation::level_ready();
 #ifdef INGAME_EDITOR
             load_finished = true;
 #endif // #ifdef INGAME_EDITOR
