@@ -21,6 +21,7 @@ local KEYS = {
     -- gear adoption resolves to no object, and the mod's drop poll takes the
     -- device off. Charges are left out: they are the item's condition.
     "wd_bracer_worn", "wd_bracer_worn_id",
+    "wd_bracer_patch", "wd_bracer_patch_id",
     "metro_watch_worn", "metro_watch_worn_id",
     "vektor_worn", "vektor_worn_id",
     "wd_promin_worn", "wd_promin_worn_id",
@@ -85,8 +86,21 @@ local mark_spots = {}         -- icon index + 1 -> spot type
 local level_marks = {}        -- spot id -> level position
 local mark_entries, marks_base, marks_built_at
 local tinted_icons = {}
+local MIN_ICON_PX = 16        -- the minimap spots' 10-12 px are hard to see on Promin
 
-local orig_active_task_target, orig_target_pos_of, orig_get_registry, orig_get_entries, orig_get_icon
+local orig_active_task_target, orig_target_pos_of, orig_target_global_xyz
+local orig_get_registry, orig_get_entries, orig_get_icon, orig_update_map
+
+-- WD's own arrow sheet: 64 headings, clockwise from north, 8 to a row. Not SetHeading:
+-- the engine clips a rotated static to the game screen's rect, and Promin's screen
+-- lies partly outside it.
+local ARROW_SHEET = "wd_map_arrow_frames"
+local ARROW_GRID = 8
+local ARROW_CELL = 48
+local ARROW_ART_H = 29
+local PLAYER_SPOT = "xrr_player_location"
+local player_icon
+local arrow_rect = Frect()
 
 local function active_task_target()
     if map_marks.takes_arrow() then
@@ -114,11 +128,26 @@ local function target_pos_of(target_id)
     return orig_target_pos_of(target_id)
 end
 
--- The followed mark is left out: Promin already draws it as the quest marker.
+-- Promin positions its marks and its quest marker through this one, the Vektor through
+-- get_target_pos_of.
+local function target_global_xyz(target_id)
+    if target_id and target_id >= MARK_TARGET_ID then
+        local pos, gvid = target_pos_of(target_id)
+        if not pos then return nil end
+        return pos.x, pos.y, pos.z, gvid
+    end
+    return orig_target_global_xyz(target_id)
+end
+
+-- The engine lists every point spot under id 65535, which names no object; the marks
+-- among them are added back under ids of their own. The followed mark is left out:
+-- Promin already draws it as the quest marker.
 local function build_mark_entries(base)
     local entries = {}
-    for i = 1, #base do
-        entries[i] = base[i]
+    for _, entry in ipairs(base) do
+        if entry.id < MARK_TARGET_ID then
+            entries[#entries + 1] = entry
+        end
     end
     level_marks = {}
     local level_name = level.name()
@@ -157,7 +186,42 @@ local function get_registry()
     return registry
 end
 
+local function get_player_icon()
+    local base = not player_icon and orig_get_icon(PLAYER_SPOT)
+    if base then
+        local side = base.px_h * ARROW_CELL / ARROW_ART_H
+        player_icon = {
+            id = ARROW_SHEET, px_w = side, px_h = side,
+            r = base.r, g = base.g, b = base.b,
+            location_level = base.location_level,
+        }
+    end
+    return player_icon
+end
+
+local function update_map(state)
+    orig_update_map(state)
+    local page = d_promin_ui.ensure_page(d_promin_config.MAP_PAGE)
+    if not (page and page.visible) then return end
+    for i, mark in ipairs(state.marks) do
+        local slot = page.marks[i]
+        -- The slot's texture, not the mark's icon: an icon cut off by the map's edge is
+        -- never bound, and the slot keeps its previous one.
+        if slot.icon_id == ARROW_SHEET then
+            local player = level.object_by_id(mark.id)
+            local dir = player and player:direction()
+            local frame = dir and d_promin_map_ui.get_arrow_frame(dir.x, -dir.z) or 0
+            local x = frame % ARROW_GRID * ARROW_CELL
+            local y = math.floor(frame / ARROW_GRID) * ARROW_CELL
+            slot.widget:SetTextureRect(arrow_rect:set(x, y, x + ARROW_CELL, y + ARROW_CELL))
+        end
+    end
+end
+
 local function get_icon(spot_type)
+    if spot_type == PLAYER_SPOT then
+        return get_player_icon()
+    end
     local icon = tinted_icons[spot_type]
     if icon ~= nil then
         return icon or nil
@@ -180,7 +244,9 @@ local function get_icon(spot_type)
         icon.r = bit.band(bit.rshift(argb, 16), 255)
         icon.g = bit.band(bit.rshift(argb, 8), 255)
         icon.b = bit.band(argb, 255)
-        icon.tint, icon.tint_alpha = nil, nil
+        icon.tint, icon.tint_level = nil, nil
+        local grow = math.max(1, MIN_ICON_PX / base.px_h)
+        icon.px_w, icon.px_h = base.px_w * grow, base.px_h * grow
     end
     tinted_icons[spot_type] = icon
     return icon or nil
@@ -198,11 +264,16 @@ local function install_marks()
     orig_target_pos_of = wd_compass.get_target_pos_of
     wd_compass.get_active_task_target = active_task_target
     wd_compass.get_target_pos_of = target_pos_of
+    orig_target_global_xyz = wd_compass.get_target_global_xyz
+    wd_compass.get_target_global_xyz = target_global_xyz
 
     orig_get_registry = wd_map_spots.get_registry
     wd_map_spots.get_registry = get_registry
     orig_get_icon = wd_map_spots.get_icon
     wd_map_spots.get_icon = get_icon
+
+    orig_update_map = d_promin_ui.update_map
+    d_promin_ui.update_map = update_map
 end
 
 function on_game_start()
