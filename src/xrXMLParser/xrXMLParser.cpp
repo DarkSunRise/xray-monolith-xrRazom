@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "xrXMLParser.h"
+#include "../xrGame/xrRazom/server/xrr_xml_includes.h"
 
 extern bool XMLLuaCallback(CXml &m_xml, LPCSTR xml_string);
 
@@ -21,7 +22,7 @@ void CXml::ClearInternal()
 	m_Doc.Clear();
 }
 
-void ParseFile(LPCSTR path, CMemoryWriter& W, IReader* F, CXml* xml)
+static void ParseFile(LPCSTR path, CMemoryWriter& W, IReader* F, CXml* xml, xrr_simulation::XmlIncludes* cache)
 {
 	string4096 str;
 
@@ -60,7 +61,7 @@ void ParseFile(LPCSTR path, CMemoryWriter& W, IReader* F, CXml* xml)
 								R_ASSERT2(false, str);
 							}
 
-							ParseFile(path, W, I, xml);
+							ParseFile(path, W, I, xml, cache);
 							FS.r_close(I);
 						}
 						else
@@ -74,7 +75,7 @@ void ParseFile(LPCSTR path, CMemoryWriter& W, IReader* F, CXml* xml)
 								R_ASSERT2(false, str);
 							}
 
-							ParseFile(path, W, I, xml);
+							ParseFile(path, W, I, xml, cache);
 							FS.r_close(I);
 						}
 					}
@@ -89,17 +90,18 @@ void ParseFile(LPCSTR path, CMemoryWriter& W, IReader* F, CXml* xml)
 
 				if (!strstr(inc_name, "*.xml"))
 				{
-					if (!I)
-						I = FS.r_open(path, inc_name);
-
-					if (!I)
-					{
-						string1024 str;
-						xr_sprintf(str, "XML file[%s] parsing failed. Can't find include file:[%s]", path, inc_name);
-						R_ASSERT2(false, str);
-					}
-					ParseFile(path, W, I, xml);
-					FS.r_close(I);
+					xrr_simulation::XmlIncludes::append(cache, inc_name, W, [&] {
+						if (!I)
+							I = FS.r_open(path, inc_name);
+						if (!I)
+						{
+							string1024 str;
+							xr_sprintf(str, "XML file[%s] parsing failed. Can't find include file:[%s]", path, inc_name);
+							R_ASSERT2(false, str);
+						}
+						ParseFile(path, W, I, xml, cache);
+						FS.r_close(I);
+					});
 				}
 			}
 		}
@@ -127,7 +129,7 @@ void CXml::Load(LPCSTR path, LPCSTR xml_filename)
 	R_ASSERT2(F, xml_filename);
 
 	CMemoryWriter W;
-	ParseFile(path, W, F, this);
+	xrr_simulation::XmlIncludes::load(path, W, F, this, xml_filename, ParseFile);
 	W.w_stringZ("");
 	FS.r_close(F);
 
