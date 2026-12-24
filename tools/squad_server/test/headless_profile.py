@@ -7,7 +7,9 @@ Only aggregate numbers go into result.json. The lab retains its own logs.
 import argparse
 import ctypes
 import json
+import math
 from pathlib import Path
+import re
 import shutil
 import statistics
 import time
@@ -17,7 +19,7 @@ from run_crowd import Memory
 from run_online import BARRACKS, CORDON, OnlineLab
 from run_travel import log_for, require, same_character, wait_for
 from walk import protect
-from load.headless_results import face_report, module_counts, motion_report
+from load.headless_results import face_report, module_counts, motion_report, verify_backend, verify_log
 
 
 BAR = "l05_bar"
@@ -73,7 +75,7 @@ def sample(lab, player, level, inspect=False, handles=False):
     readings = []
     for _ in range(5):
         lab.all_alive()
-        readings.append({role: memory(pid, handles) for role, pid in pids.items()})
+        readings.append({role: memory(pid, handles or inspect) for role, pid in pids.items()})
         time.sleep(0.2)
     result = {role: {k: round(statistics.median(r[role][k] for r in readings), 2)
                      for k in readings[0][role]} for role in pids}
@@ -85,14 +87,16 @@ def sample(lab, player, level, inspect=False, handles=False):
 
 
 def startup(lab, level):
-    lab.said(level + " starting", timeout=100)
+    # "pripyat" and "l11_pripyat" are different levels in the same log.
+    prefix = " " + level + " "
+    lab.said(prefix + "starting", timeout=100)
     began = time.monotonic()
 
     def ready():
         lab.all_alive()
         lines = lab.lines()
-        require(not any(level + " failed:" in line for line in lines), "map failed during measured start")
-        return any(level + " running" in line for line in lines)
+        require(not any(prefix + "failed:" in line for line in lines), "map failed during measured start")
+        return any(prefix + "running" in line for line in lines)
 
     wait_for(ready, level + " running", 80, 0.1)
     return round(time.monotonic() - began, 3)
@@ -161,10 +165,41 @@ def check_file_lifetime(lab, player):
     print("GAMMA file lifetime checked on server and client", flush=True)
 
 
+def destinations(lab, maps):
+    """Only the host loads the additional GAMMA sections for maps with no starting faction."""
+    starts = ",".join("'" + one["start"] + "'" for one in maps[1:])
+    rows = lab.lua(r"""(function()
+        local ini = ini_file([[plugins\new_game_start_locations.ltx]])
+        local result = {}
+        for _, name in ipairs({""" + starts + """}) do
+            assert(ini:section_exist(name), name)
+            local p = {}
+            for i, axis in ipairs({'x', 'y', 'z'}) do
+                p[i] = assert(ini:r_float_ex(name, axis), name)
+            end
+            result[#result+1] = table.concat(p, ',')
+        end
+        return table.concat(result, '|')
+    end)()""").split("|")
+    require(len(rows) == len(maps) - 1, "missing map starts")
+    route = []
+    for one, row in zip(maps[1:], rows):
+        pos = tuple(map(float, row.split(",")))
+        require(len(pos) == 3 and all(map(math.isfinite, pos)), "invalid point for " + one["level"])
+        route.append((one["level"], pos))
+    return route
+
+
 def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sounds=False, check_files=False,
-            inspect=False):
+            inspect=False, all_maps=False):
     require(lab.pristine.is_dir(), "need a prepared QA world")
     lab.prepare(False)
+    if all_maps:
+        # start_with writes these temporary values, close restores the original settings.
+        # Leave space for the next destination instead of retaining 33 active maps.
+        lab.config.update(adaptive_idle=False, idle_seconds=36)
+        for one in lab.config["maps"]:
+            one.pop("idle_seconds", None)
     flags = ["-s3_profile", *extra]
     if stage is not None:
         flags.append(f"-s3_stage_{stage}")
@@ -184,29 +219,46 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
         check_sound_info(lab, player)
     if check_files:
         check_file_lifetime(lab, player)
-    result = {CORDON: sample(lab, player, CORDON, inspect, laps > 1)}
+    result = {CORDON: sample(lab, player, CORDON, inspect, laps > 1 or all_maps)}
     result[CORDON]["server"]["starting_to_running_s"] = first
     result[CORDON]["client"]["launch_to_answer_s"] = join
     visits = []
+    moves = 0
     if not quick:
         require(lab.server(BAR) is None, "Bar must be cold")
-        before = player.do("observe")
-        itinerary = ((BAR, BARRACKS), (CORDON, (-221, -20, -168)))
-        for index, (level, pos) in enumerate(itinerary * laps):
+        itinerary = (destinations(lab, lab.config["maps"]) if all_maps
+                     else ((BAR, BARRACKS), (CORDON, (-221, -20, -168))) * laps)
+        before = None if all_maps else player.do("observe")
+        moves = len(itinerary)
+        for index, (level, pos) in enumerate(itinerary):
+            if all_maps:
+                require(lab.server(level) is None, "map already running before visit to " + level)
+                before = player.do("observe")
             player.send("guide", level, *pos, "crowd")
-            if index == 0:
+            if index == 0 or all_maps:
                 second = startup(lab, level)
             after = player.result(timeout=100)
             require(after["map"] == level, "guide went to a different map")
             same_character(before, after)
-            if index == 0 or laps > 1:
-                reading = sample(lab, player, level, inspect and index == 0, laps > 1)
+            if index == 0 or laps > 1 or all_maps:
+                reading = sample(lab, player, level, inspect and (index == 0 or all_maps), laps > 1 or all_maps)
                 visits.append(dict(level=level, **reading))
-            if index == 0:
+            if index == 0 or all_maps:
                 result[level] = reading
                 result[level]["server"]["starting_to_running_s"] = second
-    log = player.release(sessions=1 if quick else 1 + 2 * laps)
+    log = player.release(sessions=1 + moves)
     lab.stop()
+    if all_maps:
+        verify_log(log, 6, "client")
+        for level, record in result.items():
+            path = log_for(lab.root / "maps" / level / "appdata")
+            data = path.read_bytes()
+            # Some underground levels have no nearby NPCs during the sample.
+            check = verify_log if level in (CORDON, BAR) else verify_backend
+            check(data, 6, path)
+            record["server"]["hearing_callback"] = int(b"NPC hearing callback delivered" in data)
+            for role in record.values():
+                require(not any(role["modules"].values()), "optional DLLs loaded on " + level)
     if "-s3_verify_motions" in flags or "-s3_verify_lods" in flags:
         audits = {k: log_for(lab.root / "maps" / k / "appdata").read_bytes() for k in result}
         audits["client"] = log
@@ -220,8 +272,9 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
         read_client(log.decode("cp1251", "replace").splitlines(), samples)
         for name in ("approved_to_live", "request_to_answer"):
             times = samples.data["client"][name]
-            require(len(times) == 2 * laps, "missing client transition timings")
-            for level, seconds in zip((BAR, CORDON), times):
+            require(len(times) == moves and not samples.incomplete, "missing client transition timings")
+            order = (v["level"] for v in visits) if all_maps else (BAR, CORDON)
+            for level, seconds in zip(order, times):
                 result[level]["client"][name + "_s"] = round(seconds, 3)
             for visit, seconds in zip(visits, times):
                 visit["client"][name + "_s"] = round(seconds, 3)
@@ -231,12 +284,12 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
 
 
 def trial(root, stage, quick, archive=None, laps=1, gpu=False, extra=(), check_sounds=False, check_files=False,
-          inspect=False):
+          inspect=False, all_maps=False):
     if archive:
         archive.mkdir(parents=True)
     lab = OnlineLab(root)
     try:
-        report = profile(lab, stage, quick, laps, gpu, extra, check_sounds, check_files, inspect)
+        report = profile(lab, stage, quick, laps, gpu, extra, check_sounds, check_files, inspect, all_maps)
         stderr_logs = ()
         if "-s3_qa_stderr" in extra:
             stderr_logs = (lab.sync / "world-1.out", lab.sync / "peer1-stderr.log")
@@ -263,12 +316,13 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--stage", type=int, choices=range(7))
     modes.add_argument("--series", type=Path, help="all seven modes, save private logs in a new directory")
+    modes.add_argument("--all-maps", action="store_true", help="visit each QA map once in order, including DLL counts")
     parser.add_argument("--archive", type=Path, help="save a single trial with private logs outside the lab")
     parser.add_argument("--repeats", type=int, default=3, help="trials per stage with --series")
     parser.add_argument("--laps", type=int, default=1, help="round trips in one client, measure each visit")
     parser.add_argument("--quick", action="store_true", help="Cordon only")
     parser.add_argument("--gpu", action="store_true", help="run a drawing client in the hidden QA window")
-    parser.add_argument("--modules", action="store_true", help="count optional DLLs on each process's first visit")
+    parser.add_argument("--modules", action="store_true", help="count handles and optional DLLs on the first visit")
     parser.add_argument("--capture-stderr", action="store_true", help="retain QA stderr and count ODE messages")
     parser.add_argument("--verify-vertices", action="store_true", help="compare every packed bone vertex with the OGF")
     parser.add_argument("--full-vertices", action="store_true", help="retain the original layout of CPU vertices")
@@ -343,6 +397,12 @@ if __name__ == "__main__":
     levels = [m["level"] for m in config["maps"]]
     if levels[0] != CORDON or (not args.quick and BAR not in levels):
         parser.error("need Cordon as entry and Bar as a separate destination")
+    if args.all_maps:
+        if args.quick or args.gpu or args.laps != 1 or len(levels) != len(set(levels)):
+            parser.error("--all-maps needs distinct maps and a single full headless route")
+        if any(not re.fullmatch(r"[a-zA-Z0-9_]+", one.get(key, "")) for one in config["maps"]
+               for key in ("level", "start")) or any(not (root / "pristine" / k).is_dir() for k in levels):
+            parser.error("need prepared checkpoints and start sections for every map")
     if (args.verify_vertices or args.full_vertices) and (root / "peer1/s3-media.txt").is_file():
         parser.error("vertex comparison requires the original models")
     if args.gpu or args.series or args.stage not in (None, 6):
@@ -365,4 +425,5 @@ if __name__ == "__main__":
                 trial(root, stage, False, archive / f"stage{stage}-{repeat}", inspect=args.modules, extra=extra)
     else:
         trial(root, args.stage, args.quick, archive=args.archive, laps=args.laps, gpu=args.gpu, extra=extra,
-              check_sounds=args.check_sounds, check_files=args.check_files, inspect=args.modules)
+              check_sounds=args.check_sounds, check_files=args.check_files, inspect=args.modules or args.all_maps,
+              all_maps=args.all_maps)

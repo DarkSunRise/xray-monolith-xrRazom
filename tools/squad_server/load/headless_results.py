@@ -69,8 +69,12 @@ def summarize(trials):
         report[level] = {}
         for role, names in roles.items():
             metrics = report[level][role] = {}
+            if any("handles" in trial[level][role] for trial in trials):
+                names += ("handles",)
             for name in names:
                 values = [trial[level][role][name] for trial in trials]
+                if name == "handles" and any(type(x) is not int for x in values):
+                    raise ValueError(f"invalid handle count for {level} {role}")
                 if any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0 for x in values):
                     raise ValueError(f"invalid {level} {role} {name}")
                 metrics[name] = dict(median=round(statistics.median(values), 3), runs=values)
@@ -85,6 +89,12 @@ def summarize(trials):
 
 
 def verify_log(data, stage, path):
+    verify_backend(data, stage, path)
+    if stage >= 4 and b"NPC hearing callback delivered" not in data:
+        raise ValueError(f"missing NPC hearing event in {path}")
+
+
+def verify_backend(data, stage, path):
     flags = {int(n) for n in re.findall(rb"-s3_stage_(\d+)", data)}
     if flags and flags != {stage}:
         raise ValueError(f"mismatched stage flags in {path}")
@@ -98,8 +108,6 @@ def verify_log(data, stage, path):
         raise ValueError(f"windowless mode missing in {path}")
     if stage >= 4 and (b"[s3headless] sound events only" not in data or b"OpenAL: enumerate" in data):
         raise ValueError(f"unexpected mixer in {path}")
-    if stage >= 4 and b"NPC hearing callback delivered" not in data:
-        raise ValueError(f"missing NPC hearing event in {path}")
     if stage >= 5 and b"[s3headless] UI logic only" not in data:
         raise ValueError(f"unexpected UI backend in {path}")
     if stage >= 6 and (b"[s3headless] NullRenderer" not in data or b"offscreen WARP" in data):

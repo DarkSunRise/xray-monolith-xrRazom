@@ -6,15 +6,46 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "test"))
+from headless_profile import destinations, startup
 from load_profile import Samples, client, server, summary
 from run_crowd import ticks
 from headless_results import (BAR, CORDON, FIELDS, MEMORY, TRAVEL, compare_data, face_report, module_counts,
-                              motion_report, summarize, verified_linux, verified_trial, visit_series, wine_media_modules)
+                              motion_report, summarize, verified_linux, verified_trial, verify_backend, verify_log,
+                              visit_series, wine_media_modules)
 
 
 class HeadlessTests(unittest.TestCase):
+    def test_destination_start_sections_in_config_order(self):
+        maps = [{"level": CORDON, "start": "camp"}, {"level": "l11_pripyat", "start": "center"},
+                {"level": "pripyat", "start": "port"}]
+        lab = Mock()
+        lab.lua.return_value = "1.5,2,-3|4,5,6"
+        self.assertEqual(destinations(lab, maps), [("l11_pripyat", (1.5, 2, -3)), ("pripyat", (4, 5, 6))])
+        self.assertIn("{'center','port'}", lab.lua.call_args.args[0])
+        for bad in ("1,2,3", "1,2,3|inf,1,1", "1,2|4,5,6"):
+            lab.lua.return_value = bad
+            with self.assertRaises(RuntimeError):
+                destinations(lab, maps)
+
+    def test_do_not_time_pripyat_from_the_earlier_l11_pripyat(self):
+        lab = Mock()
+        lab.lines.side_effect = [["01 l11_pripyat running"], ["01 l11_pripyat running", "02 pripyat running"]]
+        with patch("headless_profile.time.sleep"):
+            startup(lab, "pripyat")
+        lab.said.assert_called_once_with(" pripyat starting", timeout=100)
+        self.assertEqual(lab.lines.call_count, 2)
+
+    def test_empty_underground_still_needs_backend_checks(self):
+        quiet = self.null_log().replace("NPC hearing", "").encode()
+        verify_backend(quiet, 6, "underground")
+        with self.assertRaises(ValueError):
+            verify_backend(quiet.replace(b"submitted=0", b"submitted=1"), 6, "underground")
+        with self.assertRaises(ValueError):
+            verify_log(quiet, 6, CORDON)
+
     def test_check_both_wine_and_unix_graphics_libraries(self):
         names = ["WINED3D.dll", "LIBGL.so.1", "libGL.so.1", "libvulkan.so.1.3", "libopenal.so",
                  "nvngx_dlss.dll (deleted)", "kernel32.dll", "libglib-2.0.so", "gl.dll.config"]
@@ -107,6 +138,13 @@ class HeadlessTests(unittest.TestCase):
         result = summarize([trial])
         self.assertNotIn("do not export", str(result))
         self.assertEqual(result[BAR]["server"]["modules"]["graphics"], [2])
+        trial[BAR]["server"]["handles"] = 392
+        self.assertEqual(summarize([trial])[BAR]["server"]["handles"], dict(median=392, runs=[392]))
+        for bad in (False, 0, 39.5):
+            trial[BAR]["server"]["handles"] = bad
+            with self.assertRaises(ValueError):
+                summarize([trial])
+        del trial[BAR]["server"]["handles"]
         trial[CORDON]["client"]["modules"]["graphics"] = True
         with self.assertRaises(ValueError):
             summarize([trial])
