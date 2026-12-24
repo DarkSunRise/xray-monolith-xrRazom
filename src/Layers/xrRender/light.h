@@ -64,6 +64,7 @@ public:
 	float m_volumetric_intensity;
 	float m_volumetric_distance;
 
+#ifndef S3_NATIVE
 #ifndef XRCPU_PIPE_EXPORTS
 #ifndef _EDITOR
 	CDSGraphManager GMLight = CDSGraphManager(u32(0),
@@ -73,6 +74,7 @@ public:
 		u32(STYPE_RENDERABLE + STYPE_RENDERABLESHADOW),
 #endif
 		{ true,false,false,false,true,false,false });
+#endif
 #endif
 #endif
 

@@ -10,7 +10,9 @@ class dxParticleCustom : public dxRender_Visual, public IParticleCustom
 {
 public:
 	// geometry-format
+#ifndef S3_NATIVE
 	ref_geom geom;
+#endif
 public:
 	virtual ~dxParticleCustom() { ; }
 

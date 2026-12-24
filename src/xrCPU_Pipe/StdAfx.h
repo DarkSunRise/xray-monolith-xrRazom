@@ -6,11 +6,13 @@
 
 #define WIN32_LEAN_AND_MEAN
 
+#ifdef _WIN32
 #include <windows.h>
 #include <stdio.h>
 
 #pragma warning(disable:4995)
 #include <intrin.h>
+#endif
 #pragma warning(default:4995)
 
 #define ENGINE_API
@@ -30,4 +32,6 @@
 #endif // _EDITOR
 
 #include "xrCPU_Pipe.h"
+#ifdef _WIN32
 #include "ttapi.h"
+#endif

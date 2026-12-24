@@ -7,7 +7,9 @@
 #pragma hdrstop
 
 #pragma warning(disable:4995)
+#ifndef S3_NATIVE
 #include <d3dx9.h>
+#endif
 #pragma warning(default:4995)
 
 #include "../../xrEngine/fmesh.h"
@@ -16,7 +18,9 @@
 #include "SkeletonX.h"
 #include "../../xrGame/xrRazom/server/xrr_hit_faces.h"
 
+#ifndef S3_NATIVE
 #include "../xrRenderDX10/dx10BufferUtils.h"
+#endif
 
 #include "../../xrEngine/EnnumerateVertices.h"
 //////////////////////////////////////////////////////////////////////
@@ -24,6 +28,7 @@
 //////////////////////////////////////////////////////////////////////
 static shared_str sbones_array;
 
+#ifndef S3_NATIVE
 #pragma pack(push,1)
 float u_P(s16 v)
 {
@@ -385,6 +390,7 @@ struct vertHW_4W
 
 //////////////////////////////////////////////////////////////////////
 // Body Part
+#endif
 //////////////////////////////////////////////////////////////////////
 void CSkeletonX_PM::Copy(dxRender_Visual* V)
 {
@@ -401,6 +407,7 @@ void CSkeletonX_ST::Copy(dxRender_Visual* P)
 }
 
 //////////////////////////////////////////////////////////////////////
+#ifndef S3_NATIVE
 void CSkeletonX_PM::Render(float LOD)
 {
 	int lod_id = inherited1::last_lod;
@@ -419,6 +426,10 @@ void CSkeletonX_ST::Render(float LOD)
 {
 	_Render(rm_geom, vCount, 0, dwPrimitives);
 }
+#else
+void CSkeletonX_PM::Render(float) {}
+void CSkeletonX_ST::Render(float) {}
+#endif
 
 //////////////////////////////////////////////////////////////////////
 void CSkeletonX_PM::Release()
@@ -438,7 +449,7 @@ void CSkeletonX_PM::Load(const char* N, IReader* data, u32 dwFlags)
 	void* _verts_ = data->pointer();
 	inherited1::Load(N, data, dwFlags | VLOAD_NOVERTICES);
 	Engine.External.SetSkinningMode();
-#if defined(USE_DX10) || defined(USE_DX11)
+#if defined(USE_DX10) || defined(USE_DX11) || defined(S3_NATIVE)
 	if (!xrr_simulation::load_hit_faces(*data, nSWI, *this, m_Indices))
 		_DuplicateIndices(N, data);
 #endif	//	USE_DX10
@@ -452,14 +463,15 @@ void CSkeletonX_ST::Load(const char* N, IReader* data, u32 dwFlags)
 	void* _verts_ = data->pointer();
 	inherited1::Load(N, data, dwFlags | VLOAD_NOVERTICES);
 	Engine.External.SetSkinningMode();
-#if defined(USE_DX10) || defined(USE_DX11)
+#if defined(USE_DX10) || defined(USE_DX11) || defined(S3_NATIVE)
 	_DuplicateIndices(N, data);
 #endif	//	USE_DX10
 	vBase = 0;
 	_Load_hw(*this, _verts_);
 }
 
-#if defined(USE_DX10) || defined(USE_DX11)
+#ifndef S3_NATIVE
+#if defined(USE_DX10) || defined(USE_DX11) || defined(S3_NATIVE)
 
 void CSkeletonX_ext::_Load_hw(Fvisual& V, void* _verts_)
 {
@@ -779,6 +791,9 @@ void CSkeletonX_ext::_Load_hw(Fvisual& V, void* _verts_)
 	}
 }
 #endif	//	USE_DX10
+#else
+void CSkeletonX_ext::_Load_hw(Fvisual&, void*) {}
+#endif
 
 //-----------------------------------------------------------------------------------------------------
 // Wallmarks
@@ -811,7 +826,7 @@ void CSkeletonX_ext::_CollectBoneFaces(Fvisual* V, u32 iBase, u32 iCount)
 {
 	u16* indices = 0;
 
-#if defined(USE_DX10) || defined(USE_DX11)
+#if defined(USE_DX10) || defined(USE_DX11) || defined(S3_NATIVE)
 	indices = *m_Indices;
 	if (hit_mesh) return hit_mesh.collect(Parent, ChildIDX, V->vBase, indices + iBase, iCount);
 #else	//	USE_DX10
@@ -820,7 +835,7 @@ void CSkeletonX_ext::_CollectBoneFaces(Fvisual* V, u32 iBase, u32 iCount)
 
 	indices += iBase;
 
-#if !defined(USE_DX10) && !defined(USE_DX11)	//	Don't use hardware buffers in DX10 since we can't read them
+#if !defined(USE_DX10) && !defined(USE_DX11) && !defined(S3_NATIVE)	//	Don't use hardware buffers in DX10 since we can't read them
 	switch (RenderMode)
 	{
 	case RM_SKINNING_SOFT:
@@ -894,7 +909,7 @@ void CSkeletonX_ext::_CollectBoneFaces(Fvisual* V, u32 iBase, u32 iCount)
 				R_ASSERT2(0, "not implemented yet");
 		}
 
-#if !defined(USE_DX10) && !defined(USE_DX11)	//	Don't use hardware buffers in DX10 since we can't read them
+#if !defined(USE_DX10) && !defined(USE_DX11) && !defined(S3_NATIVE)	//	Don't use hardware buffers in DX10 since we can't read them
 		break;
 	case RM_SINGLE:
 	case RM_SKINNING_1B:
@@ -988,6 +1003,7 @@ IC void get_pos_bones(const T& v, Fvector& p, CKinematics* Parent)
 	v.get_pos_bones(p, Parent);
 }
 
+#ifndef S3_NATIVE
 BOOL CSkeletonX_ext::_PickBoneHW1W(IKinematics::pick_result& r, float dist, const Fvector& S, const Fvector& D,
                                    Fvisual* V, u16* indices, CBoneData::FacesVec& faces)
 {
@@ -1011,6 +1027,7 @@ BOOL CSkeletonX_ext::_PickBoneHW4W(IKinematics::pick_result& r, float dist, cons
 {
 	return pick_bone<vertHW_4W>(Parent, r, dist, S, D, V, indices, faces);
 }
+#endif
 
 /*
 BOOL CSkeletonX_ext::_PickBoneHW1W		(Fvector& normal, float& dist, const Fvector& S, const Fvector& D, Fvisual* V, u16* indices, CBoneData::FacesVec& faces)
@@ -1121,7 +1138,7 @@ BOOL CSkeletonX_ext::_PickBone(IKinematics::pick_result& r, float dist, const Fv
 	CBoneData::FacesVec* faces = &BD.child_faces[ChildIDX];
 	BOOL result = FALSE;
 	u16* indices = 0;
-#if defined(USE_DX10) || defined(USE_DX11)
+#if defined(USE_DX10) || defined(USE_DX11) || defined(S3_NATIVE)
 	indices = *m_Indices;
 	if (hit_mesh) return _PickCollision(r, dist, start, dir, indices + iBase, *faces);
 #else	//	USE_DX10
@@ -1144,7 +1161,7 @@ BOOL CSkeletonX_ext::_PickBone(IKinematics::pick_result& r, float dist, const Fv
 			result = _PickBoneSoft4W(r, dist, start, dir, indices + iBase, *faces);
 		}
 
-#if !defined(USE_DX10) && !defined(USE_DX11)
+#if !defined(USE_DX10) && !defined(USE_DX11) && !defined(S3_NATIVE)
 		break;
 	case RM_SINGLE:
 	case RM_SKINNING_1B: result = _PickBoneHW1W(r, dist, start, dir, V, indices + iBase, *faces);
@@ -1188,7 +1205,7 @@ void CSkeletonX_PM::EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id)
 	inherited2::_EnumBoneVertices(C, this, bone_id, iBase + SW.offset, SW.num_tris * 3);
 }
 
-#if defined(USE_DX10) || defined(USE_DX11)
+#if defined(USE_DX10) || defined(USE_DX11) || defined(S3_NATIVE)
 
 void CSkeletonX_ext::_FillVerticesHW1W(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
                                        Fvisual* V, u16* indices, CBoneData::FacesVec& faces)
@@ -1419,7 +1436,7 @@ void CSkeletonX_ext::_FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, c
 	CBoneData& BD = Parent->LL_GetData(bone_id);
 	CBoneData::FacesVec* faces = &BD.child_faces[ChildIDX];
 	u16* indices = 0;
-#if    defined(USE_DX10) || defined(USE_DX11)
+#if    defined(USE_DX10) || defined(USE_DX11) || defined(S3_NATIVE)
 	indices = *m_Indices;
 #else    //    USE_DX10
 	CHK_DX(V->p_rm_Indices->Lock(0, V->dwPrimitives * 3, (void**)&indices, D3DLOCK_READONLY));
@@ -1436,7 +1453,7 @@ void CSkeletonX_ext::_FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, c
 			VERIFY(!!(*Vertices4W));
 			_FillVerticesSoft4W(view, wm, normal, size, indices + iBase, *faces);
 		}
-#if !defined(USE_DX10) && !defined(USE_DX11)
+#if !defined(USE_DX10) && !defined(USE_DX11) && !defined(S3_NATIVE)
 		break;
 	case RM_SINGLE:
 	case RM_SKINNING_1B: _FillVerticesHW1W(view, wm, normal, size, V, indices + iBase, *faces);
@@ -1545,7 +1562,7 @@ void CSkeletonX_ext::_EnumBoneVertices(SEnumVerticesCallback& C, Fvisual* V, u16
 	u16* indices = 0;
 	//.	R_CHK				(V->pIndices->Lock(iBase,iCount,		(void**)&indices,	D3DLOCK_READONLY));
 
-#if defined(USE_DX10) || defined(USE_DX11)
+#if defined(USE_DX10) || defined(USE_DX11) || defined(S3_NATIVE)
 	VERIFY(*m_Indices);
 	indices = *m_Indices;
 	if (hit_mesh) return hit_mesh.visit([&](auto view) { TEnumBoneVertices(view, indices + iBase, *faces, C); });
@@ -1570,7 +1587,7 @@ void CSkeletonX_ext::_EnumBoneVertices(SEnumVerticesCallback& C, Fvisual* V, u16
 			VERIFY(!!(*Vertices4W));
 			TEnumBoneVertices(Vertices4W, indices + iBase, *faces, C);
 		}
-#if !defined(USE_DX10) && !defined(USE_DX11)
+#if !defined(USE_DX10) && !defined(USE_DX11) && !defined(S3_NATIVE)
 		break;
 	case RM_SINGLE:
 	case RM_SKINNING_1B: TEnumBoneVertices((vertHW_1W*)vertices, indices + iBase, *faces, C);

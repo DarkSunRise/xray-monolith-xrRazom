@@ -1,7 +1,9 @@
 #pragma once
 
 #include "light.h"
+#ifndef S3_NATIVE
 #include "light_package.h"
+#endif
 
 class CLight_DB
 {
@@ -16,7 +18,7 @@ public:
 	void add_light(light* L);
 
 	void Load(IReader* fs);
-#if RENDER != R_R1
+#if RENDER != R_R1 || defined(S3_NATIVE)
 	void					LoadHemi			();
 #endif
 	void Unload();

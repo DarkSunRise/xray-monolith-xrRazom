@@ -71,6 +71,7 @@ void FProgressive::Load(const char* N, IReader* data, u32 dwFlags)
 
 void FProgressive::Render(float LOD)
 {
+#ifndef S3_NATIVE
 #if RENDER!=R_R1
 	if (m_fast && RImplementation.phase == CRender::PHASE_SMAP)
 	{
@@ -109,6 +110,7 @@ void FProgressive::Render(float LOD)
 	RCache.set_Geometry(rm_geom);
 	RCache.Render(D3DPT_TRIANGLELIST, vBase, 0, SW.num_verts, iBase + SW.offset, SW.num_tris);
 	RCache.stat.r.s_static.add(SW.num_verts);
+#endif
 #endif
 }
 

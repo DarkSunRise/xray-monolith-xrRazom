@@ -2,7 +2,9 @@
 #include "light.h"
 #include "../../xrGame/xrRazom/server/xrr_headless.h"
 
+#ifndef S3_NATIVE
 #include "QueryHelper.h"
+#endif
 #include "../../xrEngine/IGame_Level.h"
 
 extern int ps_r2_shadow_omnipart_vischeck;
@@ -90,8 +92,12 @@ void light::destroy(bool deffered)
 	set_active(false);
 	if (deffered)
 	{
+#ifndef S3_NATIVE
 		if (std::find(RImplementation.v_all_lights_dque.begin(), RImplementation.v_all_lights_dque.end(), this) == RImplementation.v_all_lights_dque.end())
 			RImplementation.v_all_lights_dque.push_back(this);
+#else
+        xrr_simulation::defer_light(this);
+#endif
 	}
 	else
 		xr_delete(this);
@@ -685,6 +691,7 @@ void light::set_attenuation_params(float a0, float a1, float a2, float fo)
 
 #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
 
+#ifndef S3_NATIVE
 extern float r_ssaGLOD_start, r_ssaGLOD_end;
 extern float ps_r2_slight_fade;
 
@@ -697,3 +704,4 @@ float light::get_LOD()
 	float lod = _sqrt(clampr((ssa - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f));
 	return lod;
 }
+#endif

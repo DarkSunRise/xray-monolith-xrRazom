@@ -11,7 +11,9 @@
 
 #include "fbasicvisual.h"
 #include "../../xrEngine/fmesh.h"
+#ifndef S3_NATIVE
 #include "dxRenderDeviceRender.h"
+#endif
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -19,14 +21,18 @@
 
 IRender_Mesh::~IRender_Mesh()
 {
+#ifndef S3_NATIVE
 	_RELEASE(p_rm_Vertices);
 	_RELEASE(p_rm_Indices);
+#endif
 }
 
 dxRender_Visual::dxRender_Visual()
 {
 	Type = 0;
+#ifndef S3_NATIVE
 	shader = 0;
+#endif
 	vis.clear();
     dbg_id = 1;
     skinning = 1;
@@ -55,7 +61,9 @@ void dxRender_Visual::Load(const char* N, IReader* data, u32)
 		R_ASSERT2(hdr.format_version==xrOGF_FormatVersion, "Invalid visual version");
 		Type = hdr.type;
 		//if (hdr.shader_id)	shader	= ::Render->getShader	(hdr.shader_id);
+#ifndef S3_NATIVE
 		if (hdr.shader_id) shader = ::RImplementation.getShader(hdr.shader_id);
+#endif
 		vis.box.set(hdr.bb.min, hdr.bb.max);
 		vis.sphere.set(hdr.bs.c, hdr.bs.r);
 	}
@@ -85,6 +93,7 @@ void dxRender_Visual::Load(const char* N, IReader* data, u32)
 }
 
 //--DSR-- HeatVision_start
+#ifndef S3_NATIVE
 CTexture* dxRender_Visual::GetTexture()
 {
 	Shader* pSh = shader._get();
@@ -121,6 +130,11 @@ void dxRender_Visual::MarkAsGlowing(bool is_glowing)
 	if (texture)
 		texture->m_is_glowing = is_glowing;
 }
+#else
+CTexture* dxRender_Visual::GetTexture() { return nullptr; }
+void dxRender_Visual::MarkAsHot(bool) {}
+void dxRender_Visual::MarkAsGlowing(bool) {}
+#endif
 //--DSR-- SilencerOverheat_end
 
 void dxRender_Visual::SetShaderTexture(LPCSTR s_shader, LPCSTR s_texture)
@@ -147,12 +161,14 @@ void dxRender_Visual::SetShaderTexture(LPCSTR s_shader, LPCSTR s_texture)
 		dbg_texture = s_texture;
 	}
 
+#ifndef S3_NATIVE
 	Engine.External.SetSkinningMode(skinning);
     	bool prev_hud = ::Render->hud_loading;
     	::Render->hud_loading = hud;
     	if (shader) DEV->PinShader(shader);
     	shader.create(*dbg_shader, *dbg_texture);
     	::Render->hud_loading = prev_hud;
+#endif
 }
 
 void dxRender_Visual::ResetShaderTexture()

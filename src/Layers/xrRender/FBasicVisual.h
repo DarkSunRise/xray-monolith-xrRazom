@@ -16,23 +16,31 @@ class IParticleCustom;
 struct IRender_Mesh
 {
 	// format
+#ifndef S3_NATIVE
 	ref_geom rm_geom;
+#endif
 
 	// verts
+#ifndef S3_NATIVE
 	ID3DVertexBuffer* p_rm_Vertices;
+#endif
 	u32 vBase;
 	u32 vCount;
 
 	// indices
+#ifndef S3_NATIVE
 	ID3DIndexBuffer* p_rm_Indices;
+#endif
 	u32 iBase;
 	u32 iCount;
 	u32 dwPrimitives;
 
 	IRender_Mesh()
 	{
+#ifndef S3_NATIVE
 		p_rm_Vertices = 0;
 		p_rm_Indices = 0;
+#endif
 	}
 
 	virtual ~IRender_Mesh();
@@ -65,7 +73,7 @@ public:
 	// Common data for rendering
 	u32 Type; // visual's type
 	vis_data vis; // visibility-data
-	ref_shader shader; // pipe state, shared
+	ref_shader shader{}; // pipe state, shared
 	s32 skinning;
     bool hud;
 	bool hud_def; // hud state at load, restored when the instance returns to the pool

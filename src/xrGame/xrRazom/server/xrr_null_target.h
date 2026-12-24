@@ -37,7 +37,8 @@ inline IRender_Target* target(IRender_Target* real)
 
 // CPU models still own skeletons, bone transforms and collision geometry.
 // Particle definitions provide gameplay timing and completion callbacks.
-inline void create_models(CRender& render)
+template<class Renderer>
+inline void create_models(Renderer& render)
 {
     render.Models = xr_new<CModelPool>();
     xrr_loading::Phases phases;
@@ -47,12 +48,13 @@ inline void create_models(CRender& render)
     Msg("[s3headless] stage=%u CPU models and lights, no scene targets", stage());
 }
 
-inline void destroy_models(CRender& render)
+template<class Renderer>
+inline void destroy_models(Renderer& render)
 {
     if (no_device() && xrr_server_has_flag("-s3_profile")) HitMesh::report();
     xr_delete(render.Models);
     render.PSLibrary.OnDestroy();
     Device.seqFrame.Remove(&render);
-    Device.ModelDefferClear = nullptr;
+    Device.ModelDefferClear.clear();
 }
 }

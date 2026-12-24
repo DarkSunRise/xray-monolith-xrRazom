@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#ifdef S3_NATIVE
+#include "xrEngine/IGame_Level.h"
+#endif
 #pragma hdrstop
 
 #include "ParticleEffectDef.h"
@@ -60,13 +63,17 @@ float CPEDef::GetFStep()
 
 void CPEDef::CreateShader()
 {
+#ifndef S3_NATIVE
 	if (*m_ShaderName && *m_TextureName)
 		m_CachedShader.create(*m_ShaderName, *m_TextureName);
+#endif
 }
 
 void CPEDef::DestroyShader()
 {
+#ifndef S3_NATIVE
 	m_CachedShader.destroy();
+#endif
 }
 
 void CPEDef::SetName(LPCSTR name)

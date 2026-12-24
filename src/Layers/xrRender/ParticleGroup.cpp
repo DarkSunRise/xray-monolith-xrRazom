@@ -14,6 +14,15 @@
 
 using namespace PS;
 
+static IRenderVisual* create_group_effect(LPCSTR name)
+{
+#ifdef S3_NATIVE
+	return xrr_simulation::create_particle_effect(name);
+#else
+	return RImplementation.model_CreatePE(name);
+#endif
+}
+
 //------------------------------------------------------------------------------
 CPGDef::CPGDef()
 {
@@ -248,7 +257,7 @@ void CParticleGroup::SItem::Clear()
 
 void CParticleGroup::SItem::StartRelatedChild(CParticleEffect* emitter, LPCSTR eff_name, PAPI::Particle& m)
 {
-	CParticleEffect* C = static_cast<CParticleEffect*>(RImplementation.model_CreatePE(eff_name));
+	CParticleEffect* C = static_cast<CParticleEffect*>(create_group_effect(eff_name));
 
 	C->SetHudMode(emitter->GetHudMode());
 
@@ -282,7 +291,7 @@ void CParticleGroup::SItem::StopRelatedChild(u32 idx)
 
 void CParticleGroup::SItem::StartFreeChild(CParticleEffect* emitter, LPCSTR nm, PAPI::Particle& m)
 {
-	CParticleEffect* C = static_cast<CParticleEffect*>(RImplementation.model_CreatePE(nm));
+	CParticleEffect* C = static_cast<CParticleEffect*>(create_group_effect(nm));
 	C->SetHudMode(emitter->GetHudMode());
 	if (!C->IsLooped())
 	{
@@ -654,7 +663,7 @@ BOOL CParticleGroup::Compile(CPGDef* def)
 		items.resize(m_Def->m_Effects.size());
 		for (CPGDef::EffectVec::const_iterator e_it = m_Def->m_Effects.begin(); e_it != m_Def->m_Effects.end(); e_it++)
 		{
-			CParticleEffect* eff = (CParticleEffect*)RImplementation.model_CreatePE(*(*e_it)->m_EffectName);
+			CParticleEffect* eff = (CParticleEffect*)create_group_effect(*(*e_it)->m_EffectName);
 			eff->SetBirthDeadCB(OnGroupParticleBirth, OnGroupParticleDead, this, u32(e_it - m_Def->m_Effects.begin()));
 			items[e_it - def->m_Effects.begin()].Set(eff);
 		}

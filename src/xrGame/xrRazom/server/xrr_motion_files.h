@@ -93,11 +93,17 @@ public:
         // storage. Leave both on the normal eager path, as well as tiny OMFs.
         const auto address = [](IReader& r) { return uintptr_t(r.pointer()) - r.tell(); };
         const auto begin = address(source);
+#ifdef __linux__
+        if (!file->file_mapped() || file->length() < 64 * 1024 || begin < address(*file) ||
+            begin + source.length() > address(*file) + file->length())
+            return false;
+#else
         MEMORY_BASIC_INFORMATION region{};
         if (file->length() < 64 * 1024 || begin < address(*file) ||
             begin + source.length() > address(*file) + file->length() ||
             !VirtualQuery(source.pointer(), &region, sizeof(region)) || region.Type != MEM_MAPPED)
             return false;
+#endif
 
         auto library = std::make_shared<MotionFile>();
         for (u16 i = 0; i < remap.size(); ++i)

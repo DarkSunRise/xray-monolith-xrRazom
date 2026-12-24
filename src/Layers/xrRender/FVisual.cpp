@@ -7,13 +7,17 @@
 #pragma hdrstop
 
 #pragma warning(disable:4995)
+#ifndef S3_NATIVE
 #include <d3dx9.h>
+#endif
 #pragma warning(default:4995)
 
 #include "../../xrEngine/fmesh.h"
 #include "fvisual.h"
 
+#ifndef S3_NATIVE
 #include "../xrRenderDX10/dx10BufferUtils.h"
+#endif
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -26,8 +30,10 @@ Fvisual::Fvisual() : dxRender_Visual()
 
 Fvisual::~Fvisual()
 {
+#ifndef S3_NATIVE
 	HW.stats_manager.decrement_stats_vb(p_rm_Vertices);
 	HW.stats_manager.decrement_stats_ib(p_rm_Indices);
+#endif
 	xr_delete(m_fast);
 }
 
@@ -50,6 +56,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
 		return;
 	}
 
+#ifndef S3_NATIVE
 	D3DVERTEXELEMENT9 dcl [MAX_FVF_DECL_SIZE];
 	D3DVERTEXELEMENT9* vFormat = 0;
 	dwPrimitives = 0;
@@ -218,10 +225,12 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
 		return;
 	else
 		rm_geom.create(vFormat, p_rm_Vertices, p_rm_Indices);
+#endif
 }
 
 void Fvisual::Render(float)
 {
+#ifndef S3_NATIVE
 #if (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
 	if (m_fast && RImplementation.phase == CRender::PHASE_SMAP && !RCache.is_TessEnabled())
 	{
@@ -240,6 +249,7 @@ void Fvisual::Render(float)
 	RCache.Render(D3DPT_TRIANGLELIST, vBase, 0, vCount, iBase, dwPrimitives);
 	RCache.stat.r.s_static.add(vCount);
 #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
+#endif
 }
 
 #define PCOPY(a)	a = pFrom->a
@@ -250,15 +260,19 @@ void Fvisual::Copy(dxRender_Visual* pSrc)
 
 	Fvisual* pFrom = fast_dynamic_cast<Fvisual*>(pSrc);
 
+#ifndef S3_NATIVE
 	PCOPY(rm_geom);
 
 	PCOPY(p_rm_Vertices);
 	if (p_rm_Vertices) p_rm_Vertices->AddRef();
+#endif
 	PCOPY(vBase);
 	PCOPY(vCount);
 
+#ifndef S3_NATIVE
 	PCOPY(p_rm_Indices);
 	if (p_rm_Indices) p_rm_Indices->AddRef();
+#endif
 	PCOPY(iBase);
 	PCOPY(iCount);
 	PCOPY(dwPrimitives);

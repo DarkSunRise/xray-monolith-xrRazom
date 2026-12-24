@@ -1,10 +1,20 @@
 #include "StdAfx.h"
+#ifdef S3_NATIVE
+#define NO_XR_VDECLARATOR
+#endif
 #include "../../xrEngine/_d3d_extensions.h"
 #include "../../xrEngine/xrLevel.h"
 #include "../../xrEngine/igame_persistent.h"
 #include "../../xrEngine/environment.h"
 #include "../../Include/R_light.h"
 #include "light_db.h"
+
+#ifdef S3_NATIVE
+// Values stored in the level light chunks, independent of any D3D device.
+constexpr u32 D3DLIGHT_POINT = 1;
+constexpr u32 D3DLIGHT_DIRECTIONAL = 3;
+static_assert(sizeof(Flight) == 104 && sizeof(R_Light) == 104);
+#endif
 
 CLight_DB::CLight_DB()
 {
@@ -103,7 +113,7 @@ void CLight_DB::Load(IReader* fs)
 	*/
 }
 
-#if RENDER != R_R1
+#if RENDER != R_R1 || defined(S3_NATIVE)
 void CLight_DB::LoadHemi()
 {
 	string_path fn_game;
@@ -145,8 +155,10 @@ void CLight_DB::LoadHemi()
 						L->set_range(Ldata.range);
 						L->set_color(Ldata.diffuse.x, Ldata.diffuse.y, Ldata.diffuse.z);
 						L->set_active(true);
+#ifndef S3_NATIVE
 						L->set_attenuation_params(Ldata.attenuation0, Ldata.attenuation1, Ldata.attenuation2,
 						                          Ldata.falloff);
+#endif
 						L->SpatialComponent->spatial.type = STYPE_LIGHTSOURCEHEMI;
 						//				R_ASSERT			(L->spatial.sector	);
 					}
@@ -180,6 +192,7 @@ light* CLight_DB::Create()
 	return L;
 }
 
+#ifndef S3_NATIVE
 #if RENDER==R_R1
 void CLight_DB::add_light(light* L)
 {
@@ -264,3 +277,4 @@ void CLight_DB::Update()
 		}
 	}
 }
+#endif

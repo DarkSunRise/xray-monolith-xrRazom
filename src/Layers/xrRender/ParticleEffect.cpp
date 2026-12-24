@@ -14,6 +14,7 @@
 using namespace PAPI;
 using namespace PS;
 
+#ifndef S3_NATIVE
 static void ApplyTexgen(const Fmatrix& mVP)
 {
 	Fmatrix mTexgen;
@@ -43,6 +44,7 @@ static void ApplyTexgen(const Fmatrix& mVP)
 	mTexgen.mul(mTexelAdjust, mVP);
 	RCache.set_c("mVPTexgen", mTexgen);
 }
+#endif
 
 void PS::OnEffectParticleBirth(void* owner, u32, PAPI::Particle& m, u32)
 {
@@ -182,7 +184,9 @@ void CParticleEffect::OnFrame(u32 frame_dt)
 					for (u32 i = 0; i < p_cnt; i++)
 					{
 						Particle& m = particles[i];
+#ifndef S3_NATIVE
 						if(!RImplementation.ViewBase.testSphere_dirty(vis.sphere.P, vis.sphere.R))
+#endif
 						{
 							m.posI.set(m.pos);
 							m.rotI.set(m.rot);
@@ -306,6 +310,7 @@ void CParticleEffect::Copy(dxRender_Visual*)
 	FATAL("Can't duplicate particle system - NOT IMPLEMENTED");
 }
 
+#ifndef S3_NATIVE
 void CParticleEffect::OnDeviceCreate()
 {
 	if (m_Def)
@@ -884,3 +889,8 @@ void CParticleEffect::Render(float )
 }
 
 #endif  // _EDITOR
+#else
+void CParticleEffect::OnDeviceCreate() {}
+void CParticleEffect::OnDeviceDestroy() {}
+void CParticleEffect::Render(float) {}
+#endif

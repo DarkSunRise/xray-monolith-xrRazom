@@ -2,7 +2,9 @@
 #ifndef ParticleEffectDefH
 #define ParticleEffectDefH
 
+#ifndef S3_NATIVE
 #include "Shader.h"
+#endif
 
 namespace PAPI
 {

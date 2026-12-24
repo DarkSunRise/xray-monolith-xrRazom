@@ -19,8 +19,10 @@ static thread_local BOOL t_allow_children_duplicate = TRUE;
 #include "fvisual.h"
 #include "fprogressive.h"
 #include "fskinned.h"
+#ifndef S3_NATIVE
 #include "flod.h"
 #include "ftreevisual.h"
+#endif
 #include "ParticleGroup.h"
 #include "ParticleEffect.h"
 #else
@@ -69,6 +71,7 @@ dxRender_Visual* CModelPool::Instance_Create(u32 type)
 	case MT_PARTICLE_GROUP:
 		V = xr_new<PS::CParticleGroup>();
 		break;
+#ifndef S3_NATIVE
 #ifndef _EDITOR
 	case MT_LOD:
 		V = xr_new<FLOD>();
@@ -79,6 +82,7 @@ dxRender_Visual* CModelPool::Instance_Create(u32 type)
 	case MT_TREE_PM:
 		V = xr_new<FTreeVisual_PM>();
 		break;
+#endif
 #endif
 	default:
 		FATAL("Unknown visual type");
@@ -657,6 +661,7 @@ void CModelPool::memory_stats(u32& vb_mem_video, u32& vb_mem_system, u32& ib_mem
 	ib_mem_video = 0;
 	ib_mem_system = 0;
 
+#ifndef S3_NATIVE
 	xrSRWLockGuard g(ModelsLock, true);
 	xr_vector<ModelDef>::iterator it = Models.begin();
 	xr_vector<ModelDef>::const_iterator en = Models.end();
@@ -708,6 +713,7 @@ void CModelPool::memory_stats(u32& vb_mem_video, u32& vb_mem_system, u32& ib_mem
 
 #endif
 	}
+#endif
 }
 
 #ifdef _EDITOR

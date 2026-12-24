@@ -712,6 +712,7 @@ bool CKinematics::PickBone(const Fmatrix& parent_xform, IKinematics::pick_result
 	return false;
 }
 
+#ifndef S3_NATIVE
 void CKinematics::AddWallmark(const Fmatrix* parent_xform, const Fvector3& start, const Fvector3& dir,
                               ref_shader shader, float size, float ttl)
 {
@@ -947,6 +948,10 @@ void CKinematics::RenderWallmark(intrusive_ptr<CSkeletonWallmark> wm, FVF::LIT* 
 	}
 	wm->XFORM()->transform_tiny(wm->m_Bounds.P, wm->m_LocalBounds.P);
 }
+#else
+void CKinematics::AddWallmark(const Fmatrix*, const Fvector3&, const Fvector3&, ref_shader, float, float) {}
+void CKinematics::CalculateWallmarks() {}
+#endif
 
 void CKinematics::ClearWallmarks()
 {

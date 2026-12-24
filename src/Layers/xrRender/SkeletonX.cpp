@@ -7,7 +7,9 @@
 #pragma hdrstop
 
 #pragma warning(disable:4995)
+#ifndef S3_NATIVE
 #include <d3dx9.h>
+#endif
 #pragma warning(default:4995)
 
 #ifndef _EDITOR
@@ -52,12 +54,13 @@ void CSkeletonX::_Copy(CSkeletonX* B)
 	RMS_boneid = B->RMS_boneid;
 	RMS_bonecount = B->RMS_bonecount;
 
-#if defined(USE_DX10) || defined(USE_DX11)
+#if defined(USE_DX10) || defined(USE_DX11) || defined(S3_NATIVE)
 	m_Indices = B->m_Indices;
 #endif	//	USE_DX10
 }
 
 //////////////////////////////////////////////////////////////////////
+#ifndef S3_NATIVE
 void CSkeletonX::_Render(ref_geom& hGeom, u32 vCount, u32 iOffset, u32 pCount)
 {
 	xrCriticalSectionGuard guard(&Parent->UCalc_Mutex);
@@ -233,6 +236,7 @@ void CSkeletonX::_Render_soft(ref_geom& hGeom, u32 vCount, u32 iOffset, u32 pCou
 	RCache.set_Geometry(hGeom);
 	RCache.Render(D3DPT_TRIANGLELIST, vOffset, 0, vCount, iOffset, pCount);
 }
+#endif
 
 void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 {
@@ -247,12 +251,16 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 	//u16			hw_bones_cnt		= u16((HW.Caps.geometry.dwRegisters-22)/3);
 	//	Igor: some shaders in r1 need more free constant registers
 	// A negative limit selects the existing CPU path even for bone index zero.
+#ifndef S3_NATIVE
 	int hw_bones_cnt = xrr_simulation::no_device() ? -1 : u16((HW.Caps.geometry.dwRegisters - 22 - 3) / 3);
 
 #if RENDER == R_R1
 	if (ps_r1_SoftwareSkinning == 1)
 		hw_bones_cnt = 0;
 #endif // RENDER == R_R1
+#else
+	constexpr int hw_bones_cnt = -1;
+#endif
 
 	u16 sw_bones_cnt = 0;
 #ifdef _EDITOR
@@ -777,7 +785,7 @@ void CSkeletonX::_FillVerticesSoft4W(const Fmatrix& view, CSkeletonWallmark& wm,
 	}
 }
 
-#if defined(USE_DX10) || defined(USE_DX11)
+#if defined(USE_DX10) || defined(USE_DX11) || defined(S3_NATIVE)
 void CSkeletonX::_DuplicateIndices(const char* N, IReader* data)
 {
 	//	We will have trouble with container since don't know were to take readable indices

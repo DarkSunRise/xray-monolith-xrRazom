@@ -50,6 +50,7 @@ void __cdecl xrBind_PSGP(xrDispatchTable* T, _processor_info* ID)
 		}
 #endif
 
+#ifdef _WIN32
 	// Init helper threads
 	if (xrr_simulation::no_device()) return;
 	ttapi_Init(ID);
@@ -59,5 +60,6 @@ void __cdecl xrBind_PSGP(xrDispatchTable* T, _processor_info* ID)
 		// We can use threading
 		T->skin4W = xrSkin4W_thread;
 	}
+#endif
 }
 };
