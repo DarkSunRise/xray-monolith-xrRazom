@@ -5,6 +5,7 @@
 
 #include "SoundRender_Core.h"
 #include "SoundRender_Source.h"
+#include "../xrGame/xrRazom/server/xrr_headless.h"
 
 //	SEEK_SET	0	File beginning
 //	SEEK_CUR	1	Current file pointer position
@@ -202,7 +203,8 @@ bool CSoundRender_Source::load(LPCSTR name, bool prefetch)
 
 	if (!LoadWave(fn, prefetch))
 		return false;
-	SoundRender->cache.cat_create(CAT, dwBytesTotal);
+	if (xrr_simulation::sound_events_only()) CAT = {};
+	else SoundRender->cache.cat_create(CAT, dwBytesTotal);
 	return true;
 }
 

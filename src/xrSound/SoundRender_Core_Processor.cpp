@@ -3,6 +3,7 @@
 
 #include "cl_intersect.h"
 #include "SoundRender_Core.h"
+#include "../xrGame/xrRazom/server/xrr_headless.h"
 #include "SoundRender_Emitter.h"
 #include "SoundRender_TargetA.h"
 #include "SoundRender_Source.h"
@@ -271,6 +272,8 @@ float CSoundRender_Core::get_occlusion(Fvector& P, float R, Fvector* occ)
 	Fvector pos, dir;
 	float range;
 	pos.random_dir();
+	// Listener mixing only. NPCs use get_occlusion_to for each hearer.
+	if (xrr_simulation::sound_events_only()) return 1.f;
 	pos.mul(R);
 	pos.add(P);
 	dir.sub(pos, base);

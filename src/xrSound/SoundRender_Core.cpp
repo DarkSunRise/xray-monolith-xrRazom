@@ -8,6 +8,7 @@
 #include "SoundRender_Emitter.h"
 
 #include "NotificationClient.h"
+#include "../xrGame/xrRazom/server/xrr_headless.h"
 
 #include <AL/efx.h>
 
@@ -52,7 +53,7 @@ CSoundRender_Core::CSoundRender_Core()
 	fTimer_Value = Timer.GetElapsed_sec();
 	fTimer_Delta = 0.0f;
 	m_iPauseCounter = 1;
-	pSysNotification = xr_new<CNotificationClient>();
+	if (!xrr_simulation::sound_events_only()) pSysNotification = xr_new<CNotificationClient>();
 }
 
 CSoundRender_Core::~CSoundRender_Core()

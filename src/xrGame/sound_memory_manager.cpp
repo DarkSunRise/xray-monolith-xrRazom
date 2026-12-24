@@ -8,6 +8,7 @@
 
 #include "pch_script.h"
 #include "sound_memory_manager.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "memory_manager.h"
 #include "hit_memory_manager.h"
 #include "visual_memory_manager.h"
@@ -155,6 +156,7 @@ void CSoundMemoryManager::feel_sound_new(CObject* object, int sound_type, CSound
 	{
 		PROF_EVENT("Sound: NPC hearing callback", PROF_CAT(AI));
 		m_object->sound_callback(object, sound_type, position, sound_power);
+		xrr_simulation::heard_sound();
 	}
 	VERIFY(_valid(m_sound_threshold));
 

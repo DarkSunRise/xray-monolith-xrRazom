@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "SoundRender_CoreA.h"
+#include "../xrGame/xrRazom/server/xrr_sound_events.h"
 
 XRSOUND_API xr_token* snd_devices_token = NULL;
 XRSOUND_API xr_string snd_device_name;
@@ -10,8 +11,7 @@ void CSound_manager_interface::_create(int stage)
 {
 	if (stage == 0)
 	{
-		SoundRenderA = xr_new<CSoundRender_CoreA>();
-		SoundRender = SoundRenderA;
+		SoundRender = xrr_simulation::create_sound();
 		Sound = SoundRender;
 
 		if (Core.ParamsData.test(ECoreParams::nosound))

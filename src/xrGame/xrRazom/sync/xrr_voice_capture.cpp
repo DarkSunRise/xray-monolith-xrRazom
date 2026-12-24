@@ -3,6 +3,7 @@
 // PLAYER_VOICE writer.
 #include "stdafx.h"
 #include "xrr_voice.h"
+#include "../server/xrr_headless.h"
 #include "xrr_voice_detail.h"
 
 #include "../core/xrr_buf.h"
@@ -674,6 +675,7 @@ pcstr xrr_voice_device_name() { return g_xrr_voice_device; }
 
 void xrr_voice_capture_device_names(xr_vector<xr_string>& names)
 {
+    if (xrr_simulation::sound_events_only()) return;
     for (pcstr entry = alcGetString(nullptr, ALC_CAPTURE_DEVICE_SPECIFIER); entry && *entry;
          entry += xr_strlen(entry) + 1)
         names.push_back(display_name(entry));

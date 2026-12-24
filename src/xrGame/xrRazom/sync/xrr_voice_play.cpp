@@ -2,6 +2,7 @@
 // them, talker state, mute, and the module's tick and lifecycle hooks.
 #include "stdafx.h"
 #include "xrr_voice.h"
+#include "../server/xrr_headless.h"
 #include "xrr_voice_detail.h"
 #include "xrr_voice_radio.h"
 
@@ -952,6 +953,11 @@ void xrr_voice_tick(XrrHost& host)
 {
     s_role_tick_frame = Device.dwFrame;
     xrr_voice_interference_tick();
+    if (xrr_simulation::sound_events_only())
+    {
+        xrr_voice_relay_tick(host);
+        return;
+    }
     xrr_voice_capture_tick(host);
     xrr_voice_relay_tick(host);
     play_tick(host.net);
@@ -959,6 +965,7 @@ void xrr_voice_tick(XrrHost& host)
 
 void xrr_voice_tick(XrrPeer& peer)
 {
+    if (xrr_simulation::sound_events_only()) return;
     s_role_tick_frame = Device.dwFrame;
     xrr_voice_interference_tick();
     xrr_voice_capture_tick(peer);
@@ -968,6 +975,7 @@ void xrr_voice_tick(XrrPeer& peer)
 // Only the self-test slot is ticked: remote speakers need a live world to be placed.
 void xrr_voice_selftest_tick(XrrNetManager& net)
 {
+    if (xrr_simulation::sound_events_only()) return;
     if (s_role_tick_frame == Device.dwFrame || !xrr_voice_selftest_running()) return;
     sync_generation();
     xrr_voice_capture_tick_selftest();
@@ -1006,6 +1014,7 @@ void xrr_voice_on_peer_left(u64 netid)
 
 void xrr_voice_play_packet(u64 speaker_key, const XrrVoicePacket& packet)
 {
+    if (xrr_simulation::sound_events_only()) return;
     if (!xrr_voice_enabled()) return;
     Speaker* sp = claim_speaker(speaker_key);
     if (!sp) return;
