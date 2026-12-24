@@ -124,3 +124,10 @@ size_t xrMemory::mem_usage(bool)
     const auto stats = mallinfo2();
     return stats.uordblks + stats.hblkhd;
 }
+
+// Windows groups cores by class and pins the process to some of them. On Linux
+// the scheduler, or whoever starts the process, decides that.
+void CPU::DetectTopology(_processor_info&) {}
+void CPU::LogTopology(const _processor_info&) {}
+void CPU::ApplyAffinity(_processor_info&, bool) {}
+unsigned CPU::GetProcessThreadCount() { return CPU::ID.n_threads; }
