@@ -15,12 +15,13 @@
 template <
 	typename _data_type = xr_empty,
 	typename _edge_weight_type = float,
-	typename _vertex_id_type = u32,
+	typename VertexId = u32,
 	typename _edge_data_type = xr_empty
 >
 class CGraphAbstract
 {
 public:
+	typedef VertexId _vertex_id_type;
 	typedef CVertex<
 		_data_type,
 		_vertex_id_type,
@@ -42,7 +43,6 @@ public:
 	typedef typename VERTICES::iterator vertex_iterator;
 	typedef typename EDGES::const_iterator const_iterator;
 	typedef typename EDGES::iterator iterator;
-	typedef _vertex_id_type _vertex_id_type;
 
 private:
 	VERTICES m_vertices;
@@ -86,7 +86,10 @@ template <
 class CGraphAbstractSerialize : public CGraphAbstract<_data_type, _edge_weight_type, _vertex_id_type>,
                                 public IPureSerializeObject<IReader, IWriter>
 {
+	using inherited = CGraphAbstract<_data_type, _edge_weight_type, _vertex_id_type>;
 public:
+	using const_vertex_iterator = typename inherited::const_vertex_iterator;
+	using const_iterator = typename inherited::const_iterator;
 	virtual void save(IWriter& stream);
 	virtual void load(IReader& stream);
 };

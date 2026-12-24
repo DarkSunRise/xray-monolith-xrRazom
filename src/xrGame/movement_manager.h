@@ -15,7 +15,7 @@
 
 namespace MovementManager
 {
-	enum EPathType;
+	enum EPathType : unsigned int;
 };
 
 namespace DetailPathManager

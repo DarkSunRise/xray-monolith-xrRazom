@@ -18,7 +18,7 @@ class CFoodItem;
 
 namespace ObjectHandlerSpace
 {
-	enum EWorldProperties;
+	enum EWorldProperties : unsigned int;
 };
 
 namespace MonsterSpace

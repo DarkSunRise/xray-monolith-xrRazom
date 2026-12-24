@@ -9,14 +9,14 @@
 #pragma once
 
 template <
-	typename _condition_type,
-	typename _value_type
+	typename Condition,
+	typename Value
 >
 class COperatorConditionAbstract
 {
 public:
-	typedef _condition_type _condition_type;
-	typedef _value_type _value_type;
+	typedef Condition _condition_type;
+	typedef Value _value_type;
 
 protected:
 	typedef COperatorConditionAbstract<_condition_type, _value_type> COperatorCondition;

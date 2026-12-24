@@ -16,7 +16,7 @@ class CALifeMonsterPatrolPathManager;
 
 namespace MovementManager
 {
-	enum EPathType;
+	enum EPathType : unsigned int;
 };
 
 class CALifeMonsterMovementManager

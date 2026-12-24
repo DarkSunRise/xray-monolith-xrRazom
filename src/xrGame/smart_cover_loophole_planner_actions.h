@@ -18,7 +18,7 @@ class CPropertyStorage;
 
 namespace StalkerDecisionSpace
 {
-	enum EWorldProperties;
+	enum EWorldProperties : unsigned int;
 }
 
 namespace smart_cover

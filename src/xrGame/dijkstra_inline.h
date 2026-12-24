@@ -18,17 +18,17 @@
 		typename _data_storage_base,\
 		template <typename _T> class _vertex,\
 		template <\
-			typename _1,\
-			typename _2\
+			typename,\
+			typename\
 		>\
 		class	 _builder_allocator_constructor,\
 		template <\
-			typename _1,\
-			typename _2,\
-			typename _3,\
+			typename,\
+			typename,\
+			typename,\
 			template <\
-				typename _1,\
-				typename _2\
+				typename,\
+				typename\
 			>\
 			class	 _4\
 		>\
@@ -38,23 +38,23 @@
 			typename _manager,\
 			typename _builder,\
 			typename _allocator,\
-			template <typename _T> class _vertex,\
+			template <typename _T> class,\
 			template <\
-				typename _1,\
-				typename _2\
+				typename,\
+				typename\
 			>\
-			class	 _builder_allocator_constructor,\
+			class,\
 			template <\
-				typename _1,\
-				typename _2,\
-				typename _3,\
+				typename,\
+				typename,\
+				typename,\
 				template <\
-					typename _1,\
-					typename _2\
+					typename,\
+					typename\
 				>\
-				class	 _4\
+				class\
 			>\
-			class	 _manager_builder_allocator_constructor\
+			class\
 		>\
 		class _data_storage_constructor,\
 		typename _iteration_type\
