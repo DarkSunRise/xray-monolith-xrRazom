@@ -201,16 +201,23 @@ class Walk:
             x, y, z, section = seen.split()
             self.client.lua(STEP_UP.format(x, y, z))
             ask = NEAR.format(section, "one:alive()", "rawset(_G, 's3_partner', found) db.actor:run_talk_dialog(found, false)")
-            if self.client.lua(ask) == "true":
-                return ask
-        ask = wait_for(approach, f"the client to reach {name}", 30, 0.5)
-        for _ in range(5):  # the server refuses until it knows that this player stands here now
-            try:
-                wait_for(lambda: self.client.lua("db.actor:is_talking()") == "true", "the talk window", 4)
-                break
-            except WaitTimeout:
-                self.client.lua(ask)
-        require(self.client.lua("db.actor:is_talking()") == "true", f"{name} does not talk")
+            return self.client.lua(ask) == "true"
+
+        # A lock can be granted just as the NPC walks away. A second request
+        # from the old spot cannot reach them. Recheck the position on every
+        # retry and only perform the phrase once, inside the actual dialog.
+        retry_at = 0
+        requested = False
+
+        def talking():
+            nonlocal retry_at, requested
+            if requested and self.client.lua("db.actor:is_talking()") == "true":
+                return True
+            if time.monotonic() >= retry_at:
+                requested = approach()
+                retry_at = time.monotonic() + (4 if requested else 0.5)
+
+        wait_for(talking, f"the talk window with {name}", 30)
         # In one go, as a phrase does it: what an earlier step sets off must not come between.
         self.client.lua(" ".join([f"db.actor:give_info_portion('{info}')" for info in infos] + list(actions)))
         time.sleep(1)
