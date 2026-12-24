@@ -672,6 +672,7 @@ void Startup()
 
 	//Discord Rich Presence - Rezy
 	if (!xrr_simulation::windowless()) Init_Discord();
+	else use_discord = false;
 
 	//Reshade
 	use_reshade = init_reshade();
@@ -1686,7 +1687,7 @@ void CApplication::Level_Append(LPCSTR folder)
 	if (
 		FS.exist("$game_levels$", N1) &&
 		FS.exist("$game_levels$", N2) &&
-		FS.exist("$game_levels$", N3) &&
+		(xrr_simulation::no_device() || FS.exist("$game_levels$", N3)) &&
 		FS.exist("$game_levels$", N4)
 	)
 	{

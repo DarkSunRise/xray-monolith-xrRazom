@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "GameTaskManager.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "alife_registry_wrappers.h"
 #include "ui/xrUIXmlParser.h"
 #include "GameTask.h"
@@ -246,6 +247,7 @@ void CGameTaskManager::UpdateActiveTask()
 
 void CGameTaskManager::RPC_UpdateTaskName()
 {
+	if (xrr_simulation::windowless()) return;
 	CGameTask* tr = ActiveTask();
 	if (tr)
 		snprintf(discord_gameinfo.task_name, 128, xr_ToUTF8(*CStringTable().translate(tr->m_Title)));

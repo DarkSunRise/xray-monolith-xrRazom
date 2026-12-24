@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "xrRazom/core/xrr_server_mode.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "Actor_Flags.h"
 #include "hudmanager.h"
 #ifdef DEBUG
@@ -1323,7 +1324,7 @@ void CActor::UpdateCL()
 		return;
 
 	//Discord
-	if (psDeviceFlags2.test(rsDiscord))
+	if (!xrr_simulation::windowless() && psDeviceFlags2.test(rsDiscord))
 	{
 		//God
 		bool isGodmode = psActorFlags.test(AF_GODMODE);
@@ -1447,6 +1448,7 @@ void CActor::set_safemode(bool status)
 
 void CActor::RPC_UpdateFaction()
 {
+	if (xrr_simulation::windowless()) return;
 	//Update player's REAL Faction
 	::luabind::functor<LPCSTR> real_faction;
 	if (ai().script_engine().functor("_g.get_actor_true_community", real_faction))
@@ -1464,6 +1466,7 @@ void CActor::RPC_UpdateFaction()
 
 void CActor::RPC_UpdateRank()
 {
+	if (xrr_simulation::windowless()) return;
 	//Rank
 	::luabind::functor<LPCSTR> actor_rank;
 	if (ai().script_engine().functor("ranks.get_player_rank_name", actor_rank))
@@ -1480,6 +1483,7 @@ void CActor::RPC_UpdateRank()
 
 void CActor::RPC_UpdateReputation()
 {
+	if (xrr_simulation::windowless()) return;
 	//Reputation
 	::luabind::functor<int> actor_rep_val;
 	if (ai().script_engine().functor("ranks.get_player_reputation", actor_rep_val))

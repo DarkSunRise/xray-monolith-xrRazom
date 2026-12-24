@@ -16,6 +16,7 @@
 #include "xrr_sched_views.h"
 #include "xrr_time_authority.h"
 #include "../core/xrr_engine_bridge.h"
+#include "../core/xrr_server_mode.h"
 #include "../core/xrr_lua_call.h"
 #include "../core/xrr_perf_stats.h"
 #include "../core/xrr_id_space.h"
@@ -1668,7 +1669,7 @@ void XrrNetManager::enter_session(bool as_host, pcstr presence_id)
     sync_lua_session_flags(true);
 
     // "status" is shown verbatim, so friends read it in this player's language.
-    if (auto* friends = SteamFriends())
+    if (auto* friends = xrr_direct_only() ? nullptr : SteamFriends())
         friends->SetRichPresence("status",
             xr_ToUTF8(CStringTable().translate(presence_id).c_str(), k_cchMaxRichPresenceValueLength - 1));
 }
@@ -1852,7 +1853,7 @@ void XrrNetManager::notify_and_close_peer_links(lua_State* L, bool orderly_leave
         Msg("[xrRazom] SESSION_RESET sent to %u peers", (u32)conns.size());
     }
 
-    if (auto* friends = SteamFriends())
+    if (auto* friends = xrr_direct_only() ? nullptr : SteamFriends())
         friends->ClearRichPresence();
 
     // Before the teardown, while alife and level objects are still valid.

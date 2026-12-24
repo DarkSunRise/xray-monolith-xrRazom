@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "LevelGameDef.h"
 #include "ai_space.h"
 #include "script_process.h"
@@ -51,7 +52,7 @@ bool CLevel::Load_GameSpecific_After()
 	R_ASSERT(m_StaticParticles.empty());
 	// loading static particles
 	string_path fn_game;
-	if (FS.exist(fn_game, "$level$", "level.ps_static"))
+	if (!xrr_simulation::no_device() && FS.exist(fn_game, "$level$", "level.ps_static"))
 	{
 		IReader* F = FS.r_open(fn_game);
 
@@ -101,7 +102,7 @@ bool CLevel::Load_GameSpecific_After()
 		m_level_sound_manager->Load();
 
 		// loading sound environment
-		if (FS.exist(fn_game, "$level$", "level.snd_env"))
+		if (!xrr_simulation::sound_events_only() && FS.exist(fn_game, "$level$", "level.snd_env"))
 		{
 			IReader* F = FS.r_open(fn_game);
 			::Sound->set_geometry_env(F);
@@ -147,7 +148,7 @@ bool CLevel::Load_GameSpecific_After()
 			}
 		}
 
-		if (FS.exist(fn_game, "$level$", "level.fog_vol"))
+		if (!xrr_simulation::no_device() && FS.exist(fn_game, "$level$", "level.fog_vol"))
 		{
 			IReader* F = FS.r_open(fn_game);
 			u16 version = F->r_u16();

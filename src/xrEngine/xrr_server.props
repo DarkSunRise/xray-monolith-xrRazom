@@ -5,4 +5,12 @@
     <ClCompile Include="xrr_server_frame.cpp" />
     <ClInclude Include="xrr_server_frame.h" />
   </ItemGroup>
+  <!-- The DX11 game and the service share a binary. Resolve optional imports on
+       the first actual call so simulation-only copies can omit the extra DLLs. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='ReleaseR4-AVX' Or '$(Configuration)'=='ReleaseR4'">
+    <Link>
+      <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>d3d11.dll;dxgi.dll;D3DCOMPILER_47.dll;d3dx11_43.dll;d3dx9_43.dll;DINPUT8.dll;sl.interposer.dll;discord_game_sdk.dll;icuuc65.dll;MSVFW32.dll;AVIFIL32.dll;steam_api64.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+    </Link>
+  </ItemDefinitionGroup>
 </Project>

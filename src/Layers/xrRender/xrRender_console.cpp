@@ -1154,7 +1154,9 @@ public:
     {
         ps_r_dlsspreset_token = *value;
 
-        g_SLWrapper.Update_DLSSOptions();
+        // SL_DLSS_Init will pick up the configured preset on first use.
+        if (g_SLWrapper.SL_DLSS_Available())
+            g_SLWrapper.Update_DLSSOptions();
     }
 
     CCC_DlssPreset_Mode(LPCSTR N, u32* V, xr_token* T) : CCC_Token(N, V, T)

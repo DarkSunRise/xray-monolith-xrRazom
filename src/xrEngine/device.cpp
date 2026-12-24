@@ -202,7 +202,7 @@ void CRenderDevice::PreCache(u32 amount, bool b_draw_loadscreen, bool b_wait_use
 
 	dwPrecacheFrame = dwPrecacheTotal = amount;
 	if (amount) xrr_loading::precache().reset();
-	if (amount && !precache_light && g_pGameLevel && g_loading_events.empty())
+	if (amount && !xrr_simulation::no_device() && !precache_light && g_pGameLevel && g_loading_events.empty())
 	{
 		precache_light = ::Render->light_create();
 		precache_light->set_shadow(false);
@@ -551,7 +551,8 @@ void CRenderDevice::on_idle()
 
 	//RCache.set_xform_view ( mView );
 	//RCache.set_xform_project ( mProject );
-	D3DXMatrixInverse((D3DXMATRIX*)&mInvFullTransform, 0, (D3DXMATRIX*)&mFullTransform);
+	if (!xrr_simulation::no_device())
+		D3DXMatrixInverse((D3DXMATRIX*)&mInvFullTransform, 0, (D3DXMATRIX*)&mFullTransform);
 
 	vCameraPosition_saved = vCameraPosition;
 	mFullTransform_saved = mFullTransform;

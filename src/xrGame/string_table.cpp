@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "string_table.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "xrRazom/server/xrr_loading.h"
 
 #include "ui/xrUIXmlParser.h"
@@ -112,6 +113,7 @@ void CStringTable::Init()
 	}
 
 	//Discord
+	if (xrr_simulation::windowless()) return;
 	snprintf(discord_strings.mainmenu, 128, xr_ToUTF8(*CStringTable().translate("st_main_menu")));
 	snprintf(discord_strings.paused, 128, xr_ToUTF8(*CStringTable().translate("st_pause_menu")));
 	snprintf(discord_strings.loading, 128, xr_ToUTF8(*CStringTable().translate("st_loading")));

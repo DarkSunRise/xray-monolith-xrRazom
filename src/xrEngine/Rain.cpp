@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrRazom/server/xrr_headless.h"
 #pragma once
 
 #include "Rain.h"
@@ -62,7 +63,8 @@ CEffect_Rain::CEffect_Rain()
 	hGeom_Rain.create (FVF::F_LIT, RCache.Vertex.Buffer(), RCache.QuadIB);
 	hGeom_Drops.create (D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, RCache.Vertex.Buffer(), RCache.Index.Buffer());
 	*/
-	p_create();
+	if (!xrr_simulation::no_device()) p_create();
+	else particle_active = particle_idle = nullptr;
 	//FS.r_close (F);
 }
 
@@ -262,6 +264,7 @@ extern float r_rain_exp;
 extern float r_rain_k;
 void CEffect_Rain::UpdateItems()
 {
+	if (xrr_simulation::no_device()) return;
 	PROF_EVENT("CEffect_Rain::UpdateItems", PROF_CAT(VFX));
 	xrCriticalSectionGuard guard(&rainCS);
 

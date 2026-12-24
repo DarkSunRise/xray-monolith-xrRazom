@@ -5,6 +5,7 @@
 
 #include "level.h"
 #include "level_sounds.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "ai_space.h"
 #include "../xrServerEntities/script_engine.h"
 #include "xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
@@ -282,7 +283,7 @@ void CLevelSoundManager::Load()
 	// static level sounds
 	VERIFY(m_StaticSounds.empty());
 	string_path fn;
-	if (FS.exist(fn, "$level$", "level.snd_static"))
+	if (!xrr_simulation::sound_events_only() && FS.exist(fn, "$level$", "level.snd_static"))
 	{
 		IReader* F = FS.r_open(fn);
 		u32 chunk = 0;
