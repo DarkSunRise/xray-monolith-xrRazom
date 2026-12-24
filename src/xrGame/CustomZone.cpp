@@ -16,7 +16,7 @@
 #include "zone_effector.h"
 #include "breakableobject.h"
 #include "GamePersistent.h"
-#include "../../script_game_object.h"
+#include "script_game_object.h"
 #include "../xrEngine/shader_bus.h"
 #include "xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
 #include "xrRazom/bridge/xrr_bridge_world.h"  // xrRazom

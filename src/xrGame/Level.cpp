@@ -1082,7 +1082,9 @@ void CLevel::OnFrame()
 {
 	PROF_EVENT("CLevel::OnFrame()", PROF_CAT(GameLogic));
 	xrr::bench::Scope level_time(xrr::bench::LevelFrame);
+#ifdef _WIN32
     Device.SetStreamlineMarker(sl::PCLMarker::eSimulationStart);
+#endif
 
     // demonized: update wallmarks before rendering
     ::Render->update_Wallmarks();
@@ -1316,7 +1318,9 @@ void CLevel::OnFrame()
 	for (auto& glow : g_pGamePersistent->ScriptGlows)
 		glow->Update();
 
+#ifdef _WIN32
     Device.SetStreamlineMarker(sl::PCLMarker::eSimulationEnd);
+#endif
 }
 
 int psLUA_GCSTEP = 300;
@@ -1646,7 +1650,7 @@ script_attachment* CLevel::get_attachment(LPCSTR name)
 {
 	if (m_script_attachments.size())
 	{
-		auto& att = m_script_attachments.find(name);
+		auto att = m_script_attachments.find(name);
 		if (att != m_script_attachments.end())
 			return att->second;
 	}

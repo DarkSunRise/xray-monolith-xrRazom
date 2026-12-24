@@ -453,16 +453,8 @@ BOOL CGameObject::net_Spawn(CSE_Abstract* DC)
 	CSE_ALifeObject* O = smart_cast<CSE_ALifeObject*>(E);
 	if (O && xr_strlen(O->m_ini_string))
 	{
-#pragma warning(push)
-#pragma warning(disable:4238)
-		m_ini_file = xr_new<CInifile>(
-			&IReader(
-				(void*)(*(O->m_ini_string)),
-				O->m_ini_string.size()
-			),
-			FS.get_path("$game_config$")->m_Path
-		);
-#pragma warning(pop)
+		IReader input((void*)(*O->m_ini_string), O->m_ini_string.size());
+		m_ini_file = xr_new<CInifile>(&input, FS.get_path("$game_config$")->m_Path);
 	}
 
 	m_story_id = ALife::_STORY_ID(-1);
@@ -1064,7 +1056,7 @@ script_attachment* CGameObject::get_attachment(LPCSTR name)
 {
 	if (m_script_attachments.size())
 	{
-		auto& att = m_script_attachments.find(name);
+		auto att = m_script_attachments.find(name);
 		if (att != m_script_attachments.end())
 			return att->second;
 	}
@@ -1557,7 +1549,7 @@ void CGameObject::DBGDrawPhysicsShell()
 				if (cylinder)
 				{
 					Fmatrix xform;
-					cylinder->get_Box(xform, Fvector());
+					Fvector size; cylinder->get_Box(xform, size);
 					Level().debug_renderer().draw_cylinder(xform, cylinder->height(), cylinder->radius(), color_xrgb(255, 0, 255), false);
 					continue;
 				}

@@ -2093,7 +2093,7 @@ LPCSTR CScriptGameObject::aim_bone_id() const
 	{
 		ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError,
 		                                make_string("CAI_Stalker [%s]: cannot access class member aim_bone_id!", object().cNameSect().c_str()).c_str());
-		return (false);
+		return nullptr;
 	}
 
 	return (stalker->aim_bone_id().c_str());

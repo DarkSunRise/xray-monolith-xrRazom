@@ -60,10 +60,14 @@ xrGameSpyServer::EConnect xrGameSpyServer::Connect(shared_str& session_name, Gam
 
 	if (0 == *(game->get_option_s(*session_name, "hname",NULL)))
 	{
+#ifdef _WIN32
 		string1024 CompName;
 		DWORD CompNameSize = 1024;
 		if (GetComputerName(CompName, &CompNameSize))
 			HostName = CompName;
+#else
+		HostName = Core.CompName;
+#endif
 	}
 	else
 		HostName = game->get_option_s(*session_name, "hname",NULL);

@@ -185,7 +185,7 @@ void CCarDrone::PhDataUpdate(float step)
                 car->m_pPhysicsShell->get_LinearVel(cur_velocity);
                 if (cur_velocity.magnitude() > DAMPING_ESP_VEL)
                 {
-                    float force = mass * __min(cur_velocity.magnitude(), m_damping_velocity);
+                    float force = mass * _min(cur_velocity.magnitude(), m_damping_velocity);
                     new_velocity.invert(cur_velocity).normalize_safe().mul(force);
                     car->m_pPhysicsShell->applyForce(new_velocity.x, new_velocity.y, new_velocity.z);
                 }
@@ -199,17 +199,17 @@ void CCarDrone::PhDataUpdate(float step)
             bool apply = false;
             if (m_damping_rotation.x > EPS_L && _abs(cur_angular.x) > DAMPING_ESP_ANG)
             {
-                new_angular.x = mass * __min(_abs(cur_angular.x), m_damping_rotation.x) * (cur_angular.x < 0 ? 1 : -1);
+                new_angular.x = mass * _min(_abs(cur_angular.x), m_damping_rotation.x) * (cur_angular.x < 0 ? 1 : -1);
                 apply = true;
             }
             if (m_damping_rotation.y > EPS_L && _abs(cur_angular.y) > DAMPING_ESP_ANG && m_control_yaw == eControlYaw_NA)
             {
-                new_angular.y = mass * __min(_abs(cur_angular.y), m_damping_rotation.y) * (cur_angular.y < 0 ? 1 : -1);
+                new_angular.y = mass * _min(_abs(cur_angular.y), m_damping_rotation.y) * (cur_angular.y < 0 ? 1 : -1);
                 apply = true;
             }
             if (m_damping_rotation.z > EPS_L && _abs(cur_angular.z) > DAMPING_ESP_ANG)
             {
-                new_angular.z = mass * __min(_abs(cur_angular.z), m_damping_rotation.z) * (cur_angular.z < 0 ? 1 : -1);
+                new_angular.z = mass * _min(_abs(cur_angular.z), m_damping_rotation.z) * (cur_angular.z < 0 ? 1 : -1);
                 apply = true;
             }
             if (apply)

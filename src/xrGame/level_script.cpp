@@ -1329,24 +1329,30 @@ void refresh_npc_names()
 
 void LevelPressAction(int cmd)
 {
+#ifdef _WIN32
 	if ((cmd == MOUSE_1 || cmd == MOUSE_2) && !xrr_simulation::windowless() && GetSystemMetrics(SM_SWAPBUTTON))
 		cmd = cmd == MOUSE_1 ? MOUSE_2 : MOUSE_1;
+#endif
 
 	Level().IR_OnKeyboardPress(cmd);
 }
 
 void LevelReleaseAction(int cmd)
 {
+#ifdef _WIN32
 	if ((cmd == MOUSE_1 || cmd == MOUSE_2) && !xrr_simulation::windowless() && GetSystemMetrics(SM_SWAPBUTTON))
 		cmd = cmd == MOUSE_1 ? MOUSE_2 : MOUSE_1;
+#endif
 
 	Level().IR_OnKeyboardRelease(cmd);
 }
 
 void LevelHoldAction(int cmd)
 {
+#ifdef _WIN32
 	if ((cmd == MOUSE_1 || cmd == MOUSE_2) && !xrr_simulation::windowless() && GetSystemMetrics(SM_SWAPBUTTON))
 		cmd = cmd == MOUSE_1 ? MOUSE_2 : MOUSE_1;
+#endif
 
 	Level().IR_OnKeyboardHold(cmd);
 }

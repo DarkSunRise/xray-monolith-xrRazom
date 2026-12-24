@@ -1,5 +1,9 @@
 #include "pch_script.h"
+#ifdef _WIN32
 #include <dinput.h>
+#else
+#include "../xrEngine/headless_keys.h"
+#endif
 #include "key_binding_registrator.h"
 #include "xr_level_controller.h"
 #include "xrEngine/xr_input.h"

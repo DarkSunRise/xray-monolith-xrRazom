@@ -11,7 +11,11 @@
 #pragma warning(push)
 #pragma warning(disable:4995)
 #include "../xrEngine/stdafx.h"
+#ifdef _WIN32
 #include "DPlay/dplay8.h"
+#else
+#include "../xrNetServer/NET_Messages.h"
+#endif
 #pragma warning(pop)
 //#pragma warning(default:4995)
 #pragma warning( 4 : 4018 )

@@ -8,7 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
-#include "../../script_game_object.h"
+#include "script_game_object.h"
 #include "ExplosiveItem.h"
 #include "xrRazom/bridge/xrr_bridge_world.h"  // xrRazom
 
