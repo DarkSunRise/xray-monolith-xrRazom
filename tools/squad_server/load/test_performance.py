@@ -16,21 +16,32 @@ class PerformanceTests(unittest.TestCase):
         samples = Samples()
         client(["[23:59:54.001] [s3travel] requested", "[23:59:55.001] [s3travel] denied",
                 "[23:59:56.001] [s3travel] requested", "[23:59:57.001] [s3travel] approved",
-                "[23:59:58.001] [s3travel] connect port=1", "[00:00:02.001] ClientReady sent:",
+                "[23:59:58.001] [s3travel] connect port=1", "[23:59:59.001] [xrRazom][phase] entry Idle -> Booting/Fresh",
+                "[00:00:02.001] ClientReady sent:",
                 "[00:00:04.001] -> Live (world ready)", "[00:00:04.251] S3_TRAVEL map=one",
                 "[00:00:04.501] S3_TRAVEL map=one", "[00:00:09.001] [s3travel] requested"], samples)
         self.assertEqual(samples.data["client"]["request_to_answer"], [8.25])
         self.assertEqual(samples.data["client"]["live_to_answer"], [0.25])
+        self.assertEqual(samples.data["client"]["connect_to_boot"], [1])
+        self.assertEqual(samples.data["client"]["boot_to_spawn"], [3])
         self.assertEqual(samples.incomplete, 1)
 
     def test_server_phases(self):
         samples = Samples()
         server(["* [01:00:00.001] [x-ray]: Starting Main Loop", "[01:00:02.001] [s3server] loading s3_world",
                 "[01:00:03.001] [x-ray]: Prefetching Data", "[01:00:03.002] [s3load] unlocal_us=500 script=task",
-                "[01:00:03.301] phase time: 300 ms", "[01:00:05.001] [s3server] ready"], samples)
+                "[01:00:03.301] [x-ray]: Prefetched Data", "[01:00:04.001] phase time: 1000 ms",
+                "[01:00:05.001] [s3server] ready", "[01:00:05.002] [s3server] ready",
+                "[01:00:06.001] [s3load] phase=precache wall_us=1500000 cpu_us=900000"], samples)
+        self.assertEqual(samples.data["server"]["precache_wall"], [1.5])
         self.assertEqual(samples.data["server"]["prefetch"], [0.3])
         self.assertEqual(samples.data["server"]["load_to_ready"], [3])
         self.assertEqual(samples.report()["top_unlocalizer_ms_total"], {"server/task": 0.5})
+
+    def test_cpu_is_not_wall_time(self):
+        samples = Samples()
+        server(["[12:00:00.001] [s3load] phase=materials wall_us=250000 cpu_us=400000"], samples)
+        self.assertEqual(samples.data["server"], {"materials_wall": [0.25], "materials_cpu": [0.4]})
 
     def test_lua_vm_totals_and_peak(self):
         samples = Samples()

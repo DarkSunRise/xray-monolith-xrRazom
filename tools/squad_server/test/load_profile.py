@@ -16,6 +16,7 @@ STAMP = re.compile(r"\[(\d\d):(\d\d):(\d\d)\.(\d{3})\]")
 WORLD = re.compile(r"^(\d+-\d+-\d+ \d+:\d+:\d+) (\w+) (starting|running|QA preload)$")
 LUA = re.compile(r"\[s3load\] unlocal_us=(\d+) script=(\S+)")
 CHUNKS = re.compile(r"\[s3load\] lua_hits=(\d+) misses=(\d+) hit_us=(\d+) miss_us=(\d+) cached_bytes=(\d+)")
+PHASE = re.compile(r"\[s3load\] phase=(\w+) wall_us=(\d+) cpu_us=(\d+)")
 PHASES = ("request", "approved", "connect", "spawn", "live", "answer")
 
 
@@ -44,11 +45,11 @@ def timed(lines):
 
 def client(lines, samples):
     """Only complete crossings, excluding initial joins, cancelled requests and reconnections after crashes."""
-    move = {}
+    move, boot = {}, None
     for now, line in timed(lines):
-        samples.lua("client", line)
+        samples.profile("client", line)
         if "[s3travel] requested" in line:
-            move = {"request": now}
+            move, boot = {"request": now}, None
         elif "[s3travel] denied" in line:
             move = {}
         elif move:
@@ -56,6 +57,8 @@ def client(lines, samples):
                 move["approved"] = now
             elif "[s3travel] connect " in line:
                 move.setdefault("connect", now)
+            elif "entry Idle -> Booting" in line:
+                boot = now
             elif "ClientReady sent:" in line:
                 move["spawn"] = now
             elif "-> Live (world ready)" in line:
@@ -67,6 +70,9 @@ def client(lines, samples):
                         samples.add("client", a + "_to_" + b, move[b] - move[a])
                     samples.add("client", "approved_to_live", move["live"] - move["approved"])
                     samples.add("client", "request_to_answer", now - move["request"])
+                    if boot is not None and move["connect"] <= boot <= move["spawn"]:
+                        samples.add("client", "connect_to_boot", boot - move["connect"])
+                        samples.add("client", "boot_to_spawn", move["spawn"] - boot)
                 else:
                     samples.incomplete += 1
                 move = {}
@@ -76,7 +82,7 @@ def client(lines, samples):
 def server(lines, samples):
     start = load = prefetch = None
     for now, line in timed(lines):
-        samples.lua("server", line)
+        samples.profile("server", line)
         if "[x-ray]: Starting Main Loop" in line:
             start = now
         elif "[s3server] loading " in line:
@@ -85,12 +91,12 @@ def server(lines, samples):
                 samples.add("server", "main_loop_to_load", now - start)
         elif "[x-ray]: Prefetching Data" in line:
             prefetch = now
-        elif prefetch is not None and "phase time:" in line:
+        elif prefetch is not None and "[x-ray]: Prefetched Data" in line:
             samples.add("server", "prefetch", now - prefetch)
             prefetch = None
         elif "[s3server] ready" in line and load is not None:
             samples.add("server", "load_to_ready", now - load)
-            break
+            load = None  # The render warmup can end after the server becomes available.
 
 
 class Samples:
@@ -103,10 +109,15 @@ class Samples:
     def add(self, role, name, ms):
         self.data[role][name].append(ms / 1000)
 
-    def lua(self, role, line):
-        if "[s3load]" in line and (m := LUA.search(line)):
+    def profile(self, role, line):
+        if "[s3load]" not in line:
+            return
+        if m := PHASE.search(line):
+            self.add(role, m[1] + "_wall", int(m[2]) / 1000)
+            self.add(role, m[1] + "_cpu", int(m[3]) / 1000)
+        elif m := LUA.search(line):
             self.cost[role, m[2]] += int(m[1])
-        elif "[s3load]" in line and (m := CHUNKS.search(line)):
+        elif m := CHUNKS.search(line):
             totals = self.chunks[role]
             for name, value in zip(("hits", "misses", "hit_us", "miss_us"), m.groups()):
                 totals[name] += int(value)
