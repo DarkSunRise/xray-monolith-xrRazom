@@ -1,0 +1,100 @@
+{
+  "0": [
+    {
+      "maps": 1,
+      "player": 2
+    },
+    {
+      "maps": 0,
+      "player": 1
+    },
+    {
+      "maps": 0,
+      "player": 2
+    }
+  ],
+  "1": [
+    {
+      "maps": 0,
+      "player": 1
+    },
+    {
+      "maps": 1,
+      "player": 0
+    },
+    {
+      "maps": 0,
+      "player": 1
+    }
+  ],
+  "2": [
+    {
+      "maps": 0,
+      "player": 2
+    },
+    {
+      "maps": 0,
+      "player": 0
+    },
+    {
+      "maps": 0,
+      "player": 0
+    }
+  ],
+  "3": [
+    {
+      "maps": 1,
+      "player": 0
+    },
+    {
+      "maps": 2,
+      "player": 0
+    },
+    {
+      "maps": 0,
+      "player": 1
+    }
+  ],
+  "4": [
+    {
+      "maps": 1,
+      "player": 0
+    },
+    {
+      "maps": 1,
+      "player": 0
+    },
+    {
+      "maps": 1,
+      "player": 2
+    }
+  ],
+  "5": [
+    {
+      "maps": 1,
+      "player": 0
+    },
+    {
+      "maps": 1,
+      "player": 0
+    },
+    {
+      "maps": 0,
+      "player": 0
+    }
+  ],
+  "6": [
+    {
+      "maps": 0,
+      "player": 1
+    },
+    {
+      "maps": 1,
+      "player": 0
+    },
+    {
+      "maps": 0,
+      "player": 0
+    }
+  ]
+}
