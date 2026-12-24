@@ -1,0 +1,129 @@
+#if ( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_1) ) 
+#define EXTEND_F_DEFFER
+#endif
+
+#include "common.h"
+#include "atmos_pflora_v2.h"
+#include "sload.h"
+#include "check_screenspace.h"
+#ifdef SSFX_FLORAFIX
+#include "settings_screenspace_FLORA.h"
+#endif
+#include "screenspace_mvectors.h"
+#include "hashed_alpha.h"
+#include "screenspace_materials.h"
+
+#ifdef	ATOC
+
+float4 	main	( p_flat I ) : SV_Target
+{
+	float4 D 	= s_base.Sample (smp_linear, I.tcdh); //tbase (I.tcdh);
+	D.w = (D.w-def_aref*0.5f)/(1-def_aref*0.5f);
+	return D;
+}
+
+#else	//	ATOC
+
+#ifdef	MSAA_ALPHATEST_DX10_1_ATOC
+f_deffer 	main	( p_flat I, float4 pos2d : SV_Position )
+#else	//	MSAA_ALPHATEST_DX10_1_ATOC
+f_deffer 	main	( p_flat I )
+#endif	//	MSAA_ALPHATEST_DX10_1_ATOC
+{
+  f_deffer	O;
+
+  // 1. Base texture + kill pixels with low alpha
+  
+#if !defined(MSAA_ALPHATEST_DX10_1)
+
+  float4 D 	= tbase	 	(I.tcdh);
+
+#if	!( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_0_ATOC) )
+	clip					(D.w - HASHED_AREF_TREE(I));
+#endif	//	!( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_1_ATOC) )
+#ifdef 	MSAA_ALPHATEST_DX10_1_ATOC
+	float alpha = (D.w-def_aref*0.5f)/(1-def_aref*0.5f);
+	uint mask = alpha_to_coverage ( alpha, pos2d );
+#endif	//	MSAA_ALPHATEST_DX10_1_ATOC
+
+#else
+  uint mask = 0x0;
+  float hashed_aref = HASHED_AREF_TREE(I);
+  float2 ddx_base = ddx( I.tcdh );
+  float2 ddy_base = ddy( I.tcdh );
+
+  float2 pixeloffset = MSAAOffsets[0]*(1.0/16.0);
+  
+  float2 texeloffset =  pixeloffset.x * ddx_base + pixeloffset.y * ddy_base;
+      	
+  float4 D 	= tbase(I.tcdh+texeloffset);
+	
+  if( D.w - hashed_aref >= 0 ) mask |= 0x1;
+	
+  [unroll] for( int i = 1; i < MSAA_SAMPLES; ++i )
+  {
+	pixeloffset = MSAAOffsets[i]*(1.0/16.0);
+	texeloffset =  pixeloffset.x * ddx_base + pixeloffset.y * ddy_base;
+	float4 DI 	= tbase(I.tcdh+texeloffset);
+	if( DI.w - hashed_aref >= 0 ) mask |= ( uint(0x1) << i );
+  }
+	
+  if( mask == 0x0 )
+	discard;
+#endif
+
+#ifdef	USE_TDETAIL
+//	D.rgb	= 2*D.rgb*tex2D	(s_detail, I.tcdbump).rgb;
+	D.rgb	= 2*D.rgb * s_detail.Sample( smp_base, I.tcdbump ).rgb;
+#endif
+
+	// hemi,sun,material
+	float 	ms	= xmaterial		;
+#ifdef SSFX_FLORAFIX
+	ms = 1.182796f;
+#endif
+#ifdef USE_LM_HEMI
+//	float4	lm 	= tex2D			(s_hemi, I.lmh);
+	float4	lm 	= s_hemi.Sample( smp_rtlinear, I.lmh);
+//	float 	h  	= dot			(lm.rgb,1.h/3.h);
+	float 	h  	= get_hemi(lm);
+# ifdef USE_R2_STATIC_SUN
+//		 	ms 	= lm.w			;
+			ms 	= get_sun(lm);
+# endif
+#else
+	float 	h	= I.position.w	;
+# ifdef USE_R2_STATIC_SUN
+		 	ms	= I.tcdh.w		;
+# endif
+#endif
+
+D.rgb = atmos_encode_pflora_v2(D.rgb, false, atmos_v2_est_transl(D.rgb));
+float3 up_v  = normalize(mul((float3x3)m_V, float3(0.0f, 1.0f, 0.0f)));
+float3 n_out = atmos_v2_crown_dome(normalize((float3)I.N.xyz), up_v, 2.0f);
+float  g_out = def_gloss;
+#ifdef SSFX_FLORAFIX
+g_out = lerp(ssfx_florafixes_1.z, ssfx_florafixes_1.w, rain_params.y);
+#endif
+// 2. Standart output
+float4 Ne = float4(n_out, max(h, 0.30f));
+
+#if !( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_1) )
+	O = pack_gbuffer(
+		Ne,
+		float4(I.position.xyz + Ne.xyz*def_virtualh/2.h, ms),
+		float4(D.rgb, g_out));
+#else
+	O = pack_gbuffer(
+		Ne,
+		float4(I.position.xyz + Ne.xyz*def_virtualh/2.h, ms),
+		float4(D.rgb, g_out),
+		mask );
+#endif
+
+	O.velocity = ssfx_mv_calc(I.vel_curr, I.vel_prev, SSFX_MAT_FLORA, -1);
+
+	return O;
+}
+
+#endif	//	ATOC

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Build xrRazom and deploy it to local test installs.
 
@@ -181,7 +181,12 @@ if ($MCM) {
 $stagePath = if ($Stage) { $Stage } else { Join-Path $xrr.Root '_build\_stage' }
 Write-Host "`nStaging -> $stagePath" -ForegroundColor Cyan
 $gammaDirs = @($mods | Where-Object { $_.Gamma } | ForEach-Object { $_.Gamma })
-$null = New-XrrStage -Xrr $xrr -Dest $stagePath -Configs $configs -GamedataDirs $gamedataDirs -Db0Paths $db0 -GammaDirs $gammaDirs
+$options = @()
+if ($Zip) {
+    $grass = Get-XrrMod -Key 'grass' -Xrr $xrr
+    $options += [pscustomobject]@{ Name = $grass.Dir; NoGamma = $false; GammaOnly = $true; Gamedata = $grass.Gamedata; Db0 = '' }
+}
+$null = New-XrrStage -Xrr $xrr -Dest $stagePath -Configs $configs -GamedataDirs $gamedataDirs -Db0Paths $db0 -Options $options -GammaDirs $gammaDirs
 Write-Host "  $(@(Get-ChildItem $stagePath -Recurse -File).Count) files" -ForegroundColor Gray
 
 # ── Deploy ───────────────────────────────────────────────────────────────────
@@ -199,7 +204,7 @@ if ($Zip) {
     $label = if ($ZipLabel) { $ZipLabel } else { (& git -C $xrr.Root rev-parse --short HEAD 2>$null) }
     if (-not $label) { $label = Get-Date -Format 'yyyyMMdd-HHmmss' }
     $zipOut = Join-Path (Split-Path $xrr.Root -Parent) "xrRazom-$(if ($All) { 'all' } else { $Config })-$label.zip"
-    New-XrrFomod -Stage $stagePath -Version $label
+    New-XrrFomod -Stage $stagePath -Version $label -Options $options
     Write-Host "`nCompressing -> $zipOut" -ForegroundColor Cyan
     New-XrrZip -SourceDir $stagePath -ZipPath $zipOut
     Write-Host "  $([math]::Round((Get-Item $zipOut).Length / 1MB, 1)) MB" -ForegroundColor Green

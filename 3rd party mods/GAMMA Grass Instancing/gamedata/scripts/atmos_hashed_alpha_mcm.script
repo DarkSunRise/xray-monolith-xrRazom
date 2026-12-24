@@ -1,0 +1,110 @@
+local OWNER = "Atmospherics Hashed Alpha"
+local MENU  = "atmos_halpha"
+local LANE  = "atmos_halpha"
+
+mode = { key = "mode", max = 3, def = 0, slot = 1 }
+
+mode_names = { "atmos_halpha_both", "atmos_halpha_grass", "atmos_halpha_trees", "atmos_halpha_off" }
+
+dials = {
+    { key = "grass", slot = 2, def = 1, min = 0, max = 1, step = 0.05 },
+    { key = "trees", slot = 3, def = 1, min = 0, max = 1, step = 0.05 },
+    { key = "objects", slot = 4, def = 1, min = 0, max = 1, step = 0.05 },
+}
+
+local dial_by_key = {}
+for _, d in ipairs(dials) do dial_by_key[d.key] = d end
+
+local bus_token = nil
+local warned = false
+
+local function mcm_get(key)
+    local ok, v = pcall(function() return ui_mcm and ui_mcm.get(MENU .. "/" .. key) end)
+    if ok then return v end
+end
+
+function get_mode()
+    local v = mcm_get(mode.key)
+    if type(v) == "number" and v == v then
+        return math.floor(math.max(0, math.min(mode.max, v)) + 0.5)
+    end
+    return mode.def
+end
+
+function get_dial(key)
+    local d = dial_by_key[key]
+    local v = mcm_get(key)
+    if type(v) == "number" and v == v then
+        return math.max(d.min, math.min(d.max, v))
+    end
+    return d.def
+end
+
+function set_value(key, v)
+    pcall(function() ui_mcm.set(MENU .. "/" .. key, v) end)
+end
+
+function on_mcm_load()
+    local content = {}
+    for i, name in ipairs(mode_names) do
+        content[i] = { i - 1, name }
+    end
+    local gr = {
+        { id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_atmos_halpha_title", size = { 512, 50 }, spacing = 20 },
+        { id = mode.key, type = "list", val = 2, def = mode.def, content = content },
+    }
+    for _, d in ipairs(dials) do
+        gr[#gr + 1] = { id = d.key, type = "track", val = 2, min = d.min, max = d.max, step = d.step, def = d.def }
+    end
+    return { id = MENU, sh = true, gr = gr }
+end
+
+local function token()
+    if bus_token then
+        return bus_token
+    end
+    if not shader_bus then
+        return nil
+    end
+    local reg = shader_bus.try_register or shader_bus.register
+    local ok, t = pcall(reg, LANE, OWNER, "Hashed alpha: where it applies and how strong it is")
+    if ok and type(t) == "number" then
+        bus_token = t
+        return t
+    end
+    if not warned then
+        warned = true
+        printf("(atmos hashed alpha) shader bus lane %s could not be registered: the defaults in hashed_alpha.h stay in use", LANE)
+    end
+    return nil
+end
+
+local function send()
+    local t = token()
+    if not t then
+        return
+    end
+    local v = { get_mode(), 0, 0, 0 }
+    for _, d in ipairs(dials) do
+        v[d.slot] = get_dial(d.key)
+    end
+    local ok, err = pcall(shader_bus.set, t, v[1] + 1.0, v[2] + 1.0, v[3] + 1.0, v[4] + 1.0)
+    if not ok then
+        printf("(atmos hashed alpha) shader_bus.set failed: %s", tostring(err))
+    end
+end
+
+function apply_now()
+    send()
+end
+
+function on_game_start()
+    bus_token = nil
+    warned = false
+    if not shader_bus then
+        printf("(atmos hashed alpha) no shader bus in this exe: the defaults in hashed_alpha.h stay in use")
+    end
+    RegisterScriptCallback("on_option_change", send)
+    RegisterScriptCallback("actor_on_first_update", send)
+    send()
+end
