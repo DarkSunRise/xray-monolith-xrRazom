@@ -142,6 +142,28 @@ char* find_free(int size)
 	return NULL;
 }
 
+/* Diagnostics only, off the allocation path. Count actual committed regions,
+** including pages that Windows may have declined to decommit. */
+size_t XR_POOL_COMMITTED(void)
+{
+	if (!g_heap) return 0;
+	if (demand_commit) AcquireSRWLockShared(&pool_lock);
+	size_t committed = 0;
+	char* end = (char*)g_heap + CHUNK_COUNT * CHUNK_SIZE;
+	for (char* p = (char*)g_heap; p < end; ) {
+		MEMORY_BASIC_INFORMATION info;
+		if (!VirtualQuery(p, &info, sizeof(info)) || info.AllocationBase != g_heap ||
+		    !info.RegionSize || info.RegionSize > (size_t)(end - p)) {
+			committed = (size_t)-1;
+			break;
+		}
+		if (info.State == MEM_COMMIT) committed += info.RegionSize;
+		p += info.RegionSize;
+	}
+	if (demand_commit) ReleaseSRWLockShared(&pool_lock);
+	return committed;
+}
+
 void XR_EARLY_INIT(int on_demand)
 {
 	if (!inited) demand_commit = on_demand;

@@ -10,5 +10,6 @@ void* XR_MMAP(size_t size);
 void XR_DESTROY(void* p, size_t size);
 
 void XR_EARLY_INIT(int on_demand);
+size_t XR_POOL_COMMITTED(void);
 
 #endif

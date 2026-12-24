@@ -4,6 +4,8 @@
 #include <chrono>
 #include <psapi.h>
 
+extern "C" size_t XR_POOL_COMMITTED(void);
+
 namespace xrr_simulation
 {
 // Both hooks run on the game thread. Don't walk or optimize the heap
@@ -21,8 +23,9 @@ inline void heap_sample(const char* phase)
         GetProcAddress(GetModuleHandleA("kernel32.dll"), "HeapSummary"));
     const bool ok = summary && summary(GetProcessHeap(), 0, &heap);
     GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&proc), sizeof(proc));
-    Msg("[s3heap] phase=%s ok=%d allocated=%zu committed=%zu reserved=%zu private=%zu working=%zu",
-        phase, int(ok), heap.cbAllocated, heap.cbCommitted, heap.cbReserved, proc.PrivateUsage, proc.WorkingSetSize);
+    Msg("[s3heap] phase=%s ok=%d allocated=%zu committed=%zu reserved=%zu private=%zu working=%zu lua=%zu",
+        phase, int(ok), heap.cbAllocated, heap.cbCommitted, heap.cbReserved, proc.PrivateUsage, proc.WorkingSetSize,
+        XR_POOL_COMMITTED());
 }
 
 inline void release_idle_pages()

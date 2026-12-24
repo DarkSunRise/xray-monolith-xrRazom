@@ -25,7 +25,7 @@ static size_t committed(char* base)
         if (info.State == MEM_COMMIT) bytes += info.RegionSize;
         p += info.RegionSize;
     }
-    return bytes;
+    return XR_POOL_COMMITTED() == bytes ? bytes : (size_t)-1;
 }
 
 int main(int argc, char** argv)
