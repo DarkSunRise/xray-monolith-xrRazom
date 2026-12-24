@@ -2,7 +2,8 @@
 -- initial snapshots cannot hide a missing count update. No reload is issued.
 local IDS = "test_script_ammo_ids"
 local STEP = "test_script_ammo_step"
-local counts = { {3, 11}, {6, 8}, {0, 14} }
+-- The box is emptied and then filled again: a script may keep it at zero.
+local counts = { {3, 5}, {6, 2}, {8, 0}, {0, 8} }
 
 local function peer_name()
     local players = XrrPlayers()
@@ -30,7 +31,7 @@ return {
             t.wait_until(function()
                 return gun:get_ammo_in_magazine() == wanted[1] and box:ammo_get_count() == wanted[2]
             end, 10, "host magazine/box " .. wanted[1] .. "/" .. wanted[2])
-            t.check(gun:get_ammo_in_magazine() + box:ammo_get_count() == 14, "host counts fourteen rounds")
+            t.check(gun:get_ammo_in_magazine() + box:ammo_get_count() == 8, "host counts eight rounds")
         end
         XrrPlayers():SetPeerVarOf(nick, STEP, "done")
     end,
