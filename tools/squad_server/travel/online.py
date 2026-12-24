@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import time
 
+from .capacity import Capacity
 from .common import require
 from .coordinator import Coordinator
 from .database import DatabaseLost
@@ -38,6 +39,8 @@ class Map:
     state: str = "stopped"  # stopped, starting, running, stopping
     since: float = 0        # of that state
     empty_since: float = 0
+    visits: int = 0
+    occupied: bool = False
     expects_until: float = 0  # somebody has been sent here
     save_at: float = 0
     failures: list = field(default_factory=list)
@@ -57,7 +60,11 @@ class World(Coordinator):
         config = json.loads((root / "world.json").read_text("utf-8"))
         self.root, self.database = root, database
         self.autosave = config.get("autosave_seconds", 300)
-        self.idle = config.get("idle_seconds", 900)
+        self.retention = Capacity(config)
+        self.warm_file = root / "sync/warm.txt" if config.get("database", "").endswith("-qa") and \
+            "-s3_loopback" in config.get("server_flags", []) else None
+        self.next_hint = 0
+        self.hint = None
         self.maps_at_once = config.get("maps_at_once", 10)
         self.flags = config.get("server_flags", [])
         self.maps = {}
@@ -87,15 +94,54 @@ class World(Coordinator):
         if not any(one.state == "stopping" for one in active):
             empty = [one for one in active if self._unused(one)]
             if empty:
-                self._stop(min(empty, key=lambda one: one.empty_since))
+                self._stop(min(empty, key=self.retention.expiry))
         return False
 
     def _unused(self, one: Map):
         return (one.state == "running" and one is not self.entry and one.server.count_players() == 0 and
                 self.clock() >= one.expects_until and
                 not any(waiting.where is one for waiting in self.waiting) and
-                not any(leaving.target is one.server for leaving in self.leaving) and
-                not any(trip.level == one.level for _, trip, _ in self.trips))
+                not any(one.server in (leaving.source, leaving.target) for leaving in self.leaving) and
+                not any(source is one.server or trip.level == one.level for source, trip, _ in self.trips))
+
+    def _capacity(self):
+        """Real requests have priority. Never queue a trip, change ownership or bypass _unused for a hint."""
+        now = self.clock()
+        if any(one.state == "stopping" for one in self.maps.values()):
+            return
+        if self.retention.pressure(now):
+            empty = [one for one in self.maps.values() if self._unused(one)]
+            if empty:
+                victim = min(empty, key=self.retention.expiry)
+                print(victim.level, "low memory, retiring empty map", flush=True)
+                self._stop(victim)
+                self.retention.next_sample = now  # remeasure when the process has stopped
+            return
+        if not self.warm_file or now < self.next_hint or self.unborn or self.trips or self.waiting:
+            return
+        self.next_hint = now + 0.5
+        try:
+            hint = self.warm_file.read_text("ascii")
+        except (OSError, UnicodeError):
+            return
+        if hint == self.hint:
+            return
+        self.hint = hint
+        target = self.maps.get(hint.partition(" ")[2])
+        if not target or target.state != "stopped" or target.failures:
+            return
+        active = [one for one in self.maps.values() if one.state != "stopped"]
+        if any(one.state != "running" for one in active):
+            self.hint = None
+            return
+        if len(active) >= self.maps_at_once:
+            # Only replace an unused map on this QA stand. Never wait for a player to leave.
+            if any(self._unused(one) for one in active):
+                self._room()
+                self.hint = None
+            return
+        print(target.level, "QA preload", flush=True)
+        self._start(target)
 
     def _start(self, one: Map):
         """Start a map that somebody needs. Repeated calls do nothing."""
@@ -129,6 +175,7 @@ class World(Coordinator):
 
     def _running(self, one: Map):
         one.server.saved()
+        one.visits, one.occupied = 0, False
         one.empty_since = self.clock()
         one.save_at = self.clock() + self.autosave
         self._set(one, "running")
@@ -197,12 +244,17 @@ class World(Coordinator):
                 one.server.commit()
                 self._store(one)
             if one.server.count_players():
+                if not one.occupied:
+                    one.visits += 1
+                    one.occupied = True
                 one.empty_since = now
                 if now >= one.save_at:
                     one.server.save()
                     self._store(one)
-            elif now - one.empty_since > self.idle and self._unused(one):
-                self._stop(one)
+            else:
+                one.occupied = False
+                if now > self.retention.expiry(one) and self._unused(one):
+                    self._stop(one)
 
     def emission(self, seconds):
         """The owner does not want to wait for the next one."""
@@ -371,6 +423,7 @@ class World(Coordinator):
             self._logins()
             self._trips()
             self.poll()
+            self._capacity()
         except HostFailed as error:
             self._failed(next(one for one in self.maps.values() if one.server is error.host), error)
         except FAULTS as error:

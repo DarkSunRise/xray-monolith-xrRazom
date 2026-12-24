@@ -8,6 +8,8 @@
   "maps_at_once": 5,
   "autosave_seconds": 300,
   "idle_seconds": 900,
+  "adaptive_idle": true,
+  "reserve_mib": 3072,
   "maps": [
     {"level": "l01_escape", "start": "rookie_village"},
     {"level": "l02_garbage", "start": "train_hangar"},

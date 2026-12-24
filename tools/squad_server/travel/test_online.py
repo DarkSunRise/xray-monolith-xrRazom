@@ -120,6 +120,81 @@ class OnlineTests(unittest.TestCase):
         self.assertEqual([self.state(one) for one in (CORDON, GARBAGE, BAR)], ["running", "stopped", "stopped"])
         self.assertEqual(self.knock(CORDON), [(5, "open")])
 
+    def configure(self, **options):
+        path = self.root / "world.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), **options}))
+        self.open()
+
+    def test_preload_only_in_loopback_qa_once_per_hint(self):
+        (self.root / "sync").mkdir()
+        hint = self.root / "sync/warm.txt"
+        hint.write_text("test " + GARBAGE)
+        self.configure(database="real", server_flags=["-s3_loopback"])
+        self.assertEqual(self.state(GARBAGE), "stopped")
+        self.configure(database="world-qa", server_flags=[])
+        self.assertEqual(self.state(GARBAGE), "stopped")
+        self.configure(database="world-qa", server_flags=["-s3_loopback"])
+        self.now += 1
+        self.steps(3)
+        self.assertEqual(self.state(GARBAGE), "running")
+        self.now += 101
+        self.steps(4)
+        self.assertEqual(self.state(GARBAGE), "stopped")
+
+    def test_preload_cannot_steal_a_reserved_slot(self):
+        self.configure(database="world-qa", server_flags=["-s3_loopback"])
+        self.world._start(self.world.maps[GARBAGE])
+        self.steps(2)
+        self.world.maps[GARBAGE].expects_until = self.now + 30
+        (self.root / "sync").mkdir()
+        self.world.warm_file.write_text("one " + BAR)
+        self.now += 1
+        self.steps(3)
+        self.assertEqual((self.state(GARBAGE), self.state(BAR)), ("running", "stopped"))
+
+    def test_repeat_visits_extend_the_grace_period(self):
+        self.configure(adaptive_idle=True, idle_seconds=900)
+        one = self.world.maps[GARBAGE]
+        self.world._start(one)
+        self.steps()
+        for expected in [240, 480]:
+            one.server.players = 1
+            self.steps(5)
+            one.server.players = 0
+            self.now += 10
+            self.steps()
+            self.assertEqual(self.world.retention.seconds(one), expected)
+        self.now += 250
+        self.steps()
+        self.assertEqual(one.state, "running")
+        self.now += 230
+        self.steps(2)
+        self.assertEqual(one.state, "stopped")
+
+    def test_undergrounds_and_map_override(self):
+        config = {"maps": [{"level": BAR, "idle_seconds": 18}], "adaptive_idle": True, "idle_seconds": 250}
+        policy = module.Capacity(config)
+        for level in ("l04u_labx18", "jupiter_underground", "labx8"):
+            self.assertEqual(policy.seconds(mock.Mock(level=level, visits=1)), 75)
+            self.assertEqual(policy.seconds(mock.Mock(level=level, visits=8)), 250)
+        self.assertEqual(policy.seconds(mock.Mock(level=BAR, visits=1)), 18)
+        self.assertEqual(module.Capacity({"maps": []}).seconds(mock.Mock(level=BAR)), 900)
+
+    @mock.patch("travel.capacity.available_mib", return_value=500)
+    def test_pressure_respects_login_and_players(self, _):
+        self.configure(reserve_mib=1024)
+        self.world._start(self.world.maps[GARBAGE])
+        self.world.maps[GARBAGE].expects_until = self.now + 20
+        self.steps(2)
+        self.server(GARBAGE).players = 1
+        self.now += 21
+        self.steps(2)
+        self.assertEqual(self.state(GARBAGE), "running")
+        self.server(GARBAGE).players = 0
+        self.steps(2)
+        self.assertEqual(self.state(GARBAGE), "stopped")
+        self.assertEqual(self.state(CORDON), "running")
+
     def test_new_world_creates_every_map_ahead(self):
         with mock.patch.object(FakeServer, "unprepared", True):
             self.open()
