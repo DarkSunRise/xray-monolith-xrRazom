@@ -1,0 +1,114 @@
+-- Client half of the sortie and of its tasks. The server counts the time and gives the tasks.
+-- Both lie in the character's record, which the client has a copy of, so here they are shown.
+local args = " " .. command_line() .. " "
+local enabled = args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
+local PERIOD = 1000
+
+local shown = {}         -- variable -> its text when it was last looked at
+local marked = {}        -- ids of marked places
+local told = false       -- how much time is left
+local next_look = 0
+local here = false
+
+local function ask(text)
+    return xrr_script_event.send("s3_raid", "host", text)
+end
+
+local function changed(name)
+    local text = XrrPlayers():GetPeerVar(name) or ""
+    if text == shown[name] then return end
+    shown[name] = text
+    return text
+end
+
+local function show_time()
+    local text = changed("s3_sortie")
+    local map, left = (text or ""):match("^(%S+) (%d+)$")
+    if map ~= level.name() then return end
+    raid_main.raid_timer, told = tonumber(left), true
+end
+
+-- The offers of the notebook, in the order that the server drew them in.
+local function show_offers()
+    local news, order = false, {}
+    for comm, t in pairs(raid_tasks_main.raid_tasks_t) do
+        local text = changed("s3_raid_" .. comm)
+        if text then
+            local board = s3_pack.unpack(text) or { goodwill = 0, tasks = {} }
+            t.goodwill, t.tasks, news = board.goodwill, board.tasks, true
+        end
+        for _, task_t in pairs(t.tasks) do order[#order + 1] = task_t end
+    end
+    if not news then return end
+    table.sort(order, function(a, b) return a.gui_index < b.gui_index end)
+    for i, task_t in ipairs(order) do task_t.gui_index = i end
+    if raid_notebook_gui.GUI then raid_notebook_gui.GUI:UpdateTaskMenu() end
+end
+
+local function show_marks()
+    local text = changed("s3_raid_marks")
+    if not text then return end
+    for _, id in ipairs(marked) do raid_tasks_scout.unmark_smart(id) end
+    marked = {}
+    for name in text:gmatch("%S+") do
+        local smart = SIMBOARD.smarts_by_names[name]
+        if smart then
+            raid_tasks_scout.mark_smart(smart.id)
+            marked[#marked + 1] = smart.id
+        end
+    end
+end
+
+local function look()
+    local now = time_continual()
+    if not XrrPeering or now < next_look then return end
+    next_look = now + PERIOD
+    here = here or ask("here")
+    show_time()
+    show_offers()
+    show_marks()
+end
+
+local function answer(text, sender)
+    if sender ~= "host" or not db.actor then return end
+    local kind, rest = text:match("^(%a+) (.+)$")
+    if kind == "same" then
+        news_manager.send_tip(db.actor, game.translate_string("st_raid_task_" .. rest) .. ": "
+            .. game.translate_string("st_s3_quest_same"), nil, nil, 6000)
+    elseif kind == "pay" then
+        local typ, comm, money, rank, goodwill, penalty, list = _G.unpack(str_explode(rest, " "))
+        money, rank, goodwill, penalty = tonumber(money), tonumber(rank), tonumber(goodwill), tonumber(penalty)
+        local items = list ~= "-" and str_explode(list, ",") or {}
+        db.actor:give_money(money)
+        game_statistics.increment_rank(rank)
+        for _, section in ipairs(items) do alife_create_item(section, db.actor) end
+        raid_utils.task_reward_news(typ, money, items, rank, goodwill, comm, penalty ~= 0 and penalty or nil)
+    end
+end
+
+local function first_update()
+    if not XrrPeering then return end
+    UnregisterScriptCallback("actor_on_update", raid_tasks_main.reset_tasks_update)  -- it would draw its own offers
+    raid_notebook_gui.RaidNotebook.OnAcceptTask = function(self, i)
+        ask("take " .. self.task_conts[i].task_sec)
+    end
+end
+
+function on_game_start()
+    if not enabled then return end
+    xrr_script_event.register("s3_raid", answer)
+    RegisterScriptCallback("actor_on_first_update", first_update)
+    RegisterScriptCallback("actor_on_update", look)
+    RegisterScriptCallback("actor_on_before_death", function()
+        if XrrPeering and level.name() ~= raid_utils.raid_home_level then ask("died") end
+    end)
+    RegisterScriptCallback("actor_on_item_use", function(_, section)
+        if XrrPeering and section == "drug_anabiotic" then ask("skip") end
+    end)
+    -- The time of a new map is zero until the server says more, and at zero the mod kills.
+    local update = raid_main.RaidTimer.Update
+    raid_main.RaidTimer.Update = function(self)
+        if told or not XrrPeering then return update(self) end
+        self.bg:Show(false)
+    end
+end

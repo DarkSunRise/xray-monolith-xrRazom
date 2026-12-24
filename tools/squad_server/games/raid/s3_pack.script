@@ -1,0 +1,55 @@
+-- A table of numbers, strings, booleans and tables as text, for a variable of a character.
+local function put(out, value)
+    local kind = type(value)
+    if kind == "table" then
+        out[#out + 1] = "{"
+        for k, v in pairs(value) do
+            put(out, k)
+            put(out, v)
+        end
+        out[#out + 1] = "}"
+    elseif kind == "number" then
+        out[#out + 1] = "n" .. value .. ";"
+    elseif kind == "boolean" then
+        out[#out + 1] = value and "t" or "f"
+    else
+        assert(kind == "string", "cannot pack a " .. kind)
+        out[#out + 1] = #value .. ":" .. value
+    end
+end
+
+local function get(text, at)
+    local first = text:sub(at, at)
+    if first == "t" or first == "f" then return first == "t", at + 1 end
+    if first == "n" then
+        local number, after = text:match("^([^;]+);()", at + 1)
+        return assert(tonumber(number)), after
+    end
+    if first == "{" then
+        local result, k, v = {}, nil, nil
+        at = at + 1
+        while text:sub(at, at) ~= "}" do
+            k, at = get(text, at)
+            v, at = get(text, at)
+            result[k] = v
+        end
+        return result, at + 1
+    end
+    local size, start = text:match("^(%d+):()", at)
+    local after = start + tonumber(size)
+    assert(after <= #text + 1, "cut short")
+    return text:sub(start, after - 1), after
+end
+
+function pack(value)
+    local out = {}
+    put(out, value)
+    return table.concat(out)
+end
+
+-- The table, or nil for anything that pack() has not written.
+function unpack(text)
+    if (text or ""):sub(1, 1) ~= "{" then return end
+    local ok, result = pcall(get, text, 1)
+    return ok and result or nil
+end

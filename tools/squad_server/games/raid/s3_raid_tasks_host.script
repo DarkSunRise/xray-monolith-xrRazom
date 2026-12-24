@@ -1,0 +1,390 @@
+-- Tasks from the notebook. Everybody has offers and a standing of their own, in the character's
+-- record. Whoever takes one owns it, and the squad shares it: it lives in the journal, see
+-- s3_journal_host, and goes along with its owner. Its place is on another map, so it is
+-- prepared there and not in the shelter. The pay is for the whole squad, wherever they are.
+--
+-- The mod keeps one table of offers and taken tasks together. Here raid_tasks_t only finds the
+-- taken ones of the journal in place, in "taken", and every script of the mod reads on.
+local journal = s3_journal_host
+local TASKS, PARTS, LIMIT = "s3_raid_tasks", 4, 4000  -- variables with the tasks on their way, and their size
+local MADE, MARKS = "s3_raid_made", "s3_raid_marks"
+local SIGHT = 30                                      -- metres from which a place is scouted
+local GONE = 10000                                    -- ms without the thing of a task until somebody else has it
+
+-- What works so far, with the stage in which only the way home is left.
+local DONE = {
+    scout = 2, delivery_out = 3, delivery_out_world = 3, kill_stalker = 3, kill_stalker_squad = 3,
+    kill_strong_stalker_squad = 3, kill_mutant_squad = 3, kill_strong_mutant_squad = 3,
+}
+local PREY = { "squad_id", "stalker_squad_id", "mutant_squad_id", "strong_stalker_squad_id", "strong_mutant_squad_id" }
+
+local taken = {}      -- task -> what the offer said about it, of the journal in place
+local playing = {}    -- identity -> true once its client has loaded and can be paid
+local owed = {}       -- identity -> pay that came while its client was loading
+local gone = {}       -- id of a thing -> since when nobody has it
+local prey_here = {}  -- ids of squads that somebody here hunts
+local next_look = 0
+
+function module_of(script)
+    return (script == "s3_raid_tasks_host" or script:find("^raid_tasks_")) and "raid_tasks_main" or nil
+end
+
+-- The character's record
+
+local function var(nick, name) return XrrPlayers():GetPeerVarOf(nick, name) or "" end
+
+local function set(nick, name, text)
+    if var(nick, name) ~= text then XrrPlayers():SetPeerVarOf(nick, name, text) end
+end
+
+-- What a customer thinks of this character, and offers.
+local function board(nick, comm)
+    return s3_pack.unpack(var(nick, "s3_raid_" .. comm)) or { goodwill = 0, tasks = {} }
+end
+
+local function set_board(nick, comm, value)
+    local text = s3_pack.pack(value)
+    while #text > LIMIT do
+        value.tasks[next(value.tasks)] = nil
+        text = s3_pack.pack(value)
+    end
+    set(nick, "s3_raid_" .. comm, text)
+end
+
+local function like(nick, comm, change)
+    if change == 0 then return end
+    local value = board(nick, comm)
+    value.goodwill = math.max(raid_tables.min_goodwill, math.min(raid_tables.max_goodwill, value.goodwill + change))
+    set_board(nick, comm, value)
+end
+
+-- Offers
+
+-- The mod draws for its only actor, by rank and standing.
+local function draw(one)
+    local own, offers = raid_tasks_main.raid_tasks_t, {}
+    for comm, t in pairs(own) do
+        offers[comm] = { goodwill = board(one.nick, comm).goodwill, enemies = t.enemies, tasks = {} }
+    end
+    for id, entry in pairs(taken) do offers[entry.comm].tasks[id] = entry end  -- never offered twice
+    local actor = db.actor
+    raid_tasks_main.raid_tasks_t, db.actor = offers, one.avatar
+    local ok, problem = pcall(raid_tasks_main.generate_tasks)
+    raid_tasks_main.raid_tasks_t, db.actor = own, actor
+    if not ok then error(problem, 0) end
+    local count = 0
+    for comm, t in pairs(offers) do
+        for id, entry in pairs(t.tasks) do
+            if entry.active then t.tasks[id] = nil else count = count + 1 end
+        end
+        set_board(one.nick, comm, { goodwill = t.goodwill, tasks = t.tasks })
+    end
+    set(one.nick, MADE, s3_pack.pack(utils_data.CTime_to_table(game.get_game_time())))
+    log(string.format("[s3server] offers for %s: %d", one.nick, count))
+end
+
+local function passed(since)
+    return game.get_game_time():diffSec(utils_data.CTime_from_table(since))
+end
+
+local requests = {}
+
+function requests.take(player, nick, id)
+    local comm = id:match("^(%a+)_raid_task_")
+    if not comm or not raid_tasks_main.raid_tasks_t[comm] or not s3_sortie_host.is_home() then return end
+    local offers = board(nick, comm)
+    local entry = offers.tasks[id]
+    if not entry or not DONE[entry.typ] then return end
+    s3_player_host.within(player, function()
+        local manager = task_manager.get_task_manager()
+        if taken[id] or manager.task_info[id] then
+            return xrr_script_event.send("s3_raid", player, "same " .. entry.typ)
+        end
+        entry.active, entry.since = true, utils_data.CTime_to_table(game.get_game_time())
+        taken[id], offers.tasks[id] = entry, nil
+        set_board(nick, comm, offers)
+        manager:give_task(id)
+        log(string.format("[s3server] %s takes %s on %s", nick, id, entry.level_name))
+    end)
+end
+
+local function mate_here(player)
+    local squad = s3_player_host.squad_of(player)
+    for _, one in ipairs(s3_sortie_host.players()) do
+        if one.id ~= player and one.squad == squad and one.avatar:alive() then return one.id end
+    end
+end
+
+-- A sortie fails with the last of the squad.
+function requests.died(player, nick)
+    if s3_sortie_host.is_home() or mate_here(player) then return end
+    s3_player_host.within(player, raid_tasks_main.set_all_tasks_to, "fail", level.name())
+end
+
+function requests.here(player)
+    playing[player] = true
+    for _, text in ipairs(owed[player] or {}) do xrr_script_event.send("s3_raid", player, text) end
+    owed[player] = nil
+end
+
+function request(text, player, nick)
+    local kind, id = text:match("^(%a+) ?([%w_]*)$")
+    if requests[kind] then requests[kind](player, nick, id) end
+end
+
+-- Work on a task. Always for the squad that has it, as part of its journal.
+
+local function seen_from(place)
+    for _, one in ipairs(s3_sortie_host.players()) do
+        if one.squad == s3_player_host.squad() and one.avatar:alive() and
+           one.avatar:position():distance_to(place) < SIGHT then return true end
+    end
+end
+
+-- Nobody of the squad is at home yet, or somebody still loads and would miss the pay.
+local function too_early()
+    local nobody = true
+    for _, one in ipairs({ s3_player_host.id(), unpack(s3_squad_host.mates(s3_player_host.id())) }) do
+        if (XrrPlayers():PeerNickByNetid(one) or "") ~= "" then
+            if not playing[one] then return true end
+            nobody = false
+        end
+    end
+    return nobody
+end
+
+local own_step = {}
+
+function own_step.scout(tsk, id, active)
+    for smart_id, state in pairs(active.smarts_t) do
+        local smart = state == "active" and active.level_name == level.name() and alife_object(smart_id)
+        if smart and seen_from(smart.position) then
+            active.smarts_t[smart_id], active.scouted = "scouted", active.scouted + 1
+        end
+    end
+end
+
+-- The mod waits until its actor has the very thing. Here a member of the squad has one like it.
+function own_step.delivery_out(tsk, id, active)
+    local held = XrrAlife():PartyItemCount(active.item_sec) > 0
+    tsk.stage = held and 3 or 1
+    if s3_sortie_host.is_home() then
+        if not held then return true end
+        XrrAlife():ConsumePartyItems(active.item_sec, 1)
+        raid_tasks_main.end_raid_task(id, "complete")
+        return true
+    end
+    if held or active.level_name ~= level.name() or alife():object(active.item_id) then
+        gone[active.item_id or 0] = nil
+        return held
+    end
+    -- On its way into somebody's bag. When it is not ours, another squad has been faster.
+    gone[active.item_id] = gone[active.item_id] or time_continual()
+    if time_continual() - gone[active.item_id] < GONE then return true end
+    gone[active.item_id] = nil
+    raid_tasks_main.end_raid_task(id, "cancel")
+    return true
+end
+own_step.delivery_out_world = own_step.delivery_out
+
+local function guard(work, typ)
+    return function(tsk, id)
+        local entry, active = taken[id], raid_tasks_main.raid_active_tasks
+        if not entry then return end
+        tsk.stage = tsk.stage or 0
+        if tsk.stage == 0 then
+            if entry.level_name == level.name() then
+                work(tsk, id)
+                if active[id] then active[id].start_time = entry.since end
+            elseif entry.urgent < 4 and passed(entry.since) > raid_tables.raid_urgency_time[entry.urgent] * 3600 then
+                active[id] = { smarts_t = {} }
+                raid_tasks_main.end_raid_task(id, "fail")
+            end
+            return
+        end
+        if s3_sortie_host.is_home() and too_early() then return end
+        if own_step[typ] and active[id] and own_step[typ](tsk, id, active[id]) then return end
+        work(tsk, id)
+    end
+end
+
+-- A shot of the squad, or what the mod itself lets count.
+local function is_ours(by_rules)
+    return function(squad, victim, killer)
+        local player = killer and XrrPlayers():PlayerDummyPeerNetid(killer.id) or "0"
+        if player ~= "0" then return s3_player_host.squad_of(player) == s3_player_host.squad() end
+        return by_rules(squad, victim, killer)
+    end
+end
+
+-- The mod lets nobody else shoot the prey of a task before its player comes near.
+local function keep_prey(npc, enemy, flags)
+    if npc:id() == AC_ID or enemy:id() == AC_ID then return end
+    local own, other = get_object_squad(npc), get_object_squad(enemy)
+    local prey = own and prey_here[own.id] and own or other and prey_here[other.id] and other
+    if prey and s3_player_host.distance(prey.position) > 250 then flags.override, flags.result = true, false end
+end
+
+-- Pay
+
+local function pay(player, typ, comm, money, rank, goodwill, penalty, items)
+    local nick = s3_player_host.nick()
+    if nick == "" then return end
+    for other in pairs(raid_tasks_main.raid_tasks_t) do like(nick, other, tonumber(other == comm and goodwill or penalty)) end
+    if typ ~= "-" then
+        local text = table.concat({ "pay", typ, comm, money, rank, goodwill, penalty, items }, " ")
+        if playing[player] then
+            xrr_script_event.send("s3_raid", player, text)
+        else
+            owed[player] = owed[player] or {}
+            table.insert(owed[player], text)
+        end
+        log(string.format("[s3server] %s is paid %s for %s", nick, money, typ))
+    end
+end
+
+local function share(...)
+    local squad, words = s3_player_host.squad(), { ... }
+    for _, one in ipairs(s3_sortie_host.players()) do
+        if one.squad == squad then s3_player_host.within(one.id, pay, one.id, unpack(words)) end
+    end
+    s3_news_host.tell("raid_pay " .. table.concat(words, " "))
+end
+
+-- Tasks that travel
+
+local function release_prey(active)
+    for _, field in ipairs(PREY) do
+        local squad = active[field] and alife_object(active[field])
+        if squad and squad.commander_id then alife_release(squad) end
+    end
+end
+
+function depart(player, nick)
+    local change, list, stays = s3_quest_host.before_squads(), {}, {}
+    local mate = not s3_sortie_host.is_home() and mate_here(player)
+    s3_player_host.within(player, function()
+        for id, tsk in pairs(journal.taken_by(player)) do
+            local entry, active = taken[id], raid_tasks_main.raid_active_tasks[id]
+            if entry and entry.level_name == level.name() and tsk.stage < DONE[entry.typ] and mate then
+                stays[#stays + 1] = id  -- the others are still at it
+            elseif entry then
+                list[#list + 1] = { id = id, stage = tsk.stage, entry = entry, active = active }
+                if active and entry.level_name == level.name() and tsk.stage < DONE[entry.typ] then release_prey(active) end
+            end
+        end
+    end)
+    for _, id in ipairs(stays) do s3_player_host.within(mate, journal.set_owner, id) end
+    for _, item in ipairs(list) do journal.give_up(item.id, player) end
+    local text = #list > 0 and s3_pack.pack(list) or ""
+    assert(#text <= LIMIT * PARTS, "too many tasks for a record")
+    for i = 1, PARTS do set(nick, TASKS .. i, text:sub((i - 1) * LIMIT + 1, i * LIMIT)) end
+    set(nick, MARKS, "")
+    change()
+    if #list > 0 then log(string.format("[s3server] %s leaves with %d tasks", nick, #list)) end
+end
+
+-- What a task remembers names things of its own map, and means nothing on another one.
+local function without_ids(active)
+    local result = { smarts_t = {}, start_time = active.start_time }
+    for name, value in pairs(active) do
+        if type(value) ~= "table" and not name:find("_id$") then result[name] = value end
+    end
+    return result
+end
+
+function arrive(player, nick)
+    playing[player], owed[player] = nil, nil
+    local text = ""
+    for i = 1, PARTS do
+        text = text .. var(nick, TASKS .. i)
+        set(nick, TASKS .. i, "")
+    end
+    local list = s3_pack.unpack(text)
+    if not list then return end
+    s3_player_host.within(player, function()
+        for _, item in ipairs(list) do
+            local entry, id = item.entry, item.id
+            if not taken[id] and not task_manager.get_task_manager().task_info[id] then
+                local whole = entry.whole or item.active
+                local here = entry.level_name == level.name()
+                entry.whole = not here and whole or nil
+                taken[id] = entry
+                raid_tasks_main.raid_active_tasks[id] = whole and (here and whole or without_ids(whole)) or nil
+                s3_task_travel_host.take(id, item.stage, "-")
+            end
+        end
+    end)
+    journal.announce(s3_player_host.squad_of(player))
+    log(string.format("[s3server] %s brings %d tasks", nick, #list))
+end
+
+-- The places to scout, for the map of every member.
+local function marks()
+    local names = {}
+    for _, active in pairs(raid_tasks_main.raid_active_tasks) do
+        for id, state in pairs(active.level_name == level.name() and active.smarts_t or {}) do
+            local smart = state == "active" and alife_object(id)
+            if smart then names[#names + 1] = smart:name() end
+        end
+    end
+    table.sort(names)
+    return table.concat(names, " ")
+end
+
+function poll(now)
+    if now < next_look or s3_player_host.busy() then return end
+    next_look = now + 2000
+    prey_here = {}
+    for _, one in ipairs(s3_sortie_host.players()) do
+        s3_player_host.within(one.id, function()
+            set(one.nick, MARKS, marks())
+            for _, active in pairs(raid_tasks_main.raid_active_tasks) do
+                for _, field in ipairs(PREY) do
+                    if active[field] then prey_here[active[field]] = true end
+                end
+            end
+            local made = s3_pack.unpack(var(one.nick, MADE))
+            if s3_sortie_host.is_home() and not (made and passed(made) < raid_tables.task_reset_cooldown) then draw(one) end
+        end)
+    end
+end
+
+-- On the first update, before the journal looks for the scripts of tasks.
+function install()
+    UnregisterScriptCallback("actor_on_update", raid_tasks_main.reset_tasks_update)
+    UnregisterScriptCallback("actor_on_update", raid_tasks_scout.actor_on_update)
+    UnregisterScriptCallback("actor_on_update", raid_tasks_kill.actor_on_update)
+    UnregisterScriptCallback("on_enemy_eval", raid_tasks_kill.on_enemy_eval)
+    RegisterScriptCallback("on_enemy_eval", keep_prey)
+    for typ in pairs(raid_tables.task_minmax_tiers) do
+        local name = "raid_task_" .. typ .. "_status_functor"
+        if DONE[typ] then
+            task_status_functor[name] = guard(assert(task_status_functor[name], name), typ)
+        else
+            raid_tables.task_minmax_tiers[typ] = { 9, 9 }  -- a tier that nobody reaches, so it is not offered
+        end
+    end
+    raid_tasks_main_additional.add_task = function() end   -- laboratories
+    raid_utils.kill_task_cond = is_ours(raid_utils.kill_task_cond)
+    raid_utils.give_task_reward = function(entry, comm)
+        local reward = entry.reward
+        share(entry.typ, comm, reward.money, reward.rank, reward.goodwill, reward.goodwill_penalty or 0,
+              #reward.items > 0 and table.concat(reward.items, ",") or "-")
+    end
+    raid_utils.give_task_penalty = function(comm, change) share("-", comm, 0, 0, change, 0, "-") end
+end
+
+function start()
+    s3_news_host.hear.raid_pay = pay
+    for comm, t in pairs(raid_tasks_main.raid_tasks_t) do
+        t.tasks = setmetatable({}, {
+            __index = function(_, id) return taken[id] and taken[id].comm == comm and taken[id] or nil end,
+            __newindex = function(_, id, value) taken[id] = value end,
+        })
+    end
+    raid_tasks_main.save_state = function(m_data)
+        m_data.raid_active_tasks, m_data.raid_tasks_taken = raid_tasks_main.raid_active_tasks, taken
+    end
+    raid_tasks_main.load_state = function() end  -- the journal does it
+end

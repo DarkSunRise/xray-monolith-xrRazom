@@ -1,0 +1,68 @@
+-- «Рейд во Мрак»: which parts of the Anomaly layer it needs, and what only it has.
+-- What the core asks for is described under "Layers" in ARCHITECTURE.md.
+
+-- Where a new character appears.
+local SHELTER = { { level = "l10_radar", x = 609.7, y = -42.8368, z = 185.5 } }
+
+-- The way out is the map in the notebook, and the way home its own transitions. Both end in
+-- a level change that the engine hands to s3_travel_host, so no exit is watched here.
+local NO_EXITS = {
+    exits = function() return {} end,
+    zone = function() end,
+    zone_id = function() end,
+    gate_position = function() end,
+}
+
+function routes()
+    return NO_EXITS
+end
+
+local function install()
+    s3_raid_tasks_host.install()
+    s3_journal_host.install()
+    s3_items_host.install()
+    s3_people_host.install()
+    s3_quest_host.install()
+    s3_sortie_host.install()
+end
+
+function start(options)
+    if options.online then
+        s3_clock_host.start(options)
+        s3_start_host.start(function() return SHELTER end)
+    end
+    s3_sortie_host.start()
+    s3_raid_tasks_host.start()
+    s3_journal_host.start({ raid_tasks_main = true }, s3_raid_tasks_host.module_of)
+    s3_items_host.start()
+    s3_world_host.start()
+    RegisterScriptCallback("actor_on_first_update", install)
+end
+
+function ready()
+    s3_journal_host.ready()
+    s3_sortie_host.ready()
+end
+
+function command(line)
+    return s3_clock_host.command(line)
+end
+
+function poll(now)
+    s3_clock_host.poll(now)
+    s3_sortie_host.poll(now)
+    s3_raid_tasks_host.poll(now)
+end
+
+function arrive(player, nick)
+    s3_sortie_host.arrive(player, nick)
+    s3_raid_tasks_host.arrive(player, nick)
+end
+
+function depart(player, nick)
+    s3_raid_tasks_host.depart(player, nick)
+end
+
+function before_squads()
+    return s3_quest_host.before_squads()
+end

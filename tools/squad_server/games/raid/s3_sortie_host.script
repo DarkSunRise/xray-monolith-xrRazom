@@ -1,0 +1,187 @@
+-- A sortie belongs to a squad: its members come out in one place, away from the others, and
+-- have one time to get home. The map is everybody's. It is inhabited anew when it starts, and
+-- fills up again while somebody is there, out of the sight of all of them.
+--
+-- How much time is left lies in the character's record, "MAP SECONDS". Its client shows it
+-- and does what the mod does when it runs out, see s3_raid.script.
+local KEY = "s3_sortie"
+local JOIN = 5 * 60000       -- how long a member may follow the others to their place
+local CROWDED = 30 * 60000   -- how long a landing keeps other squads away
+local TOLD = 5               -- seconds between two looks of a client at the clock
+local REFILL = 600           -- the mod fills a map up to the end of its only sortie. Here it never comes
+
+local running = {}           -- squad -> seconds left, on this map
+local landed = {}            -- map -> list of { squad, point, at, count }
+local next_second, ticks = 0, 0
+local crowd                  -- the clock that the mod's own population goes by
+local old_squads = {}        -- of the last run of this map
+
+function is_home()
+    return level.name() == raid_utils.raid_home_level
+end
+
+-- Everybody on this map.
+function players()
+    local all, list = XrrPlayers(), {}
+    for i = 1, all:GetPeerCount() do
+        local avatar = not all:IsPeerHostAt(i) and level.object_by_id(all:GetPeerLocalIdAt(i))
+        if avatar then
+            local id = all:GetPeerNetidAt(i)
+            list[#list + 1] = { id = id, nick = all:GetPeerNicknameAt(i), squad = s3_player_host.squad_of(id), avatar = avatar }
+        end
+    end
+    return list
+end
+
+local function tell(nick, squad)
+    XrrPlayers():SetPeerVarOf(nick, KEY, level.name() .. " " .. running[squad])
+end
+
+-- Whoever comes back, or comes to a squad, goes on with what is left.
+local function join(player, nick)
+    local squad = s3_player_host.squad_of(player)
+    if running[squad] then return squad end
+    local map, left = (XrrPlayers():GetPeerVarOf(nick, KEY) or ""):match("^(%S+) (%d+)$")
+    if map == level.name() then
+        running[squad] = tonumber(left)
+    else
+        running[squad] = s3_player_host.within(player, raid_utils.calc_raid_time)
+        log("[s3server] a sortie begins: " .. nick .. ", " .. running[squad] .. " s")
+    end
+    return squad
+end
+
+function arrive(player, nick)
+    if not is_home() then return tell(nick, join(player, nick)) end
+    if (XrrPlayers():GetPeerVarOf(nick, KEY) or "") == "" then return end
+    XrrPlayers():SetPeerVarOf(nick, KEY, "")
+    -- Bought for one sortie.
+    s3_player_host.within(player, raid_utils.reset_raid_time_info_portions)
+end
+
+-- The mod's clock of the population runs in a circle between REFILL and twice that.
+local function populate()
+    crowd = (crowd or raid_utils.calc_raid_time()) - 1
+    if crowd < REFILL then
+        crowd = crowd + REFILL
+        local state = {}
+        raid_dospawn.save_state(state)
+        state.raid_time_dospawn = state.raid_time_dospawn + REFILL
+        if state.time_until_limit ~= 0 then state.time_until_limit = state.time_until_limit + REFILL end
+        raid_dospawn.load_state(state)
+    end
+    raid_main.raid_timer = crowd
+end
+
+function poll(now)
+    if now < next_second or is_home() then return end
+    next_second, ticks = math.max(next_second + 1000, now), ticks + 1
+    local here, present = players(), {}
+    for _, one in ipairs(here) do present[join(one.id, one.nick)] = true end
+    for squad, left in pairs(running) do
+        running[squad] = present[squad] and math.max(left - 1, 0) or nil
+    end
+    if ticks % TOLD == 0 then
+        for _, one in ipairs(here) do tell(one.nick, one.squad) end
+    end
+    if #here > 0 then populate() end
+end
+
+-- The drug that makes time pass.
+local function skip(player, nick)
+    local squad = s3_player_host.squad_of(player)
+    local left = running[squad]
+    if not left then return end
+    running[squad] = left < raid_tables.raid_start_super_surge and 0 or left - 120
+    tell(nick, squad)
+end
+
+-- The place on another map where this player comes out.
+local function landing(squad, map)
+    local now, list = time_continual(), landed[map] or {}
+    landed[map] = list
+    for _, one in ipairs(list) do
+        if one.squad == squad and now - one.at < JOIN then
+            one.at, one.count = now, one.count + 1
+            return one
+        end
+    end
+    local best, best_value
+    for _, point in pairs(raid_travel_manager.raid_spawn_points_on_locations[map]) do
+        local value = math.huge
+        for _, one in ipairs(list) do
+            if now - one.at < CROWDED then
+                local dx, dz = point.pos[1] - one.point.pos[1], point.pos[3] - one.point.pos[3]
+                value = math.min(value, dx * dx + dz * dz)
+            end
+        end
+        if value == math.huge then value = math.random() end  -- nobody else is there
+        if not best or value > best_value then best, best_value = point, value end
+    end
+    list[#list + 1] = { squad = squad, point = best, at = now, count = 0 }
+    return list[#list]
+end
+
+local function on_request(text, sender)
+    local nick = XrrPlayers():PeerNickByNetid(sender) or ""
+    if sender == "host" or nick == "" then return end
+    if text == "skip" then
+        skip(sender, nick)
+    else
+        s3_raid_tasks_host.request(text, sender, nick)
+    end
+end
+
+function install()
+    xrr_script_event.register("s3_raid", on_request)
+    local request = _G.OnS3LevelRequest
+    _G.OnS3LevelRequest = function(id, conn, destination, x, y, z)
+        if is_home() and raid_travel_manager.raid_spawn_points_on_locations[destination] then
+            local place = landing(s3_player_host.squad_of(id), destination)
+            local angle = place.count * math.pi / 4
+            local away = place.count == 0 and 0 or 0.8  -- side by side
+            x, y, z = place.point.pos[1] + away * math.cos(angle), place.point.pos[2], place.point.pos[3] + away * math.sin(angle)
+        end
+        return request(id, conn, destination, x, y, z)
+    end
+end
+
+-- Nobody has been here since then.
+function ready()
+    for id in pairs(old_squads) do
+        local squad = alife_object(id)
+        if squad and squad.commander_id then alife_release(squad) end
+    end
+    old_squads = {}
+end
+
+-- Before the scripts of the mod register what they do. Its actor is nobody's.
+function start()
+    raid_main.activate_timer_hud = function() end  -- it kills the actor in the end
+    raid_main.actor_on_update = function() end     -- the great surge, which every client has by its own time
+    raid_tables.raid_raid_time = raid_tables.raid_raid_time or 1800
+
+    local function forget(module, field)
+        local load = module.load_state
+        module.load_state = function(m_data)
+            for id in pairs(field and m_data[field] or {}) do old_squads[id] = true end
+            load({})
+        end
+    end
+    forget(raid_simulation, "raid_squads_t")
+    forget(raid_events, "raid_event_squads")
+    forget(raid_dospawn)
+
+    local first_update = raid_simulation.actor_on_first_update
+    raid_simulation.actor_on_first_update = function()
+        if not is_home() then raid_events.generate_events() end
+        first_update()
+    end
+    local events = raid_events.actor_on_first_update
+    raid_events.actor_on_first_update = function()
+        if is_home() then events() end
+    end
+    raid_dospawn.smart_outside_spawn_radius = function(smart, map)
+        return s3_player_host.distance(smart.position) > raid_dospawn.raid_sim_dospawn[map].spawn_block_radius
+    end
+end

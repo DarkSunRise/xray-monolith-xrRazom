@@ -72,6 +72,21 @@ A module that has to hear of something in a lower layer registers itself there: 
 | [Local work](games/gamma/s3_tasks_host.script) | That a map only offers tasks within itself, and no bounty without a victim | How a task picks its target |
 | [Placed tasks](games/gamma/s3_placed_tasks_host.script) | Which tasks of GAMMA wait for the player at a fixed place | How a task travels |
 
+### Raid into Darkness
+
+A shelter and maps that a squad visits for half an hour. It has no story and no roads, so of the Anomaly layer it leaves out roads, unlocks, zones, errands, companions and story squads.
+
+| Part | Owns | Knows nothing about |
+|---|---|---|
+| [Sortie](games/raid/s3_sortie_host.script) | Where a squad comes out, how much time it has left, and that a map is inhabited anew when it starts | Tasks |
+| [Tasks of the notebook](games/raid/s3_raid_tasks_host.script) | Offers and standing of each player, how a taken task travels, who is paid | How a task prepares its place, which is the mod |
+| [Client half](games/raid/s3_raid.script) | Shows the time, the offers and the marks, hands over the pay | How any of them came about |
+| [Setup](games/raid/setup.py) | What the installation needs before our engine runs it | Everything else |
+
+**A sortie.** The first of a squad who leaves draws a landing far from those that other squads used in the last half hour. Whoever follows within five minutes comes out next to them. The seconds that are left lie in the record of every member, so they survive a restart of the map, and a newcomer to the squad goes on with its clock. At zero the client does what the mod does. A map is everybody's: it fills up while somebody is there, never near a player.
+
+**A task.** The client only asks for it. The taken one lives in the squad's journal, like GAMMA's, and the map it leads to prepares it on arrival. If its owner goes home or dies while a mate is still out, the mate goes on with it. It fails with the death of the last one. The pay waits until the whole squad that is at home has loaded, and reaches those elsewhere as news.
+
 ### Coordinator
 
 | Part | Owns | Knows nothing about |
@@ -120,6 +135,12 @@ Places where the server does not do what the game means, and what would replace 
 | What the story tells each faction at its start is copied from `on_game_load` of `ui_mm_faction_select.script`, where it is local | A faction that GAMMA adds or changes there has to be copied again | The same lists where other scripts can read them |
 | What the world itself asks of the story, such as how many mutants a smart terrain gets once the Brain Scorcher is off, is true as soon as one player known on that map has done it, or began as Monolith, Sin or a zombie | The south changes for everybody after the first of them | A choice: the world as its most advanced player left it, or as most of them did |
 | Only the client checks that the road through an exit is known, and it writes the list itself | A changed client can use every exit of its map | The server carries out the sale of a road, then checks it at the exit |
+| Raid: 8 of its kinds of tasks are offered. Escorts, evacuations, scans, mines, laboratories and deliveries into a stash are not | Fewer tasks | Each kind as its own step in the tasks module |
+| Raid: the great surge at the end of a sortie exists only for the players whose time is up | Nobody else on the map takes cover from it | Fine for a shared map |
+| Raid: the events of a map that the notebook shows are not those of the map's own process | The notebook promises other events than there are | The home map asks the others, or draws for them |
+| Raid: a landing is not cleared of who stands there | Rarely, a squad comes out next to enemies | Choose among landings with nobody near |
+| Raid: a task with a deadline runs by the world's clock | It also runs while nobody of the squad plays | A deadline that counts only while they do |
+| Raid: a client can write the variables of its own character, offers and standing included | A changed client can write itself a good task | Variables that only the server may write |
 | An anomaly that throws a player hours ahead only stuns them | The clock stays where it was | None: the clock belongs to everybody |
 | An underground or the generators may draw the next emission only an hour after it was due | None known | A schedule drawn by the coordinator |
 | The server creates a software Direct3D device that draws nothing | About two seconds of a start | Engine code that loads a level without a renderer |
