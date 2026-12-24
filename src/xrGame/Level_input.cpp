@@ -138,11 +138,12 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
 		if (IR) IR->IR_OnMouseMove(dx, dy);
 	}
 
+    if (xr_hidden_window()) return;
     POINT p;
     p.x = Device.clientWidth / 2;
     p.y = Device.clientHeight / 2;
     ClientToScreen(Device.m_hWnd, &p);
-    if (!xr_hidden_window()) SetCursorPos(p.x, p.y);
+    SetCursorPos(p.x, p.y);
 }
 
 // Обработка нажатия клавиш

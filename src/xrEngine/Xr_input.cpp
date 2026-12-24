@@ -51,7 +51,7 @@ CInput::CInput(BOOL bExclusive, int deviceForInit)
 {
 	g_exclusive = !!bExclusive;
 
-	Log("Starting INPUT device...");
+	if (!xrr_simulation::windowless()) Log("Starting INPUT device...");
 
 	pDI = NULL;
 	pMouse = NULL;
@@ -434,6 +434,7 @@ BOOL CInput::iGetAsyncKeyState(int dik)
 
 BOOL CInput::iGetAsyncBtnState(int btn)
 {
+	if (xrr_simulation::windowless()) return FALSE;
 	if ((btn == 0 || btn == 1) && !!GetSystemMetrics(SM_SWAPBUTTON))
 		btn = btn == 0 ? 1 : 0;
 	return !!mouseState[btn];

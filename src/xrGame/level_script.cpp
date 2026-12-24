@@ -13,6 +13,7 @@
 #include "script_game_object.h"
 #include "patrol_path_storage.h"
 #include "xrRazom/bridge/xrr_bridge_session.h"  // xrRazom
+#include "xrRazom/server/xrr_headless.h"
 #include "xrRazom/bridge/xrr_bridge_social.h"  // xrRazom
 #include "xrServer.h"
 #include "client_spawn_manager.h"
@@ -1328,7 +1329,7 @@ void refresh_npc_names()
 
 void LevelPressAction(int cmd)
 {
-	if ((cmd == MOUSE_1 || cmd == MOUSE_2) && !!GetSystemMetrics(SM_SWAPBUTTON))
+	if ((cmd == MOUSE_1 || cmd == MOUSE_2) && !xrr_simulation::windowless() && GetSystemMetrics(SM_SWAPBUTTON))
 		cmd = cmd == MOUSE_1 ? MOUSE_2 : MOUSE_1;
 
 	Level().IR_OnKeyboardPress(cmd);
@@ -1336,7 +1337,7 @@ void LevelPressAction(int cmd)
 
 void LevelReleaseAction(int cmd)
 {
-	if ((cmd == MOUSE_1 || cmd == MOUSE_2) && !!GetSystemMetrics(SM_SWAPBUTTON))
+	if ((cmd == MOUSE_1 || cmd == MOUSE_2) && !xrr_simulation::windowless() && GetSystemMetrics(SM_SWAPBUTTON))
 		cmd = cmd == MOUSE_1 ? MOUSE_2 : MOUSE_1;
 
 	Level().IR_OnKeyboardRelease(cmd);
@@ -1344,7 +1345,7 @@ void LevelReleaseAction(int cmd)
 
 void LevelHoldAction(int cmd)
 {
-	if ((cmd == MOUSE_1 || cmd == MOUSE_2) && !!GetSystemMetrics(SM_SWAPBUTTON))
+	if ((cmd == MOUSE_1 || cmd == MOUSE_2) && !xrr_simulation::windowless() && GetSystemMetrics(SM_SWAPBUTTON))
 		cmd = cmd == MOUSE_1 ? MOUSE_2 : MOUSE_1;
 
 	Level().IR_OnKeyboardHold(cmd);

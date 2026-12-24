@@ -598,8 +598,9 @@ void CRenderDevice::on_idle()
 	if (record)
 		frame_record.cap[0] = CPU::QPC();
 #ifdef ECO_RENDER // ECO_RENDER START
-	if (!simulate_only && !xrr_loading::uncapped_precache(dwPrecacheFrame) &&
-		(Device.Paused() || IsMainMenuActive() || ps_framelimiter))
+	const bool limit_frame = !simulate_only && !xrr_loading::uncapped_precache(dwPrecacheFrame) &&
+		(Device.Paused() || IsMainMenuActive() || ps_framelimiter);
+	if (limit_frame && !xrr_simulation::windowless())
 	{
 		PROF_EVENT("Eco Render", PROF_CAT(Wait));
 
@@ -681,6 +682,10 @@ void CRenderDevice::on_idle()
 
 	if (simulate_only)
 		xrr_server_frame_end(tick_start, submitted_before);
+#ifdef ECO_RENDER
+	else if (limit_frame && xrr_simulation::windowless())
+		xrr_server_idle_frame(tick_start);
+#endif
 
 #ifdef DEDICATED_SERVER
     u32 FrameEndTime = TimerGlobal.GetElapsed_ms();

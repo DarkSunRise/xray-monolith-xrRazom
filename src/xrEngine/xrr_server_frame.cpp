@@ -6,7 +6,7 @@
 extern int ps_framelimiter;
 
 // Measure completed render submissions separately from the world tick counter.
-// The bootstrap menu, level loading and GPU precache still need real frames.
+// The bootstrap menu, level loading and precache also advance the game.
 static u32 s3_render_submissions = 0;
 
 #if defined(STATIC_RENDERER_R4)
@@ -60,6 +60,14 @@ static void s3_wait_for_tick(std::chrono::steady_clock::time_point tick_start, s
 void xrr_server_frame_submitted() { ++s3_render_submissions; }
 u32  xrr_server_submissions() { return s3_render_submissions; }
 
+// Windowless menu and travel frames have no monitor refresh rate. Use the
+// same waitable timer as gameplay, without recording an extra world tick.
+void xrr_server_idle_frame(std::chrono::steady_clock::time_point tick_start)
+{
+	const int hz = ps_framelimiter > 0 ? ps_framelimiter : 60;
+	s3_wait_for_tick(tick_start, std::chrono::microseconds(1000000 / hz));
+}
+
 void xrr_server_frame_end(std::chrono::steady_clock::time_point tick_start, u32 submitted_before)
 {
 	static u32 ticks = 0, paused_ticks = 0, submissions = 0, last_log_ms = 0;
@@ -72,7 +80,7 @@ void xrr_server_frame_end(std::chrono::steady_clock::time_point tick_start, u32 
 	if (ticks == 1 || paused != was_paused || now - last_log_ms >= 10000)
 	{
 		Msg("[s3server] render world_ticks=%u paused_ticks=%u submitted=%u paused=%d visible=%d",
-			ticks, paused_ticks, submissions, int(paused), int(IsWindowVisible(Device.m_hWnd)));
+			ticks, paused_ticks, submissions, int(paused), int(Device.m_hWnd && IsWindowVisible(Device.m_hWnd)));
 		xrLogger::FlushLog();
 		last_log_ms = now;
 		was_paused = paused;

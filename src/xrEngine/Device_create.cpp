@@ -246,9 +246,15 @@ PROTECT_API void CRenderDevice::Create()
     Target_Width = dwWidth;
     Target_Height = dwHeight;
 
-    Device_CalcUpscaling();
+	if (!xrr_simulation::no_device()) Device_CalcUpscaling();
+	else
+	{
+		Real_Width = Target_Width;
+		Real_Height = Target_Height;
+		Current_RenderScale = 1.f;
+	}
 
-	DisableProcessWindowsGhosting();
+	if (m_hWnd) DisableProcessWindowsGhosting();
 
 	RECT winRect = {0, 0, LONG(dwWidth), LONG(dwHeight)};
 	if (m_hWnd) GetClientRect(m_hWnd, &winRect);

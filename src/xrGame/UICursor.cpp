@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "../xrEngine/HiddenWindow.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "uicursor.h"
 
 #include "ui/UIStatic.h"
@@ -14,6 +15,7 @@ CUICursor::CUICursor()
 	bVisible = false;
 	vPrevPos.set(0.0f, 0.0f);
 	vPos.set(0.f, 0.f);
+	if (xrr_simulation::windowless()) return;
 	InitInternal();
 	Device.seqRender.Add(this, -3/*2*/);
 	Device.seqResolutionChanged.Add(this);
@@ -22,6 +24,7 @@ CUICursor::CUICursor()
 //--------------------------------------------------------------------
 CUICursor::~CUICursor()
 {
+	if (xrr_simulation::windowless()) return;
 	xr_delete(m_static);
 	Device.seqRender.Remove(this);
 	Device.seqResolutionChanged.Remove(this);
@@ -57,6 +60,7 @@ u32 last_render_frame = 0;
 
 void CUICursor::OnRender()
 {
+	if (xrr_simulation::windowless()) return;
 	RENDER_SCOPE(ui_cursor);
 	g_btnHint->OnRender();
 	g_statHint->OnRender();
@@ -129,6 +133,7 @@ void CUICursor::UpdateCursorPosition(int _dx, int _dy)
 void CUICursor::SetUICursorPosition(Fvector2 pos)
 {
 	vPos = pos;
+	if (xrr_simulation::windowless()) return;
 	POINT p;
 	p.x = iFloor(vPos.x / (UI_BASE_WIDTH / (float)Device.clientWidth));
 	p.y = iFloor(vPos.y / (UI_BASE_HEIGHT / (float)Device.clientHeight));

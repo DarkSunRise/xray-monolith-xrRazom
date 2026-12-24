@@ -3,6 +3,7 @@
 
 #include "xr_input.h"
 #include "iinputreceiver.h"
+#include "xrRazom/server/xrr_headless.h"
 
 void IInputReceiver::IR_Capture()
 {
@@ -54,6 +55,11 @@ BOOL IInputReceiver::IR_GetBtnState(int btn)
 
 void IInputReceiver::IR_GetMousePosScreen(Ivector2& p)
 {
+	if (xrr_simulation::windowless())
+	{
+		p.set(int(RDEVICE.clientWidth / 2), int(RDEVICE.clientHeight / 2));
+		return;
+	}
 	GetCursorPos((LPPOINT)&p);
 }
 

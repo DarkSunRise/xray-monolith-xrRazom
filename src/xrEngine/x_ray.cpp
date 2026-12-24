@@ -667,7 +667,7 @@ void Startup()
 	g_SpatialSpaceLights = xr_new<ISpatial_DB>();
 
 	// Destroy LOGO
-	DestroyWindow(logoWindow);
+	if (logoWindow) DestroyWindow(logoWindow);
 	logoWindow = NULL;
 
 	//Discord Rich Presence - Rezy

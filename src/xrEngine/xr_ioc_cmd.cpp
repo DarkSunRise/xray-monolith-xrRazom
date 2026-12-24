@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "HiddenWindow.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "igame_level.h"
 
 //#include "xr_effgamma.h"
@@ -958,6 +959,7 @@ public:
 
 	virtual void Execute(LPCSTR args) override
 	{
+		if (xrr_simulation::windowless()) return;
 		if (!Device.b_is_Ready)
 		{
 			vid_monitor_name = args;
