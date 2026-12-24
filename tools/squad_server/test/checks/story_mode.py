@@ -68,6 +68,7 @@ protect(second)
 # The one who has switched it off comes first, and the server's own zone goes out for good.
 second.send("guide", *SCORCHER)
 require(second.result()["map"] == SCORCHER[0], "wrong map")
+lab.warm(FOREST[0])
 wait_for(lambda: lab.lua(SECTION.format("rad_psy_zone_1"), SCORCHER[0]) == "nil", "the server's zone to go out", 20)
 first.send("guide", *SCORCHER)
 require(first.result()["map"] == SCORCHER[0], "wrong map")
@@ -80,6 +81,7 @@ wait_for(lambda: float(first.lua(FIELD)) == 0, "the end of the field", 20)
 print("The Brain Scorcher works until it is switched off", flush=True)
 
 both_to(FOREST)  # the other half, in the laboratory of Yantar, still runs for the first player
+lab.warm(LABORATORY)
 north = first.lua(NORTH), second.lua(NORTH)
 require(north == ("1", "0"), f"the north is closed for {north}")
 print("The north is closed for one and open for the other", flush=True)
@@ -89,6 +91,7 @@ first.lua(f"db.actor:give_info_portion('{SWITCHES[1]}')")
 walk.visit(LABORATORY, *lab.lua("(function() local p = patrol('warlab_jump_gen_walk'):point(0) "
                                 "return p.x .. ' ' .. p.y .. ' ' .. p.z end)()").split())
 require(first.lua(NORTH) == "0", "the north is still closed after both switches")
+lab.warm(GARBAGE, "story_task")
 hologram = SECTION.format("warlab_monolith_gen_holo_particle")
 require(lab.lua(hologram, LABORATORY) == "sr_particle", "the generators do not work")
 first.lua(f"db.actor:give_info_portion('{SWITCHES[2]}')")

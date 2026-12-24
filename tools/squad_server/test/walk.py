@@ -191,12 +191,19 @@ class Walk:
     def talk(self, name, infos=(), actions=()):
         """Opens the talk window with this person and does what the chosen phrases do. A client's
         task reaches the server only while that window is open. An action may name s3_partner."""
-        wait_for(lambda: self.server(PERSON + " ~= nil", name) == "true", f"{name} to appear", 30)
-        x, y, z, section = self.server("(function() local one = " + PERSON + " local p = one:position() "
-                                       "return p.x .. ' ' .. p.y .. ' ' .. p.z .. ' ' .. one:section() end)()", name).split()
-        self.client.lua(STEP_UP.format(x, y, z))
-        ask = NEAR.format(section, "one:alive()", "rawset(_G, 's3_partner', found) db.actor:run_talk_dialog(found, false)")
-        wait_for(lambda: self.client.lua(ask) == "true", f"the client to see {name}", 20)
+        # A returning companion can move to the owner between the first server
+        # snapshot and the client's mirror. Approach the current position again.
+        def approach():
+            seen = self.server("(function() local one = " + PERSON + " if not one then return 'none' end "
+                               "local p = one:position() return p.x .. ' ' .. p.y .. ' ' .. p.z .. ' ' .. one:section() end)()", name)
+            if seen == "none":
+                return
+            x, y, z, section = seen.split()
+            self.client.lua(STEP_UP.format(x, y, z))
+            ask = NEAR.format(section, "one:alive()", "rawset(_G, 's3_partner', found) db.actor:run_talk_dialog(found, false)")
+            if self.client.lua(ask) == "true":
+                return ask
+        ask = wait_for(approach, f"the client to reach {name}", 30, 0.5)
         for _ in range(5):  # the server refuses until it knows that this player stands here now
             try:
                 wait_for(lambda: self.client.lua("db.actor:is_talking()") == "true", "the talk window", 4)

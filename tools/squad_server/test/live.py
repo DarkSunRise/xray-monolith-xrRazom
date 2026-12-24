@@ -17,6 +17,7 @@ import importlib
 import json
 from multiprocessing.connection import Client as Connect, Listener
 from pathlib import Path
+from uuid import uuid4
 import sys
 import time
 import traceback
@@ -32,6 +33,12 @@ CAMP = -221.0, -19.9, -168.2  # where a loner begins on Cordon
 
 
 class Live(OnlineLab):
+    plan = ()
+
+    def warm(self, level, check=None):
+        if self.plan and (not check or check in self.plan):
+            publish(self.sync / "warm.txt", f"{uuid4().hex} {level}".encode("ascii"))
+
     first = second = None
     factions = {}  # of the next new characters, by role. Loners otherwise.
 
@@ -47,11 +54,17 @@ class Live(OnlineLab):
                 client.do("seed", cash, 0.9, 1)
 
     def open(self):
+        (self.sync / "warm.txt").unlink(missing_ok=True)
         for left in self.root.glob("peer*/appdata/s3-each-map.lua"):
             left.unlink()  # by a check that failed
         since = len(self.lines())
         self.serve()
         self.said(CORDON + " running", since)
+        if self.plan:
+            target = {"switches": "l10u_bunker", "story_mode": "l10_radar", "story_task": "l02_garbage",
+                      "far_task": "y04_pole", "people": "zaton", "underground": "l03_agroprom"}.get(self.plan[0])
+            if target:
+                self.warm(target)
 
     def reload(self, new, clients):
         for client in self.clients.values():
@@ -126,6 +139,7 @@ class Remote:
 
 def obey(lab, action, text, name):
     if action == "reload":
+        lab.plan = name.split()
         lab.reload("new" in text, "clients" in text)
     elif action == "run":
         lab.all_alive()
@@ -136,12 +150,14 @@ def obey(lab, action, text, name):
         exec(compile(text, name, "exec"), space)
 
 
-def start(root, gpu):
+def start(root, gpu, plan):
     lab = Live(root)
+    lab.plan = plan
     if gpu:
         lab.client_flags = []
-    lab.client_flags += ["-s3_idle", "100000"]
+    lab.client_flags += ["-s3_idle", "100000", "-s3_profile"]
     try:
+        lab.start_with("-s3_profile")
         lab.prepare(False)
         provision.redeploy(root, True)
         lab.open()
@@ -194,13 +210,14 @@ if __name__ == "__main__":
     parser.add_argument("--new", action="store_true", help="reload into a new world")
     parser.add_argument("--clients", action="store_true", help="reload with new processes of the clients")
     parser.add_argument("--gpu", action="store_true", help="start clients that draw, for screenshots")
+    parser.add_argument("--plan", default="", help="ordered checks for QA preloading")
     a = parser.parse_args()
     root = a.root.resolve(strict=True)
     if a.action == "start":
-        start(root, a.gpu)
+        start(root, a.gpu, a.plan.split())
     else:
         text = "new " * a.new + "clients" * a.clients
-        tasks = [(a.code or text, "-c")]
+        tasks = [(a.code or text, a.plan if a.action == "reload" else "-c")]
         if a.action == "run" and a.files:
             tasks = [(one.read_text("utf-8"), str(one)) for one in a.files]
         for text, name in tasks:

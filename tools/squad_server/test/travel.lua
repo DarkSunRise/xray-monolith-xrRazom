@@ -228,7 +228,11 @@ function commands.seed(t, cash, wear, hp)
         gun:set_ammo_elapsed(5)
         actor:set_health_ex(tonumber(hp))
     end)
-    t.wait(4)
+    t.wait_until(function()
+        local gun = actor:item_in_slot(2)
+        return gun and gun:section() == "wpn_pm" and gun:get_ammo_in_magazine() == 5 and
+            math.abs(gun:condition() - tonumber(wear)) < 0.001
+    end, 10, "starting pistol equipped")
     return commands.observe(t)
 end
 
@@ -690,8 +694,14 @@ end
 
 local function probe(t)
     local patience = tonumber(command_line():match("%-s3_idle%s+(%d+)")) or 1200
-    t.wait(4)
     local number = tonumber(read(prefix .. ".seq") or 0)
+    -- release() already waits for bulk spawn and the equipment restore. A
+    -- returning player must also have the original identity and a squad snapshot.
+    local squad = command_line():find("%-s3_ingame")
+    t.wait_until(function()
+        return db.actor and XrrNet():IsConnected() and not XrrNet():JoinSettling() and
+            (number == 0 or XrrPlayers():GetPeerVar(key) == marker) and (not squad or modxml_s3_squad.names() ~= nil)
+    end, 20, "character and squad restored")
     answer(number, commands.observe(t))
     while true do
         number = number + 1

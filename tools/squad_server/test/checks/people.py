@@ -28,6 +28,8 @@ end)()"""
 walk = Walk(lab, first)
 for level, names in PLACES.items():
     walk.go(names[0])
+    if level == "zaton":
+        lab.warm("l04_darkvalley")
     require(walk.level() == level, names[0] + " is somewhere else")
     require(int(lab.lua(FORBID, level)) >= 0, "no simulation on " + level)
     for name in names:

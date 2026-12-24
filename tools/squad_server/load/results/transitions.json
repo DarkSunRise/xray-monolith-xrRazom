@@ -1,0 +1,194 @@
+{
+  "before": {
+    "checks": 24,
+    "elapsed_seconds": 995,
+    "preloads": 0,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 18,
+          "median": 16.0,
+          "p95": 24.0,
+          "p99": 24.0,
+          "max": 24.0
+        },
+        "main_loop_to_load": {
+          "n": 14,
+          "median": 3.971,
+          "p95": 5.184,
+          "p99": 5.184,
+          "max": 5.184
+        },
+        "prefetch": {
+          "n": 14,
+          "median": 3.147,
+          "p95": 4.047,
+          "p99": 4.047,
+          "max": 4.047
+        },
+        "load_to_ready": {
+          "n": 14,
+          "median": 8.377,
+          "p95": 12.776,
+          "p99": 12.776,
+          "max": 12.776
+        }
+      },
+      "client": {
+        "request_to_approved": {
+          "n": 49,
+          "median": 1.6,
+          "p95": 21.149,
+          "p99": 27.374,
+          "max": 27.374
+        },
+        "approved_to_connect": {
+          "n": 49,
+          "median": 1.271,
+          "p95": 2.028,
+          "p99": 2.202,
+          "max": 2.202
+        },
+        "connect_to_spawn": {
+          "n": 49,
+          "median": 6.966,
+          "p95": 10.272,
+          "p99": 10.784,
+          "max": 10.784
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 3.079,
+          "p95": 4.164,
+          "p99": 4.726,
+          "max": 4.726
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 4.086,
+          "p95": 5.179,
+          "p99": 5.315,
+          "max": 5.315
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 11.325,
+          "p95": 14.716,
+          "p99": 16.491,
+          "max": 16.491
+        },
+        "request_to_answer": {
+          "n": 49,
+          "median": 17.61,
+          "p95": 37.334,
+          "p99": 45.598,
+          "max": 45.598
+        }
+      }
+    }
+  },
+  "after": {
+    "checks": 24,
+    "elapsed_seconds": 727,
+    "preloads": 10,
+    "seconds": {
+      "server": {
+        "process_to_running": {
+          "n": 18,
+          "median": 20.0,
+          "p95": 23.0,
+          "p99": 23.0,
+          "max": 23.0
+        },
+        "main_loop_to_load": {
+          "n": 18,
+          "median": 4.907,
+          "p95": 5.347,
+          "p99": 5.347,
+          "max": 5.347
+        },
+        "prefetch": {
+          "n": 18,
+          "median": 3.712,
+          "p95": 3.947,
+          "p99": 3.947,
+          "max": 3.947
+        },
+        "load_to_ready": {
+          "n": 18,
+          "median": 10.073,
+          "p95": 12.441,
+          "p99": 12.441,
+          "max": 12.441
+        }
+      },
+      "client": {
+        "request_to_approved": {
+          "n": 49,
+          "median": 0.499,
+          "p95": 20.05,
+          "p99": 21.551,
+          "max": 21.551
+        },
+        "approved_to_connect": {
+          "n": 49,
+          "median": 1.483,
+          "p95": 1.721,
+          "p99": 1.817,
+          "max": 1.817
+        },
+        "connect_to_spawn": {
+          "n": 49,
+          "median": 7.216,
+          "p95": 10.241,
+          "p99": 11.675,
+          "max": 11.675
+        },
+        "spawn_to_live": {
+          "n": 49,
+          "median": 3.334,
+          "p95": 4.488,
+          "p99": 4.897,
+          "max": 4.897
+        },
+        "live_to_answer": {
+          "n": 49,
+          "median": 0.288,
+          "p95": 0.8,
+          "p99": 1.299,
+          "max": 1.299
+        },
+        "approved_to_live": {
+          "n": 49,
+          "median": 12.03,
+          "p95": 15.515,
+          "p99": 16.536,
+          "max": 16.536
+        },
+        "request_to_answer": {
+          "n": 49,
+          "median": 13.409,
+          "p95": 30.76,
+          "p99": 33.892,
+          "max": 33.892
+        }
+      }
+    },
+    "finished_lua_vms": {
+      "client": {
+        "hits": 54482,
+        "misses": 29886,
+        "hit_us": 1416442,
+        "miss_us": 3458639,
+        "peak_bytes": 25165674
+      },
+      "server": {
+        "hits": 0,
+        "misses": 5850,
+        "hit_us": 0,
+        "miss_us": 973848,
+        "peak_bytes": 0
+      }
+    }
+  }
+}

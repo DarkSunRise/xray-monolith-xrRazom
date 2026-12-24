@@ -10,6 +10,7 @@ def allow(state):
 
 
 lab.gather()
+lab.warm("l03_agroprom", "underground")
 try:
     allow("off")
     require(hurt() == 0, "hurt in a peaceful world")

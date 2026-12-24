@@ -44,6 +44,7 @@ for client in (first, second):
     Walk(lab, client).give("good_psy_helmet")  # whoever enters the depth of X16 without it dies at once
 had = [carried(client) for client in (first, second)]
 both_to(BUNKER)
+lab.warm(X16[0])
 for client in (first, second):
     client.lua("db.actor:set_actor_position(db.zone_by_name['x10_timer_restrictor']:position())")
     wait_for(lambda: countdown(client), "the countdown on the screen", 15)
@@ -59,6 +60,7 @@ wait_for(lambda: knows(second, "bar_deactivate_radar_done"), "the second player'
 print("Each has switched the Brain Scorcher off", flush=True)
 
 both_to(X16)
+lab.warm("l10_radar", "story_mode")
 first_alone(SWITCHES[0], "yan_labx16_switcher_1_off")
 zombie = "get_story_object_id('labx16_zombie_9') ~= nil"
 wait_for(lambda: lab.lua(zombie, X16[0]) == "true", "who comes at the first switch", 20)

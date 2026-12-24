@@ -38,11 +38,11 @@ def live(*args, out):
                               stdout=text, stderr=subprocess.STDOUT).returncode == 0
 
 
-def open_world(root, out):
+def open_world(root, out, plan):
     if (root / "live.json").exists():
-        return live("reload", root, "--new", "--clients", out=out)
+        return live("reload", root, "--new", "--clients", "--plan", plan, out=out)
     with (root / "live.out").open("w", encoding="utf-8") as text:
-        world = subprocess.Popen([sys.executable, "-B", "-u", HERE / "live.py", "start", root],
+        world = subprocess.Popen([sys.executable, "-B", "-u", HERE / "live.py", "start", root, "--plan", plan],
                                  stdout=text, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
     while world.poll() is None:
         if (root / "live.json").exists():
@@ -52,12 +52,12 @@ def open_world(root, out):
     return False
 
 
-def run(world, names, keep):
+def run(world, names, keep, cold):
     root, out, table = BUILD / world, BUILD / world / "checks.out", []
     was_open = (root / "live.json").exists()
     out.write_text("", "utf-8")
     began = time.monotonic()
-    good = open_world(root, out)
+    good = open_world(root, out, "" if cold else " ".join(names))
     table.append((world, "opened" if good else "FAILED to open", time.monotonic() - began))
     for name in names if good else []:
         began = time.monotonic()
@@ -79,6 +79,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="*")
     parser.add_argument("--keep", action="store_true")
+    parser.add_argument("--cold", action="store_true", help="disable speculative map starts")
     args = parser.parse_args()
     known = [name for names in WORLDS.values() for name in names]
     if wrong := set(args.names) - set(known):
@@ -92,7 +93,7 @@ def main():
     plan = {world: names for world, names in plan.items() if names}
     began = time.monotonic()
     with ThreadPoolExecutor() as pool:
-        results = dict(zip(plan, pool.map(lambda one: run(*one, args.keep), plan.items())))
+        results = dict(zip(plan, pool.map(lambda one: run(*one, args.keep, args.cold), plan.items())))
     for world, (good, table, bad) in results.items():
         print(f"\n{world}: " + ", ".join(f"{name} {state} {seconds:.0f} s" for name, state, seconds in table))
         for line in bad:

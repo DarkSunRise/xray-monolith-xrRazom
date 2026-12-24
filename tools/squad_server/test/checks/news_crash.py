@@ -40,7 +40,8 @@ require(second.result()["map"] == GARBAGE, "came back elsewhere")
 second.until("told after the crash", known=complete, respect=heard)
 require(knows_road(second, "mil", "rad"), "forgot the road")
 
-time.sleep(lab.config["autosave_seconds"] + 10)
+wait_for(lambda: kept("%patriarch") == "", "news included in the checkpoint",
+         lab.config["autosave_seconds"] + 10, 1)
 seen = second.do("observe")
 require(complete(seen["known"]) and heard(seen["respect"]), f"counted twice: {seen}")
 require(kept("%patriarch") == "", "news that was heard and saved is still kept")
