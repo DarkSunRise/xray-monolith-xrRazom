@@ -112,7 +112,7 @@ static void gc_mark_uv(global_State *g)
 
 /* -- Userdata walk prefetch hints --------------------------------------- */
 
-#if defined(_MSC_VER) && defined(_M_X64)
+#if (defined(_MSC_VER) && defined(_M_X64)) || (defined(__GNUC__) && defined(__x86_64__))
 #define LJ_GC_UDHINT	1
 #else
 #define LJ_GC_UDHINT	0
@@ -122,12 +122,18 @@ static void gc_mark_uv(global_State *g)
 #include <stdlib.h>
 #include <xmmintrin.h>
 
+#ifdef _MSC_VER
 void *_InterlockedCompareExchangePointer(void *volatile *, void *, void *);
 #pragma intrinsic(_InterlockedCompareExchangePointer)
+#define gc_udh_cas(p, to, from)	_InterlockedCompareExchangePointer((p), (to), (from))
+#else
+#define gc_udh_cas(p, to, from)	__sync_val_compare_and_swap((p), (from), (to))
+#endif
 
 /*
 ** Node addresses of the previous userdata walk of the owner state, in list
-** order. They are only prefetched or compared, never dereferenced. Plain
+** order, and of the nodes linked in front of them since then, oldest first.
+** They are only prefetched or compared, never dereferenced. Plain
 ** malloc memory, so GC pacing is unaffected. Only the owner state (set with
 ** luaJIT_gc_udhint) touches them.
 */
@@ -137,6 +143,8 @@ void *_InterlockedCompareExchangePointer(void *volatile *, void *, void *);
 static void *volatile gc_udh_owner;  /* Owning global_State or NULL. */
 static GCobj **gc_udh_prev, **gc_udh_next, **gc_udh_mv;
 static size_t gc_udh_nprev, gc_udh_szprev, gc_udh_sznext;
+static GCobj **gc_udh_new;
+static size_t gc_udh_nnew, gc_udh_sznew;
 static size_t gc_udh_nmv, gc_udh_szmv;
 
 #define gc_udh_prefetch(o)	_mm_prefetch((const char *)(o), _MM_HINT_T0)
@@ -153,13 +161,30 @@ static GCobj **gc_udh_grow(GCobj **buf, size_t *sz)
 /* Free the hint buffers. Only called by the owner. */
 static void gc_udh_release(global_State *g)
 {
-  free(gc_udh_prev); free(gc_udh_next); free(gc_udh_mv);
-  gc_udh_prev = gc_udh_next = gc_udh_mv = NULL;
+  free(gc_udh_prev); free(gc_udh_next); free(gc_udh_mv); free(gc_udh_new);
+  gc_udh_prev = gc_udh_next = gc_udh_mv = gc_udh_new = NULL;
+  gc_udh_nnew = gc_udh_sznew = 0;
   gc_udh_nprev = gc_udh_szprev = gc_udh_sznext = 0;
   gc_udh_nmv = gc_udh_szmv = 0;
-  _InterlockedCompareExchangePointer(&gc_udh_owner, NULL, (void *)g);
+  gc_udh_cas(&gc_udh_owner, NULL, (void *)g);
 }
 #endif
+
+/* Note a node that was linked to the front of the userdata list. */
+void lj_gc_udlinked(global_State *g, GCobj *o)
+{
+#if LJ_GC_UDHINT
+  if (gc_udh_owner != (void *)g) return;
+  if (gc_udh_nnew == gc_udh_sznew &&
+      !(gc_udh_new = gc_udh_grow(gc_udh_new, &gc_udh_sznew))) {
+    gc_udh_nnew = 0;  /* Costs only prefetches. */
+    return;
+  }
+  gc_udh_new[gc_udh_nnew++] = o;
+#else
+  UNUSED(g); UNUSED(o);
+#endif
+}
 
 /* Mark userdata in mmudata list. */
 static void gc_mark_mmudata(global_State *g)
@@ -196,30 +221,32 @@ size_t lj_gc_separateudata(global_State *g, int all)
   GCRef *p = &mainthread(g)->nextgc;
   GCobj *o;
 #if LJ_GC_UDHINT
-  GCobj **hp = NULL, **hn = NULL, **hm = NULL;
-  size_t np = 0, j = 0, pf = 0, nn = 0, szn = 0, nm = 0, szm = 0;
+  GCobj **hp = NULL, **hw = NULL, **hn = NULL, **hm = NULL;
+  size_t np = 0, nw = 0, j = 0, pf = 0, nn = 0, szn = 0, nm = 0, szm = 0;
+#define gc_udh_at(k)	((k) < nw ? hw[nw-1-(k)] : hp[(k)-nw])
   int own = (gc_udh_owner == (void *)g), rec = 1, recm = 1;
   if (own && all) {  /* Closing the state. */
     gc_udh_release(g);
     own = 0;
   } else if (own) {
-    hp = gc_udh_prev; np = gc_udh_nprev;
+    hw = gc_udh_new; nw = gc_udh_nnew;
+    hp = gc_udh_prev; np = nw + gc_udh_nprev;
     hn = gc_udh_next; szn = gc_udh_sznext;
     hm = gc_udh_mv; szm = gc_udh_szmv;
-    for (; pf < np && pf < GCUDH_DIST; pf++) gc_udh_prefetch(hp[pf]);
+    for (; pf < np && pf < GCUDH_DIST; pf++) gc_udh_prefetch(gc_udh_at(pf));
   }
 #endif
   while ((o = gcref(*p)) != NULL) {
 #if LJ_GC_UDHINT
     if (own) {
-      /* List = [new nodes] + [survivors of the last walk, same order]. */
+      /* List = [new nodes, newest first] + [survivors of the last walk]. */
       size_t k, e = j + GCUDH_WIN < np ? j + GCUDH_WIN : np;
       for (k = j; k < e; k++)
-	if (hp[k] == o) {
+	if (gc_udh_at(k) == o) {
 	  j = k+1;
 	  if (pf < j) pf = j;
 	  for (e = j + GCUDH_DIST < np ? j + GCUDH_DIST : np; pf < e; pf++)
-	    gc_udh_prefetch(hp[pf]);
+	    gc_udh_prefetch(gc_udh_at(pf));
 	  break;
 	}
       if (rec && !iswhite(o)) {  /* Only nodes surviving this cycle. */
@@ -263,7 +290,9 @@ size_t lj_gc_separateudata(global_State *g, int all)
     gc_udh_next = hp; gc_udh_sznext = gc_udh_szprev;
     gc_udh_prev = hn; gc_udh_szprev = szn; gc_udh_nprev = rec ? nn : 0;
     gc_udh_mv = hm; gc_udh_szmv = szm; gc_udh_nmv = recm ? nm : 0;
+    gc_udh_nnew = 0;
   }
+#undef gc_udh_at
 #endif
   return m;
 }
@@ -272,7 +301,7 @@ size_t lj_gc_separateudata(global_State *g, int all)
 LUA_API void luaJIT_gc_udhint(lua_State *L)
 {
 #if LJ_GC_UDHINT
-  _InterlockedCompareExchangePointer(&gc_udh_owner, (void *)G(L), NULL);
+  gc_udh_cas(&gc_udh_owner, (void *)G(L), NULL);
 #else
   UNUSED(L);
 #endif
@@ -639,6 +668,7 @@ static void gc_finalize(lua_State *L)
   /* Add userdata back to the main userdata list and make it white. */
   setgcrefr(o->gch.nextgc, mainthread(g)->nextgc);
   setgcref(mainthread(g)->nextgc, o);
+  lj_gc_udlinked(g, o);
   makewhite(g, o);
   /* Resolve the __gc metamethod. */
   mo = lj_meta_fastg(g, tabref(gco2ud(o)->metatable), MM_gc);
