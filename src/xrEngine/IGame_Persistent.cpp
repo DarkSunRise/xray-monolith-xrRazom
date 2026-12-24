@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrRazom/server/xrr_loading.h"
 #pragma hdrstop
 
 #include "IGame_Persistent.h"
@@ -168,7 +169,7 @@ void IGame_Persistent::OnGameStart()
 #ifndef _EDITOR
 	// LoadTitle("st_prefetching_objects");
 	LoadTitle();
-	if (!Core.ParamsData.test(ECoreParams::noprefetch))
+	if (!Core.ParamsData.test(ECoreParams::noprefetch) && !xrr_loading::skip_visuals())
 		Prefetch();
 #endif
 }

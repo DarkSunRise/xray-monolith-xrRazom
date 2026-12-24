@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "../xrEngine/HiddenWindow.h"
 #include "xrRazom/core/xrr_server_mode.h"
+#include "xrRazom/server/xrr_loading.h"
 #include "MainMenu.h"
 #include "UI/UIDialogWnd.h"
 #include "ui/UIMessageBoxEx.h"
@@ -250,7 +251,7 @@ void CMainMenu::Activate(bool bActivate)
 			Device.seqRender.Remove(g_pGameLevel);
 			CCameraManager::ResetPP();
 		}
-        else
+        else if (!xrr_loading::enabled())
             Console->Execute("stat_memory");
 
 		Device.seqRender.Add(this, 4); // 1-console 2-cursor 3-tutorial

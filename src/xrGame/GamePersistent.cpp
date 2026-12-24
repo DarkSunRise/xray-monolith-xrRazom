@@ -17,6 +17,7 @@
 #include "actor.h"
 #include "spectator.h"
 #include "xrRazom/bridge/xrr_bridge_core.h"  // xrRazom
+#include "xrRazom/server/xrr_loading.h"
 #include "xrRazom/bridge/xrr_bridge_session.h"  // xrRazom
 #include "xrRazom/core/xrr_bench_phases.h"
 
@@ -159,12 +160,18 @@ extern void init_game_globals();
 
 void CGamePersistent::OnAppStart()
 {
+	xrr_loading::Phases phases;
 	// load game materials
 	GMLib.Load();
+	phases.done("materials");
 	init_game_globals();
+	phases.done("game_globals");
 	inherited::OnAppStart();
+	phases.done("environment");
 	m_pUI_core = xr_new<ui_core>();
+	phases.done("ui_core");
 	m_pMainMenu = xr_new<CMainMenu>();
+	phases.done("main_menu");
 	m_pWallmarksManager = xr_new<ScriptWallmarksManager>();
 }
 

@@ -6,6 +6,7 @@
 // AlexMX - Alexander Maksimchuk
 //-----------------------------------------------------------------------------
 #include "stdafx.h"
+#include "xrRazom/server/xrr_loading.h"
 #include "HiddenWindow.h"
 #include "igame_level.h"
 #include "igame_persistent.h"
@@ -1229,7 +1230,7 @@ int APIENTRY WinMain_impl(HINSTANCE hInstance,
 #endif
 		//. InitInput ( );
 		Engine.External.Initialize();
-		Console->Execute("stat_memory_async");
+		if (!xrr_loading::enabled()) Console->Execute("stat_memory_async");
 
 		Startup();
 		Core._destroy();
@@ -1609,6 +1610,7 @@ PROTECT_API void CApplication::LoadDraw()
 
 	if (g_appLoaded) return;
 	Device.dwFrame += 1;
+	if (xrr_loading::skip_visuals() && !Device.dwPrecacheFrame) return;
 
 
 	if (!Device.Begin()) return;

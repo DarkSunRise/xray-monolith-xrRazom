@@ -23,6 +23,7 @@ bool xrr_session_active();          // xrRazom: defined in xrGame, declared in b
 #include "render.h"
 #include "renderdoc_integration.h"
 #include "xrRazom/core/xrr_server_mode.h"
+#include "xrRazom/server/xrr_loading.h"
 #include "xrRazom/core/xrr_bench_phases.h"
 #include "xrr_server_frame.h"
 #include <chrono>
@@ -145,6 +146,7 @@ void CRenderDevice::End(void)
 
 		if (!dwPrecacheFrame)
 		{
+			xrr_loading::precache().done("precache");
 #ifdef INGAME_EDITOR
             load_finished = true;
 #endif // #ifdef INGAME_EDITOR
@@ -197,6 +199,7 @@ void CRenderDevice::PreCache(u32 amount, bool b_draw_loadscreen, bool b_wait_use
 #endif
 
 	dwPrecacheFrame = dwPrecacheTotal = amount;
+	if (amount) xrr_loading::precache().reset();
 	if (amount && !precache_light && g_pGameLevel && g_loading_events.empty())
 	{
 		precache_light = ::Render->light_create();
@@ -578,7 +581,8 @@ void CRenderDevice::on_idle()
 	if (record)
 		frame_record.cap[0] = CPU::QPC();
 #ifdef ECO_RENDER // ECO_RENDER START
-	if (!simulate_only && (Device.Paused() || IsMainMenuActive() || ps_framelimiter))
+	if (!simulate_only && !xrr_loading::uncapped_precache(dwPrecacheFrame) &&
+		(Device.Paused() || IsMainMenuActive() || ps_framelimiter))
 	{
 		PROF_EVENT("Eco Render", PROF_CAT(Wait));
 
