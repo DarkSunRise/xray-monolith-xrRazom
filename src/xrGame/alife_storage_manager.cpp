@@ -31,6 +31,8 @@
 #endif
 //-Alundaio
 
+#include "xrRazom/server/xrr_checkpoint.h"
+
 extern XRCORE_API string_path g_bug_report_file;
 
 using namespace ALife;
@@ -42,11 +44,13 @@ extern string_path g_last_saved_game;
 
 CALifeStorageManager::~CALifeStorageManager()
 {
+	xrr_checkpoint::poll(true);
 	*g_last_saved_game = 0;
 }
 
 void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 {
+	xrr_checkpoint::poll(true);
 	PROF_EVENT(PROF_CAT(IO));
 	LPCSTR game_saves_path = FS.get_path("$game_saves$")->m_Path;
 
@@ -85,12 +89,15 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 	u32 dest_count;
 	void* dest_data;
 	{
-		CMemoryWriter stream;
+		auto checkpoint = xrr_checkpoint::prepare(save_name, update_name);
+		CMemoryWriter local;
+		CMemoryWriter& stream = checkpoint ? checkpoint->source : local;
 		header().save(stream);
 		time_manager().save(stream);
 		spawns().save(stream);
-		objects().save(stream);
+		xrr_checkpoint::write_objects(objects(), stream);
 		registry().save(stream);
+		if (checkpoint) return xrr_checkpoint::queue(save_name, std::move(checkpoint));
 
 		source_count = stream.tell();
 		void* source_data = stream.pointer();

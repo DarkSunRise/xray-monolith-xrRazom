@@ -20,8 +20,28 @@
 #include "Level.h"
 #include "ai_space.h"
 #include "script_engine.h"
+#include "xrr_checkpoint.h"
+#include <luabind/detail/class_rep.hpp>
+#include <luabind/detail/object_rep.hpp>
 #include <unordered_map>
 #include <unordered_set>
+
+bool xrr_checkpoint::selects_default(const luabind::wrap_base& self, const char* method)
+{
+    const auto& ref = luabind::detail::wrap_access::ref(self);
+    auto* L = ref.state();
+    ref.get(L);
+    auto* obj = static_cast<luabind::detail::object_rep*>(lua_touserdata(L, -1));
+    if (!obj) { lua_pop(L, 1); return false; }
+    // luabind installs function_dispatcher for native methods. Its member
+    // selection always resolves such a closure to the static implementation.
+    // Lua overrides and all other C functions still use the original wrapper.
+    obj->crep()->get_table(L);
+    lua_getfield(L, -1, method);
+    const bool native = lua_tocfunction(L, -1) == luabind::detail::class_rep::function_dispatcher;
+    lua_pop(L, 3);
+    return native;
+}
 
 // Network dispatch remains on the frame pump while the simulation timer is paused.
 // Only Lua requests idle, after the last disconnect checkpoint is complete.
@@ -147,6 +167,7 @@ void xrr_server_idle()
 
 void xrr_server_poll_idle(const XrrNetManager& mgr)
 {
+    xrr_checkpoint::poll();
     if (!server_idle) return;
     if (!Device.Paused() || mgr.has_active_peers())
     {

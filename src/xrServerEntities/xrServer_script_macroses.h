@@ -15,6 +15,9 @@
 #include "luabind/error.hpp"
 #ifdef XRGAME_EXPORTS
 #include "alife_smart_terrain_task.h"
+#include "xrRazom/server/xrr_checkpoint_dispatch.h"
+#else
+#define XRR_CHECKPOINT_CAN_SAVE() DEFINE_LUA_WRAPPER_CONST_METHOD_0(can_save, bool)
 #endif //#ifdef XRGAME_EXPORTS
 
 //#define USE_WRITER_READER
@@ -49,7 +52,7 @@ class CALifeSmartTerrainTask;
 #else // #ifndef XRGAME_EXPORTS
 #	define INHERIT_ABSTRACT \
 		INHERIT_PURE\
-		DEFINE_LUA_WRAPPER_METHOD_R2P1_V1	(STATE_Write,	NET_Packet)\
+		XRR_CHECKPOINT_STATE_WRITE()\
 		DEFINE_LUA_WRAPPER_METHOD_R2P1_V2	(STATE_Read,	NET_Packet,	u16)\
 		DEFINE_LUA_WRAPPER_METHOD_0			(init,			CSE_Abstract*)
 #endif // #ifndef XRGAME_EXPORTS
@@ -57,7 +60,7 @@ class CALifeSmartTerrainTask;
 #define INHERIT_ALIFE \
 	INHERIT_ABSTRACT\
 	DEFINE_LUA_WRAPPER_CONST_METHOD_0	(used_ai_locations,		bool)\
-	DEFINE_LUA_WRAPPER_CONST_METHOD_0	(can_save,				bool)\
+	XRR_CHECKPOINT_CAN_SAVE()\
 	DEFINE_LUA_WRAPPER_CONST_METHOD_0	(can_switch_online,		bool)\
 	DEFINE_LUA_WRAPPER_CONST_METHOD_0	(can_switch_offline,	bool)\
 	DEFINE_LUA_WRAPPER_CONST_METHOD_0	(interactive,			bool)

@@ -156,7 +156,9 @@ end
 local function tick()
     if not initialized or quitting or not db.actor then return end
     local now = time_continual()
-    if now < poll_at then return end
+    -- Compression can finish between two command polls. Check the existing
+    -- file/roster barrier on the next tick without accepting a second save.
+    if now < poll_at and not (quick_commands and pending) then return end
     -- A crossing needs several serial acknowledgements. Keep world work
     -- at its old cadence while the coordinator and the map exchange them.
     poll_at = now + (quick_commands and 50 or 250)

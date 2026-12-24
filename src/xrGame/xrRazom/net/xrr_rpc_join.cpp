@@ -963,6 +963,8 @@ static void fire_peer_new_character(XrrHost& host, lua_State* L, u64 netid)
     if (!xrr_lua_call_safe(L, "xrr_host_on_peer_new_character", 1))
         Msg("![xrRazom] xrr_host_on_peer_new_character missing/failed for '%s'", nick.c_str());
 
+    // Online maps only recover the coordinator's s3_world checkpoint.
+    if (xrr_server_online()) return;
     // A later joiner in the window moves the save back, so one save covers both.
     s_join_autosave->pending = true;
     s_join_autosave->due_ms  = Device.dwTimeGlobal + XRR_JOIN_AUTOSAVE_DELAY_MS;
