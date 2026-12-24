@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "fs_internal.h"
+#include "../xrGame/xrRazom/server/xrr_mapped_readers.h"
 
 #pragma warning(disable:4995)
 #include <io.h>
@@ -597,10 +598,11 @@ CVirtualFileReader::CVirtualFileReader(const char* cFileName)
 	R_ASSERT3(Size, cFileName, Debug.error2string(GetLastError()));
 
 	hSrcMap = CreateFileMapping(hSrcFile, 0, PAGE_READONLY, 0, 0, 0);
-	R_ASSERT3(hSrcMap != INVALID_HANDLE_VALUE, cFileName, Debug.error2string(GetLastError()));
+	R_ASSERT3(hSrcMap != nullptr, cFileName, Debug.error2string(GetLastError()));
 
 	data = (char*)MapViewOfFile(hSrcMap, FILE_MAP_READ, 0, 0, 0);
 	R_ASSERT3(data, cFileName, Debug.error2string(GetLastError()));
+	xrr_simulation::mapped_reader_ready(hSrcFile, hSrcMap);
 
 #ifdef FS_DEBUG
     register_file_mapping(data, Size, cFileName);
@@ -614,6 +616,6 @@ CVirtualFileReader::~CVirtualFileReader()
 #endif // DEBUG
 
 	UnmapViewOfFile((void*)data);
-	CloseHandle(hSrcMap);
-	CloseHandle(hSrcFile);
+	if (hSrcMap) CloseHandle(hSrcMap);
+	if (hSrcFile) CloseHandle(hSrcFile);
 }
