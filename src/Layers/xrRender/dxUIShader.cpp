@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "dxUIShader.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 
 xr_unordered_flat_map<xr_string, ref_shader> g_UIShadersCache;
 
@@ -28,6 +29,7 @@ void dxUIShader::Copy(IUIShader& _in)
 
 void dxUIShader::create(LPCSTR sh, LPCSTR tex, bool no_cache)
 {
+    if (xrr_simulation::skip_ui_draw()) return;
     if (no_cache)
     {
         hShader.create(sh, tex);

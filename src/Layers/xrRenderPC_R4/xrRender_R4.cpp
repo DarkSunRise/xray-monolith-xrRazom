@@ -3,6 +3,7 @@
 #include "stdafx.h"
 #include "../xrRender/dxRenderFactory.h"
 #include "../xrRender/dxUIRender.h"
+#include "../../xrGame/xrRazom/server/xrr_null_ui.h"
 #include "../xrRender/dxDebugRender.h"
 
 //#pragma comment(lib,"xrEngine.lib")
@@ -19,7 +20,7 @@ BOOL DllMainXrRenderR4(HANDLE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 		::RenderFactory = &RenderFactoryImpl;
 		::DU = &DUImpl;
 		//::vid_mode_token			= inited by HW;
-		UIRender = &UIRenderImpl;
+		UIRender = xrr_simulation::ui_backend(&UIRenderImpl);
 		DRender	= &DebugRenderImpl;
 		xrRender_initconsole();
 		break ;

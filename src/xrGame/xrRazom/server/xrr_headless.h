@@ -28,6 +28,7 @@ inline bool skip_texture_descriptions() { return stage() >= 1; }
 inline bool skip_scene() { return stage() >= 2; }
 inline bool windowless() { return stage() >= 3; }
 inline bool sound_events_only() { return stage() >= 4; }
+inline bool skip_ui_draw() { return stage() >= 5; }
 
 inline void heard_sound()
 {

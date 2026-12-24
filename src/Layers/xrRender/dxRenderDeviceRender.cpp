@@ -274,7 +274,7 @@ void dxRenderDeviceRender::OnDeviceCreate(LPCSTR shName)
 	if (xrr_simulation::skip_scene())
 	{
 		::Render->create();
-		Device.Statistic->OnDeviceCreate();
+		if (!xrr_simulation::skip_ui_draw()) Device.Statistic->OnDeviceCreate();
 		return;
 	}
 	m_Gamma.Update();

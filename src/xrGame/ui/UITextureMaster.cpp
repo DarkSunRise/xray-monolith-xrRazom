@@ -12,6 +12,7 @@
 #include "UIStaticItem.h"
 #include "uiabstract.h"
 #include "xrUIXmlParser.h"
+#include "../xrRazom/server/xrr_ui_metadata.h"
 #include "../Include/xrRender/UIShader.h"
 #include <iostream>
 
@@ -33,6 +34,7 @@ void CUITextureMaster::ParseShTexInfo(LPCSTR xml_file)
 {
 	CUIXml xml;
 	xml.Load(CONFIG_PATH, "ui\\textures_descr", xml_file);
+	if (xrr_simulation::load_icons(xml, m_textures)) return;
 
 	int files_num = xml.GetNodesNum("", 0, "file");
 
@@ -83,6 +85,11 @@ void CUITextureMaster::InitTexture(const shared_str& texture_name, const shared_
                                    Frect& out_rect)
 {
 	xr_map<shared_str, TEX_INFO>::iterator it = m_textures.find(texture_name);
+	if (xrr_simulation::skip_ui_draw())
+	{
+		if (it != m_textures.end()) out_rect = it->second.rect;
+		return;
+	}
 	if (it != m_textures.end())
 	{
 		sh_pair p = {it->second.file, shader_name};
@@ -100,6 +107,16 @@ void CUITextureMaster::InitTexture(const shared_str& texture_name, const shared_
 void CUITextureMaster::InitTexture(const shared_str& texture_name, CUIStaticItem* tc, const shared_str& shader_name)
 {
 	xr_map<shared_str, TEX_INFO>::iterator it = m_textures.find(texture_name);
+	if (xrr_simulation::skip_ui_draw())
+	{
+		if (it != m_textures.end())
+		{
+			const auto& rect = it->second.rect;
+			tc->SetTextureRect(rect);
+			tc->SetSize(Fvector2().set(rect.width(), rect.height()));
+		}
+		return;
+	}
 	if (it != m_textures.end())
 	{
 		sh_pair p = {it->second.file, shader_name};

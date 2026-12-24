@@ -19,7 +19,7 @@ void CRenderDevice::_Destroy(BOOL bKeepTextures)
 
 	// before destroy
 	b_is_Ready = FALSE;
-	Statistic->OnDeviceDestroy();
+	if (!xrr_simulation::skip_ui_draw()) Statistic->OnDeviceDestroy();
 	if (!xrr_simulation::windowless()) m_imgui.OnDeviceDestroy();
 	::Render->destroy();
 	m_pRender->OnDeviceDestroy(bKeepTextures);

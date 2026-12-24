@@ -2,6 +2,7 @@
 #include "../xrEngine/HiddenWindow.h"
 #include "xrRazom/core/xrr_server_mode.h"
 #include "xrRazom/server/xrr_loading.h"
+#include "xrRazom/server/xrr_headless.h"
 #include "MainMenu.h"
 #include "UI/UIDialogWnd.h"
 #include "ui/UIMessageBoxEx.h"
@@ -83,8 +84,11 @@ CMainMenu::CMainMenu()
 	m_screenshotFrame = u32(-1);
 	g_pGamePersistent->m_pMainMenu = this;
 	if (Device.b_is_Ready) OnDeviceCreate();
+	xrr_loading::Phases menu;
 	ReadTextureInfo();
+	menu.done("ui_icons");
 	CUIXmlInit::InitColorDefs();
+	menu.done("ui_colors");
 	g_btnHint = NULL;
 	g_statHint = NULL;
 	m_deactivated_frame = 0;
@@ -600,6 +604,7 @@ void CMainMenu::OnDeviceCreate()
 
 void CMainMenu::Screenshot(IRender_interface::ScreenshotMode mode, LPCSTR name)
 {
+	if (xrr_simulation::skip_scene()) return;
 	if (xrr_server_mode() && mode == IRender_interface::SM_FOR_GAMESAVE)
 		return;
 	if (mode != IRender_interface::SM_FOR_GAMESAVE)

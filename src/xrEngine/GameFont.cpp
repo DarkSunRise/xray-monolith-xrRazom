@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrRazom/server/xrr_headless.h"
 #pragma hdrstop
 
 #include "GameFont.h"
@@ -161,7 +162,7 @@ ENGINE_API LPCSTR GetFontTextureName(LPCSTR section)
 
 CGameFont::CGameFont(LPCSTR section, u32 flags)
 {
-	pFontRender = RenderFactory->CreateFontRender();
+	pFontRender = xrr_simulation::skip_ui_draw() ? nullptr : RenderFactory->CreateFontRender();
 	fCurrentHeight = 0.0f;
 	fXStep = 0.0f;
 	fYStep = 0.0f;
@@ -182,7 +183,7 @@ CGameFont::CGameFont(LPCSTR section, u32 flags)
 
 CGameFont::CGameFont(LPCSTR shader, LPCSTR texture, u32 flags)
 {
-	pFontRender = RenderFactory->CreateFontRender();
+	pFontRender = xrr_simulation::skip_ui_draw() ? nullptr : RenderFactory->CreateFontRender();
 	fCurrentHeight = 0.0f;
 	fXStep = 0.0f;
 	fYStep = 0.0f;
@@ -204,7 +205,7 @@ void CGameFont::Initialize(LPCSTR cShader, LPCSTR cTextureName)
 	eCurrentAlignment = alLeft;
 	vInterval.set(1.f, 1.f);
 
-	strings.reserve(128);
+	if (pFontRender) strings.reserve(128);
 
 	// check ini exist
 	string_path fn, buf;
@@ -308,7 +309,7 @@ void CGameFont::Initialize(LPCSTR cShader, LPCSTR cTextureName)
 	CInifile::Destroy(ini);
 
 	// Shading
-	pFontRender->Initialize(cShader, cTexture);
+	if (pFontRender) pFontRender->Initialize(cShader, cTexture);
 }
 
 CGameFont::~CGameFont()
@@ -317,7 +318,7 @@ CGameFont::~CGameFont()
 		xr_free(TCMap);
 
 	// Shading
-	RenderFactory->DestroyFontRender(pFontRender);
+	if (pFontRender) RenderFactory->DestroyFontRender(pFontRender);
 }
 
 #define DI2PX(x) float(iFloor((x+1)*float(::Render->getTarget()->get_width())*0.5f))
@@ -342,7 +343,7 @@ u32 CGameFont::smart_strlen(const char* S)
 void CGameFont::OnRender()
 {
 	PROF_EVENT("Render Font", PROF_CAT(UI));
-	pFontRender->OnRender(*this);
+	if (pFontRender) pFontRender->OnRender(*this);
 	strings.clear_not_free();
 }
 
@@ -414,6 +415,11 @@ void CGameFont::MasterOut(
 {
 	if (bCheckDevice && (!RDEVICE.b_is_Active))
 		return;
+	if (!pFontRender)
+	{
+		if (bUseSkip) OutSkip(_skip);
+		return;
+	}
 
 	String rs;
 

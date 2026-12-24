@@ -14,6 +14,7 @@
 #include "dxRenderDeviceRender.h"
 #if defined(USE_DX11)
 #include "../../xrGame/xrRazom/server/xrr_null_renderer.h"
+#include "../../xrGame/xrRazom/server/xrr_null_ui.h"
 #endif
 #include "dxObjectSpaceRender.h"
 #endif // _EDITOR
@@ -39,7 +40,20 @@ dxRenderFactory RenderFactoryImpl;
 	xr_delete((dx##Class*&)pObject); \
 }
 #ifndef _EDITOR
+#if defined(USE_DX11)
+IUISequenceVideoItem* dxRenderFactory::CreateUISequenceVideoItem()
+{
+	if (UIRender && xrr_simulation::skip_ui_draw()) return xr_new<xrr_simulation::NullVideo>();
+	return xr_new<dxUISequenceVideoItem>();
+}
+
+void dxRenderFactory::DestroyUISequenceVideoItem(IUISequenceVideoItem* video)
+{
+	xr_delete(video);
+}
+#else
 RENDER_FACTORY_IMPLEMENT(UISequenceVideoItem)
+#endif
 RENDER_FACTORY_IMPLEMENT(UIShader)
 RENDER_FACTORY_IMPLEMENT(StatGraphRender)
 RENDER_FACTORY_IMPLEMENT(ConsoleRender)

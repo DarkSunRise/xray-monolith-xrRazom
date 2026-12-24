@@ -1561,11 +1561,13 @@ void CApplication::LoadBegin()
 		//-AVO
 
 #ifndef DEDICATED_SERVER
-		_InitializeFont(pFontSystem, "ui_font_letterica18_russian", 0);
-
-		m_pRender->LoadBegin();
-		if (psLoadingScreenEarly)
-			m_pRender->setLevelLogo(m_loading_logo);
+		if (!xrr_simulation::skip_ui_draw())
+		{
+			_InitializeFont(pFontSystem, "ui_font_letterica18_russian", 0);
+			m_pRender->LoadBegin();
+			if (psLoadingScreenEarly)
+				m_pRender->setLevelLogo(m_loading_logo);
+		}
 #endif
 		phase_timer.Start();
 		load_stage = 0;
@@ -1731,6 +1733,7 @@ void gen_logo_name(string_path& dest, LPCSTR level_name, int num)
 
 void CApplication::LoadScreenSetLevelLogo(LPCSTR level_name)
 {
+	if (xrr_simulation::skip_ui_draw()) return;
 	if (!psLoadingScreenEarly)
 	{
 		m_loading_logo_level[0] = 0;
@@ -1809,6 +1812,7 @@ void CApplication::Level_Set(u32 L)
 
 	// Keep the early image through level activation; the legacy selection above
 	// preserves RNG ordering and supports level-local artwork once $level$ changes.
+	if (xrr_simulation::skip_ui_draw()) return;
 	if (psLoadingScreenEarly)
 	{
 		LPCSTR logo = path;

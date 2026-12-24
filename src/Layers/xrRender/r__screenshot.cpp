@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../../xrGame/xrRazom/server/xrr_headless.h"
 //#include "../../xrEngine/xr_effgamma.h"
 #include "xr_effgamma.h"
 #include "dxRenderDeviceRender.h"
@@ -615,11 +616,13 @@ _end_:
 
 void CRender::Screenshot(ScreenshotMode mode, LPCSTR name)
 {
+	if (xrr_simulation::skip_scene()) return;
 	ScreenshotImpl(mode, name, NULL);
 }
 
 void CRender::Screenshot(ScreenshotMode mode, CMemoryWriter& memory_writer)
 {
+	if (xrr_simulation::skip_scene()) return;
 	if (mode != SM_FOR_MPSENDING)
 	{
 		Log("~ Not implemented screenshot mode...");
@@ -630,6 +633,7 @@ void CRender::Screenshot(ScreenshotMode mode, CMemoryWriter& memory_writer)
 
 void CRender::ScreenshotAsyncBegin()
 {
+	if (xrr_simulation::skip_scene()) return;
 	VERIFY(!m_bMakeAsyncSS);
 	m_bMakeAsyncSS = true;
 }
@@ -638,6 +642,7 @@ void CRender::ScreenshotAsyncBegin()
 
 void CRender::ScreenshotAsyncEnd(CMemoryWriter& memory_writer)
 {
+	if (xrr_simulation::skip_scene()) return;
 	VERIFY(!m_bMakeAsyncSS);
 
 	//	Don't own. No need to release.
@@ -771,6 +776,7 @@ void DoAsyncScreenshot()
 #if defined(USE_DX10) || defined(USE_DX11)
 void CRender::TakeScreenshot(LPCSTR path, Fvector2 dimensions, DxEncoding encoding)
 {
+	if (xrr_simulation::skip_scene()) return;
 #ifndef USE_DX11
 	// demonized: Disable screenshots if HDR is enabled
 	if (ps_r4_hdr10_on) {
