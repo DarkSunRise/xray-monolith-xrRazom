@@ -1,0 +1,196 @@
+{
+  "players": 56,
+  "walking": true,
+  "full_clients": 4,
+  "total": 60,
+  "joined_in_seconds": 51,
+  "held_seconds": 120,
+  "measured_seconds": 120.0,
+  "activities": {
+    "fight": [
+      6.54
+    ],
+    "rounds_spent": 6,
+    "trade": [
+      8.159,
+      8.133,
+      8.136,
+      7.982,
+      8.131,
+      8.083,
+      7.976,
+      8.034,
+      8.034
+    ],
+    "delivery": [
+      13.563
+    ],
+    "round_trip": [
+      19.07,
+      21.834,
+      18.819,
+      19.323
+    ]
+  },
+  "maps": {
+    "l01_escape": {
+      "players": 14,
+      "passed": true,
+      "ticks_per_second": 39.7,
+      "slowest_10_s": 39.3,
+      "intervals_ge_100_ms": 6,
+      "slow_intervals_overlapping_saves": 3,
+      "save_peak_interval_ms": {
+        "n": 14,
+        "median": 89.16,
+        "p95": 147.625,
+        "p99": 147.625,
+        "max": 147.625
+      },
+      "interval_ms": {
+        "n": 4759,
+        "median": 25.052,
+        "p95": 25.349,
+        "p99": 37.483,
+        "max": 172.675
+      },
+      "work_ms": {
+        "n": 4759,
+        "median": 9.802,
+        "p95": 16.581,
+        "p99": 37.481,
+        "max": 172.673
+      },
+      "cores": 0.62,
+      "private_gib": 1.2,
+      "private_gib_every_5_min": [
+        1.17
+      ],
+      "max_join_seconds": 2,
+      "max_ping_ms": 0.0,
+      "kib_per_second_to_each": 13.9,
+      "npc_updates_per_second_each": 112.2
+    },
+    "l05_bar": {
+      "players": 14,
+      "passed": true,
+      "ticks_per_second": 39.7,
+      "slowest_10_s": 39.4,
+      "intervals_ge_100_ms": 5,
+      "slow_intervals_overlapping_saves": 3,
+      "save_peak_interval_ms": {
+        "n": 14,
+        "median": 79.774,
+        "p95": 153.23,
+        "p99": 153.23,
+        "max": 153.23
+      },
+      "interval_ms": {
+        "n": 4764,
+        "median": 25.047,
+        "p95": 25.347,
+        "p99": 39.867,
+        "max": 153.23
+      },
+      "work_ms": {
+        "n": 4764,
+        "median": 9.744,
+        "p95": 14.875,
+        "p99": 39.865,
+        "max": 153.225
+      },
+      "cores": 0.7,
+      "private_gib": 1.1,
+      "private_gib_every_5_min": [
+        1.08
+      ],
+      "max_join_seconds": 29,
+      "max_ping_ms": 0.0,
+      "kib_per_second_to_each": 12.6,
+      "npc_updates_per_second_each": 120.0
+    },
+    "l03_agroprom": {
+      "players": 14,
+      "passed": true,
+      "ticks_per_second": 40.0,
+      "slowest_10_s": 39.8,
+      "intervals_ge_100_ms": 0,
+      "slow_intervals_overlapping_saves": 0,
+      "save_peak_interval_ms": {
+        "n": 2,
+        "median": 88.728,
+        "p95": 90.541,
+        "p99": 90.541,
+        "max": 90.541
+      },
+      "interval_ms": {
+        "n": 4758,
+        "median": 25.049,
+        "p95": 25.347,
+        "p99": 26.082,
+        "max": 90.541
+      },
+      "work_ms": {
+        "n": 4758,
+        "median": 10.052,
+        "p95": 15.664,
+        "p99": 23.832,
+        "max": 90.54
+      },
+      "cores": 0.71,
+      "private_gib": 1.1,
+      "private_gib_every_5_min": [
+        1.13
+      ],
+      "max_join_seconds": 44,
+      "max_ping_ms": 0.0,
+      "kib_per_second_to_each": 12.8,
+      "npc_updates_per_second_each": 151.3
+    },
+    "l07_military": {
+      "players": 14,
+      "passed": true,
+      "ticks_per_second": 40.0,
+      "slowest_10_s": 39.8,
+      "intervals_ge_100_ms": 0,
+      "slow_intervals_overlapping_saves": 0,
+      "save_peak_interval_ms": {
+        "n": 2,
+        "median": 94.708,
+        "p95": 98.405,
+        "p99": 98.405,
+        "max": 98.405
+      },
+      "interval_ms": {
+        "n": 4762,
+        "median": 25.05,
+        "p95": 25.36,
+        "p99": 26.85,
+        "max": 98.405
+      },
+      "work_ms": {
+        "n": 4762,
+        "median": 11.434,
+        "p95": 17.677,
+        "p99": 26.849,
+        "max": 98.403
+      },
+      "cores": 0.81,
+      "private_gib": 1.1,
+      "private_gib_every_5_min": [
+        1.14
+      ],
+      "max_join_seconds": 38,
+      "max_ping_ms": 0.0,
+      "kib_per_second_to_each": 15.7,
+      "npc_updates_per_second_each": 210.5
+    }
+  },
+  "save_peak_interval_ms": {
+    "n": 32,
+    "median": 87.564,
+    "p95": 147.625,
+    "p99": 153.23,
+    "max": 153.23
+  }
+}

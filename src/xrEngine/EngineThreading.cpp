@@ -13,6 +13,7 @@
 #include "xrRazom/bridge/xrr_bridge_session.h"  // xrRazom
 #include "xrRazom/core/xrr_capacity.h"
 #include "xrRazom/core/xrr_bench_phases.h"
+#include "xrRazom/server/xrr_headless.h"
 #include <unordered_set>
 
 // xrRazom: must cover the peer crow wedge (XRR_PEER_CROW_*): a crowed NPC without bones
@@ -156,7 +157,8 @@ static void xrr_add_peer_bone_spatials(xr_vector<SpatialSnapshot>& spatialsSnaps
 						continue;
 				}
 
-				spatial->spatial_updatesector();
+				if (!xrr_simulation::skip_scene())
+					spatial->spatial_updatesector();
 
 				if
 				(
@@ -224,7 +226,8 @@ void XRay::Engine::CalculateBonesThread()
 					continue;
 			}
 				
-			spatial->spatial_updatesector();
+			if (!xrr_simulation::skip_scene())
+				spatial->spatial_updatesector();
 
             if
             (

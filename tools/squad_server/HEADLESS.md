@@ -533,14 +533,17 @@ Use only the stopped, prepared loopback QA world. Close the other game tests fir
 |---|---:|---:|---:|---:|---:|---:|
 | [Before headless work, 2 min](load/results/hybrid-save.json) | 2.10–2.20 | 0.62–0.79 | 39.8–40.0 | 11 / 7 | 79.3 / 125.5 | 9 / 4 |
 | [NullRenderer, 2 min](load/results/hybrid-headless.json) | 1.10–1.20 | 0.94–1.07 | 39.7–40.0 | 13 / 8 | 85.1 / 136.7 | 10 / 4 |
+| [Skip sector lookup without a scene, 2 min](load/results/hybrid-sectors.json) | 1.10–1.20 | 0.62–0.81 | 39.7–40.0 | 11 / 6 | 87.6 / 147.6 | 9 / 4 |
 
-The final network clients joined in 55 s. The full players completed a fight, ten purchase and resale cycles, a delivery and four round trips between Cordon and Bar. All four map checks passed. This exercises the full game on four clients. It leaves sustained performance with 60 independent game clients and networking over the public internet untested.
+The network clients in the first NullRenderer run joined in 55 s. The full players completed a fight, ten purchase and resale cycles, a delivery and four round trips between Cordon and Bar. All four map checks passed. This exercises the full game on four clients. It leaves sustained performance with 60 independent game clients and networking over the public internet untested.
 
 The [checkpoint timing](ONLINE.md) is the longest interval between simulation ticks during each confirmed save. There were 32 saves in each run. The new build used less private memory. It also recorded higher CPU usage and longer tick intervals during saves in this comparison. Host activity, game state and the number of actions varied. These runs cannot establish the cause. The overlap count alone cannot show whether saving caused a particular pause.
 
 ### Sector lookup during simulation
 
-The stage 2 [level loader](../../src/Layers/xrRenderPC_R4/r4_loader.cpp) keeps the lights and skips the render sectors. Both [skeleton scans](../../src/xrEngine/EngineThreading.cpp) still call `spatial_updatesector()` before checking for kinematics. A missing sector makes [ISpatial](../../src/xrCDB/ISpatial.cpp) try again even when an object stays still. [Detection](../../src/Layers/xrRender/r__sector_detect.cpp) casts down and then up against the level. With an empty sector table the lookup always fails.
+The branch now skips both lookups only when `skip_scene()` is true. The same Windows executable ran on all four maps and all four full clients. The other 56 peers ran the CMake build of S3Load and joined in 51 seconds. Mean CPU across maps fell from 0.985 to 0.710 cores (28%). Tick rate and private commit held steady. Save p95 increased by 10.9 ms over the earlier NullRenderer run. The guard saves CPU between checkpoints and leaves serialization unchanged.
+
+The stage 2 [level loader](../../src/Layers/xrRenderPC_R4/r4_loader.cpp) keeps the lights and skips the render sectors. Before the fix, both [skeleton scans](../../src/xrEngine/EngineThreading.cpp) called `spatial_updatesector()` before checking for kinematics. A missing sector makes [ISpatial](../../src/xrCDB/ISpatial.cpp) try again even when an object stays still. [Detection](../../src/Layers/xrRender/r__sector_detect.cpp) casts down and then up against the level. With an empty sector table the lookup always fails.
 
 A temporary server build on the same hybrid workload alternated every 7.5 s between the original scans and skipping only those two calls when `skip_scene()` was true. All four full clients kept the standard game binary. Bone calculations, object selection and collision data stayed enabled. Complete windows inside the 120 s hold gave the following process CPU times in cores.
 
@@ -553,7 +556,7 @@ A temporary server build on the same hybrid workload alternated every 7.5 s betw
 
 CPU was lower with the lookup disabled in all 55 adjacent comparisons within maps. Dividing total process CPU time by total elapsed map time gave 0.956 and 0.707 cores across 29 and 30 windows respectively. The skeleton task averaged 8.55 and 2.29 ms per tick in the interior profile samples. These timings overlap other work.
 
-A second 120 s run kept the lookup disabled throughout. All four maps passed at 39.8–40.0 ticks/s, 0.64–0.81 cores and 1.1–1.2 GiB private per map. The four full clients completed a fight, ten trades, one delivery and four round trips. Both diagnostic runs used 56 additional network clients. The original executables were restored. The branch still runs the original scans.
+A second 120 s run kept the lookup disabled throughout. All four maps passed at 39.8–40.0 ticks/s, 0.64–0.81 cores and 1.1–1.2 GiB private per map. The four full clients completed a fight, ten trades, one delivery and four round trips. Both diagnostic runs used 56 additional network clients. The original executables were restored after the diagnostic.
 
 | 32 confirmed saves per run | Peak tick median / p95, ms | Median object serialization, ms | Intervals ≥ 100 ms / during saves |
 |---|---:|---:|---:|
