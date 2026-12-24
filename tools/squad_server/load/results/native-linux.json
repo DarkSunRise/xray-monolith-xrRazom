@@ -1,0 +1,367 @@
+{
+  "native": {
+    "bar_cgroup": {
+      "anon_mib": 2948.88,
+      "current_mib": 4430.73,
+      "file_mib": 1431.45,
+      "max_events": 0,
+      "max_mib": 12288.0,
+      "oom_events": 0,
+      "oom_kill_events": 0,
+      "peak_mib": 4430.73,
+      "pgmajfault": 10616,
+      "shmem_mib": 103.38,
+      "swap_current_mib": 0.0,
+      "swap_max_mib": 12288.0,
+      "swap_peak_mib": 0.0,
+      "workingset_refault_file": 0
+    },
+    "bar_optional_modules": {
+      "bar": [],
+      "peer1": [],
+      "server": []
+    },
+    "bar_processes": {
+      "bar": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1168.6,
+        "private_resident_mib": 1158.63,
+        "pss_mib": 1162.36,
+        "rss_mib": 1168.6,
+        "threads": 29
+      },
+      "peer1": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1139.09,
+        "private_resident_mib": 1048.59,
+        "pss_mib": 1052.4,
+        "rss_mib": 1058.09,
+        "threads": 29
+      },
+      "server": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1261.61,
+        "private_resident_mib": 1251.62,
+        "pss_mib": 1255.41,
+        "rss_mib": 1261.61,
+        "threads": 29
+      }
+    },
+    "bar_request_to_answer_s": 11.711,
+    "bar_start_s": 14.225,
+    "cgroup": {
+      "anon_mib": 2013.38,
+      "current_mib": 3124.95,
+      "file_mib": 1066.75,
+      "max_events": 0,
+      "max_mib": 12288.0,
+      "oom_events": 0,
+      "oom_kill_events": 0,
+      "peak_mib": 3124.96,
+      "pgmajfault": 7325,
+      "shmem_mib": 103.19,
+      "swap_current_mib": 0.0,
+      "swap_max_mib": 12288.0,
+      "swap_peak_mib": 0.0,
+      "workingset_refault_file": 0
+    },
+    "clean_exit": true,
+    "client": "linux-x86_64",
+    "client_restart_s": 13.834,
+    "client_start_s": 13.232,
+    "display": false,
+    "engine": "linux-x86_64",
+    "inventory": true,
+    "native_network_peers": 2,
+    "ode_lcp_messages": 1,
+    "optional_modules": {
+      "peer1": [],
+      "server": []
+    },
+    "postgres_owner_checked": true,
+    "postgres_reconciled": true,
+    "processes": {
+      "peer1": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1115.47,
+        "private_resident_mib": 1106.72,
+        "pss_mib": 1111.37,
+        "rss_mib": 1115.47,
+        "threads": 29
+      },
+      "server": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1258.8,
+        "private_resident_mib": 1248.93,
+        "pss_mib": 1253.59,
+        "rss_mib": 1258.8,
+        "threads": 29
+      }
+    },
+    "restarted_cgroup": {
+      "anon_mib": 2001.47,
+      "current_mib": 3118.36,
+      "file_mib": 1072.1,
+      "max_events": 0,
+      "max_mib": 12288.0,
+      "oom_events": 0,
+      "oom_kill_events": 0,
+      "peak_mib": 4539.99,
+      "pgmajfault": 18012,
+      "shmem_mib": 103.82,
+      "swap_current_mib": 0.0,
+      "swap_max_mib": 12288.0,
+      "swap_peak_mib": 0.0,
+      "workingset_refault_file": 0
+    },
+    "restarted_optional_modules": {
+      "peer1": [],
+      "server": []
+    },
+    "restarted_processes": {
+      "peer1": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1125.86,
+        "private_resident_mib": 1116.0,
+        "pss_mib": 1120.58,
+        "rss_mib": 1125.86,
+        "threads": 29
+      },
+      "server": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1238.43,
+        "private_resident_mib": 1228.36,
+        "pss_mib": 1232.96,
+        "rss_mib": 1238.43,
+        "threads": 29
+      }
+    },
+    "restored": true,
+    "return_cgroup": {
+      "anon_mib": 3019.61,
+      "current_mib": 4503.84,
+      "file_mib": 1434.45,
+      "max_events": 0,
+      "max_mib": 12288.0,
+      "oom_events": 0,
+      "oom_kill_events": 0,
+      "peak_mib": 4539.99,
+      "pgmajfault": 10704,
+      "shmem_mib": 103.82,
+      "swap_current_mib": 0.0,
+      "swap_max_mib": 12288.0,
+      "swap_peak_mib": 0.0,
+      "workingset_refault_file": 0
+    },
+    "return_optional_modules": {
+      "bar": [],
+      "peer1": [],
+      "server": []
+    },
+    "return_processes": {
+      "bar": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1176.85,
+        "private_resident_mib": 1166.66,
+        "pss_mib": 1170.39,
+        "rss_mib": 1176.85,
+        "threads": 29
+      },
+      "peer1": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1171.37,
+        "private_resident_mib": 1124.56,
+        "pss_mib": 1128.38,
+        "rss_mib": 1134.67,
+        "threads": 29
+      },
+      "server": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1262.18,
+        "private_resident_mib": 1251.96,
+        "pss_mib": 1255.76,
+        "rss_mib": 1262.18,
+        "threads": 29
+      }
+    },
+    "return_request_to_answer_s": 10.965,
+    "round_trip": true,
+    "save": true,
+    "server_restart_s": 13.134,
+    "server_start_s": 13.237,
+    "stage_mib": 81.95,
+    "stage_s": 9.613
+  },
+  "windows_peer": {
+    "bar_cgroup": {
+      "anon_mib": 2072.95,
+      "current_mib": 3056.04,
+      "file_mib": 943.63,
+      "max_events": 0,
+      "max_mib": 12288.0,
+      "oom_events": 0,
+      "oom_kill_events": 0,
+      "peak_mib": 3056.29,
+      "pgmajfault": 7091,
+      "shmem_mib": 103.11,
+      "swap_current_mib": 0.0,
+      "swap_max_mib": 12288.0,
+      "swap_peak_mib": 0.0,
+      "workingset_refault_file": 0
+    },
+    "bar_optional_modules": {
+      "bar": [],
+      "server": []
+    },
+    "bar_processes": {
+      "bar": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1164.73,
+        "private_resident_mib": 1156.01,
+        "pss_mib": 1160.64,
+        "rss_mib": 1164.73,
+        "threads": 29
+      },
+      "server": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1257.3,
+        "private_resident_mib": 1247.54,
+        "pss_mib": 1252.17,
+        "rss_mib": 1257.3,
+        "threads": 29
+      }
+    },
+    "bar_request_to_answer_s": 14.136,
+    "bar_start_s": 16.676,
+    "cgroup": {
+      "anon_mib": 1091.8,
+      "current_mib": 1783.8,
+      "file_mib": 658.39,
+      "max_events": 0,
+      "max_mib": 12288.0,
+      "oom_events": 0,
+      "oom_kill_events": 0,
+      "peak_mib": 1784.78,
+      "pgmajfault": 3698,
+      "shmem_mib": 102.92,
+      "swap_current_mib": 0.0,
+      "swap_max_mib": 12288.0,
+      "swap_peak_mib": 0.0,
+      "workingset_refault_file": 0
+    },
+    "clean_exit": true,
+    "client": "windows-dx11",
+    "client_restart_s": 24.515,
+    "client_start_s": 24.561,
+    "display": false,
+    "engine": "linux-x86_64",
+    "inventory": true,
+    "ode_lcp_messages": 0,
+    "optional_modules": {
+      "server": []
+    },
+    "postgres_owner_checked": true,
+    "postgres_reconciled": true,
+    "processes": {
+      "server": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1256.92,
+        "private_resident_mib": 1250.95,
+        "pss_mib": 1254.14,
+        "rss_mib": 1256.92,
+        "threads": 29
+      }
+    },
+    "restarted_cgroup": {
+      "anon_mib": 1067.64,
+      "current_mib": 1762.32,
+      "file_mib": 660.65,
+      "max_events": 0,
+      "max_mib": 12288.0,
+      "oom_events": 0,
+      "oom_kill_events": 0,
+      "peak_mib": 3069.03,
+      "pgmajfault": 10776,
+      "shmem_mib": 103.55,
+      "swap_current_mib": 0.0,
+      "swap_max_mib": 12288.0,
+      "swap_peak_mib": 0.0,
+      "workingset_refault_file": 0
+    },
+    "restarted_optional_modules": {
+      "server": []
+    },
+    "restarted_processes": {
+      "server": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1232.5,
+        "private_resident_mib": 1226.24,
+        "pss_mib": 1229.48,
+        "rss_mib": 1232.5,
+        "threads": 29
+      }
+    },
+    "restored": true,
+    "return_cgroup": {
+      "anon_mib": 2082.51,
+      "current_mib": 3064.75,
+      "file_mib": 944.59,
+      "max_events": 0,
+      "max_mib": 12288.0,
+      "oom_events": 0,
+      "oom_kill_events": 0,
+      "peak_mib": 3069.03,
+      "pgmajfault": 7092,
+      "shmem_mib": 103.55,
+      "swap_current_mib": 0.0,
+      "swap_max_mib": 12288.0,
+      "swap_peak_mib": 0.0,
+      "workingset_refault_file": 0
+    },
+    "return_optional_modules": {
+      "bar": [],
+      "server": []
+    },
+    "return_processes": {
+      "bar": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1173.17,
+        "private_resident_mib": 1164.55,
+        "pss_mib": 1169.18,
+        "rss_mib": 1173.17,
+        "threads": 29
+      },
+      "server": {
+        "file_descriptors": 137,
+        "mapped_omf_files": 0,
+        "peak_rss_mib": 1258.61,
+        "private_resident_mib": 1248.81,
+        "pss_mib": 1253.44,
+        "rss_mib": 1258.61,
+        "threads": 29
+      }
+    },
+    "return_request_to_answer_s": 14.244,
+    "round_trip": true,
+    "save": true,
+    "server_restart_s": 12.833,
+    "server_start_s": 13.638,
+    "stage_mib": 81.68,
+    "stage_s": 6.562
+  }
+}
