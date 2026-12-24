@@ -89,3 +89,20 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(report["interval_ms"]["n"], 4)
         self.assertEqual(report["intervals_ge_100_ms"], 3)
         self.assertEqual(report["slow_intervals_overlapping_saves"], 1)
+        self.assertEqual(report["save_peak_interval_ms"], {"n": 0})
+
+    def test_one_peak_per_complete_save(self):
+        lines = ["[12:00:00.000] render world_ticks=100",
+                 "[12:00:00.030] [s3server] saving s3_world",
+                 "[12:00:00.170] [s3bench] samples 25000/9000 120000/25000",
+                 "[12:00:00.190] [s3server] saved s3_world",
+                 "[12:00:00.215] [s3server] saving s3_world",
+                 "[12:00:00.235] [s3server] saved s3_world",
+                 "[12:00:00.250] [s3server] saving s3_world",
+                 "[12:00:00.280] [s3bench] samples 70000/9000 25000/8000 30000/10000",
+                 "[12:00:00.340] [s3server] saved s3_world",
+                 "[12:00:10.000] render world_ticks=500"]
+        peaks = [45]
+        report = ticks(lines, datetime(2026, 1, 1, 12), datetime(2026, 1, 1, 12, 0, 10), peaks)
+        self.assertEqual(report["save_peak_interval_ms"], summary([120, 25]))
+        self.assertEqual(peaks, [45, 120, 25])

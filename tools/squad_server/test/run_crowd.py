@@ -54,7 +54,26 @@ def camp(game, name):
     return ",".join(re.search(rf"^{axis}\s*=\s*(-?[\d.]+)", section, re.M)[1] for axis in "xyz")
 
 
-def ticks(lines, start, end):
+def save_peaks(intervals, saves):
+    """Longest tick per confirmed save entirely inside the sampled window."""
+    intervals.sort()  # individual sample batches are logged and read backwards
+    first = 0
+    for begin, end in saves:
+        if begin < intervals[0][0] or end > intervals[-1][1]:
+            continue
+        while first < len(intervals) and intervals[first][1] <= begin:
+            first += 1
+        peak = 0
+        for i in range(first, len(intervals)):
+            start_tick, _, ms = intervals[i]
+            if start_tick >= end:
+                break
+            peak = max(peak, ms)
+        if peak:
+            yield peak
+
+
+def ticks(lines, start, end, all_save_peaks=None):
     """Whole ten-second windows, plus individual intervals and work from -s3_bench."""
     rows, intervals, busy = [], [], []
     saving, saves, slow = None, [], []
@@ -87,15 +106,19 @@ def ticks(lines, start, end):
                     break
                 if int(dt) >= 100000:
                     slow.append((now, until))
-                intervals.append(int(dt) / 1000)
+                intervals.append((now, until, int(dt) / 1000))
                 busy.append(int(work) / 1000)
     rates = [(b[1] - a[1]) * 1000 / (b[0] - a[0]) for a, b in zip(rows, rows[1:]) if b[0] > a[0]]
     require(rates, "no simulation rate in the log")
     require(intervals, "no tick samples, check -s3_bench and the server build")
     overlaps = sum(any(a < end_save and b > begin_save for begin_save, end_save in saves) for a, b in slow)
+    peaks = list(save_peaks(intervals, saves))
+    if all_save_peaks is not None:
+        all_save_peaks.extend(peaks)
     return dict(ticks_per_second=round(statistics.mean(rates), 1), slowest_10_s=round(min(rates), 1),
                 intervals_ge_100_ms=len(slow), slow_intervals_overlapping_saves=overlaps,
-                interval_ms=summary(intervals), work_ms=summary(busy))
+                save_peak_interval_ms=summary(peaks),
+                interval_ms=summary(ms for _, _, ms in intervals), work_ms=summary(busy))
 
 
 def fields(line):
@@ -169,7 +192,7 @@ def crowd(lab, players, seconds, maps, walk, hybrid=False):
     activities = jobs.finish() if jobs else {}
     if not hybrid:
         observer.do("observe")
-    result = {}
+    result, all_save_peaks = {}, []
     for level, count, path, process in bots:
         lab.all_alive()
         wait_for(lambda: process.poll() is not None, level + " group to leave", 300, 0.5)
@@ -177,7 +200,7 @@ def crowd(lab, players, seconds, maps, walk, hybrid=False):
         final = fields(next(line for line in text.splitlines() if line.startswith("RESULT")))
         rates = fields(next(line for line in text.splitlines() if line.startswith("RATES")))
         with log_for(lab.root / "maps" / level / "appdata").open(encoding="cp1251", errors="replace") as log:
-            rate = ticks(log, start, end)
+            rate = ticks(log, start, end, all_save_peaks)
         result[level] = dict(
             players=count, passed=process.returncode == 0 and "status=PASS" in text,
             **rate,
@@ -193,7 +216,7 @@ def crowd(lab, players, seconds, maps, walk, hybrid=False):
     require(all(one["passed"] for one in result.values()), "a group had errors, see its log")
     return dict(players=players, walking=walk, full_clients=len(lab.clients), total=players + len(lab.clients),
                 joined_in_seconds=round(joined), held_seconds=seconds, measured_seconds=round(watched, 2),
-                activities=activities, maps=result)
+                activities=activities, maps=result, save_peak_interval_ms=summary(all_save_peaks))
 
 
 if __name__ == "__main__":
