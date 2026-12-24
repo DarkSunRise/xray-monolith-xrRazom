@@ -241,7 +241,8 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 	xr_vector<u16> bids;
 
 	// Load vertices
-	R_ASSERT(data->find_chunk(OGF_VERTICES));
+	const u32 vertex_bytes = data->find_chunk(OGF_VERTICES);
+	R_ASSERT(vertex_bytes >= 8);
 
 	//u16			hw_bones_cnt		= u16((HW.Caps.geometry.dwRegisters-22)/3);
 	//	Igor: some shaders in r1 need more free constant registers
@@ -425,6 +426,8 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 		}
 		break;
 	default:
+		if (hit_mesh.load_stored(dwVertType, static_cast<u8*>(data->pointer()), dwVertCount, vertex_bytes, bids))
+			break;
 		Debug.fatal(DEBUG_INFO, "Invalid vertex type in skinned model '%s'", N);
 		break;
 	}

@@ -29,6 +29,32 @@ class ContentProfile
     static Counter& sounds() { static Counter c; return c; }
 
 public:
+    // Explicit equivalence runs only. Regular timing samples do not log
+    // individual sources, which adds substantial work to an eager load.
+    static bool auditing()
+    {
+        static const bool audit = no_device() && xrr_server_has_flag("-s3_media_profile");
+        return audit;
+    }
+
+    template <class Source>
+    static void sound(const Source& s)
+    {
+        if (!auditing()) return;
+        const float fields[] = {s.fTimeTotal, s.m_fBaseVolume, s.m_fMinDist, s.m_fMaxDist, s.m_fMaxAIDist};
+        const char* name = s.fname.c_str() ? s.fname.c_str() : "";
+        Msg("[s3media] sound=%08x channels=%u bytes=%u type=%u timing_volume_distances=%08x",
+            crc32(name, u32(strlen(name))), u32(s.m_wformat.nChannels), s.dwBytesTotal, s.m_uGameType,
+            crc32(fields, sizeof(fields)));
+    }
+
+    static u32 geometry(const void* data, u32 bytes, u32 links, u32 count)
+    {
+        const u32 value = crc32(data, bytes);
+        if (auditing()) Msg("[s3media] geometry=%08x links=%u count=%u", value, links, count);
+        return value;
+    }
+
     enum Kind { Model, SoundInfo };
     explicit ContentProfile(Kind kind)
     {

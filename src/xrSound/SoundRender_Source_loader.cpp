@@ -7,6 +7,7 @@
 #include "SoundRender_Source.h"
 #include "../xrGame/xrRazom/server/xrr_headless.h"
 #include "../xrGame/xrRazom/server/xrr_content_profile.h"
+#include "../xrGame/xrRazom/server/xrr_wave_info.h"
 
 //	SEEK_SET	0	File beginning
 //	SEEK_CUR	1	Current file pointer position
@@ -69,7 +70,6 @@ bool CSoundRender_Source::LoadWave(bool prefetch)
 	PROF_EVENT("Sound: Load ogg", PROF_CAT(Streaming));
 
 	// Load file into memory and parse WAV-format
-	OggVorbis_File ovf;
 	ov_callbacks ovc = {ov_read_func, ov_seek_func, ov_close_func, ov_tell_func};
 	IReader* wave = FS.r_open(pname.c_str());
 	if (prefetch && !(wave && wave->length()))
@@ -80,15 +80,12 @@ bool CSoundRender_Source::LoadWave(bool prefetch)
 		return false;
 	}
 	R_ASSERT3(wave&&wave->length(), "Can't open wave file:", pname.c_str());
-	ov_open_callbacks(wave, &ovf,NULL, 0, ovc);
-
-	vorbis_info* ovi = ov_info(&ovf, -1);
+	xrr_simulation::WaveInfo source(wave, ovc);
+	vorbis_info* ovi = source.info;
 	// verify
 	if (prefetch && !ovi)
 	{
 		Msg("! Invalid source info: %s", pname.c_str());
-		ov_clear(&ovf);
-		FS.r_close(wave);
 		return false;
 	}
 	R_ASSERT3(ovi, "Invalid source info:", pname.c_str());
@@ -97,8 +94,6 @@ bool CSoundRender_Source::LoadWave(bool prefetch)
 	if (ovi->rate != 44100)
 	{
 		Msg("! Warning: Invalid source rate: %s", pname.c_str());
-		ov_clear(&ovf);
-		FS.r_close(wave);
 		return false;
 	}
 
@@ -119,14 +114,14 @@ bool CSoundRender_Source::LoadWave(bool prefetch)
 	m_wformat.nBlockAlign = m_wformat.wBitsPerSample / 8 * m_wformat.nChannels;
 	m_wformat.nAvgBytesPerSec = m_wformat.nSamplesPerSec * m_wformat.nBlockAlign;
 
-	s64 pcm_total = ov_pcm_total(&ovf, -1);
+	s64 pcm_total = source.samples();
 	dwBytesTotal = u32(pcm_total * m_wformat.nBlockAlign);
 	fTimeTotal = s_f_def_source_footer + dwBytesTotal / float(m_wformat.nAvgBytesPerSec);
 
-	vorbis_comment* ovm = ov_comment(&ovf, -1);
-	if (ovm->comments)
+	u32 comment_bytes = 0;
+	if (void* data = source.comment(comment_bytes))
 	{
-		IReader F(ovm->user_comments[0], ovm->comment_lengths[0]);
+		IReader F(data, comment_bytes);
 		u32 vers = F.r_u32();
 		if (vers == 0x0001)
 		{
@@ -170,15 +165,11 @@ bool CSoundRender_Source::LoadWave(bool prefetch)
 	if (prefetch && !((m_fMaxAIDist >= 0.1f) && (m_fMaxDist >= 0.1f)))
 	{
 		Msg("! Invalid max distance: %s", pname.c_str());
-		ov_clear(&ovf);
-		FS.r_close(wave);
 		return false;
 	}
 	R_ASSERT3((m_fMaxAIDist >= 0.1f) && (m_fMaxDist >= 0.1f), "Invalid max distance.", pname.c_str());
 
-	ov_clear(&ovf);
-	FS.r_close(wave);
-
+	xrr_simulation::ContentProfile::sound(*this);
 	return true;
 }
 

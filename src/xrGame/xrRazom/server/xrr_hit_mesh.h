@@ -1,6 +1,8 @@
 #pragma once
 
 #include "xrr_headless.h"
+#include "xrr_stored_media.h"
+#include "xrr_content_profile.h"
 #include "../../../xrEngine/bone.h"
 #include <atomic>
 
@@ -24,8 +26,8 @@ template <> struct HitPoint<1>
 };
 #pragma pack(pop)
 
-static_assert(sizeof(HitPoint<1>) == 16 && sizeof(HitPoint<2>) == 20 &&
-              sizeof(HitPoint<3>) == 26 && sizeof(HitPoint<4>) == 32);
+static_assert(sizeof(HitPoint<1>) == media::vertex_size[1] && sizeof(HitPoint<2>) == media::vertex_size[2] &&
+              sizeof(HitPoint<3>) == media::vertex_size[3] && sizeof(HitPoint<4>) == media::vertex_size[4]);
 
 template <unsigned N, class Vertex>
 struct HitView
@@ -60,6 +62,7 @@ class HitMesh
     ref_smem<u8> storage;
     u8 links = 0;
     inline static std::atomic<u64> input{0}, output{0}, verified{0};
+    inline static std::atomic<u64> stored{0};
 
     template <unsigned N, class Vertex>
     HitView<N, Vertex> view() const
@@ -107,7 +110,8 @@ public:
             }
         }
         const u32 bytes = count * sizeof(HitPoint<N>);
-        storage.create(crc32(buffer.data(), bytes), bytes, reinterpret_cast<u8*>(buffer.data()));
+        storage.create(ContentProfile::geometry(buffer.data(), bytes, N, count), bytes,
+            reinterpret_cast<u8*>(buffer.data()));
         links = N;
         static const bool verify = xrr_server_has_flag("-s3_verify_vertices");
         if (verify)
@@ -148,10 +152,41 @@ public:
         });
     }
 
+    // The optional private archive has already packed the vertices. Rebuild
+    // BonesUsed in the same order as CSkeletonX, including single-bone meshes.
+    bool load_stored(u32 type, u8* src, u32 count, u32 chunk_bytes, xr_vector<u16>& bones)
+    {
+        const u32 n = type - media::first_vertex_type;
+        if (n < 1 || n > 4) return false;
+        R_ASSERT2(no_device(), "Simulation models require NullRenderer");
+        R_ASSERT2(!xrr_server_has_flag("-s3_verify_vertices") && !xrr_server_has_flag("-s3_full_vertices"),
+                  "Vertex comparison requires the original models");
+        R_ASSERT2(count && 8 + u64(count) * media::vertex_size[n] == chunk_bytes, "Invalid stored geometry");
+        const u32 bytes = chunk_bytes - 8;
+        storage.create(ContentProfile::geometry(src, bytes, n, count), bytes, src);
+        links = u8(n);
+        visit([&](auto v)
+        {
+            for (u32 i = 0; i < count; ++i)
+                for (auto id : v.points[i].bones)
+                {
+                    const u16 bone = u16(id);
+                    if (std::find(bones.begin(), bones.end(), bone) == bones.end()) bones.push_back(bone);
+                }
+        });
+        if (xrr_server_has_flag("-s3_profile"))
+        {
+            stored.fetch_add(count, std::memory_order_relaxed);
+            input.fetch_add(bytes, std::memory_order_relaxed);
+            output.fetch_add(bytes, std::memory_order_relaxed);
+        }
+        return true;
+    }
+
     static void report()
     {
-        Msg("[s3headless] skin input_bytes=%llu collision_bytes=%llu verified_vertices=%llu",
-            input.load(), output.load(), verified.load());
+        Msg("[s3headless] skin input_bytes=%llu collision_bytes=%llu verified_vertices=%llu stored_vertices=%llu",
+            input.load(), output.load(), verified.load(), stored.load());
     }
 };
 }
