@@ -152,6 +152,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | Check | What it asks |
 |---|---|
 | `daily` | Trade, looting, food, a stash of one's own, a repaired gun, and a mate who lifts the wounded. All through the windows of the game |
+| `loot` | A stash opens for whoever has learned of it, from a PDA or a body, and for everybody when it is old. The box is used again. What was taken from the map comes back away from the players |
 | `hired` | A hired companion goes along to the next map with the same things and contract, and does not listen to strangers |
 | `menu` | A player leaves to the main menu, stays there, and comes back with the multiplayer button |
 | `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves, an unloaded gun, and two guns of a kind on the road |

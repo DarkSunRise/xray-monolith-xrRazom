@@ -51,6 +51,7 @@ local function install()
     s3_zones_host.install()
     s3_people_host.install()
     s3_quest_host.install()
+    s3_loot_host.install()
     -- It keeps 40 NPCs in one player's sight and deletes others at random. Here
     -- everybody's surroundings are on one map.
     grok_dynamic_despawner.enabled = false

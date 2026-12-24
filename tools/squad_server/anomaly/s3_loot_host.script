@@ -1,0 +1,208 @@
+-- What the world holds to be found: things that lie on the map, and the contents of stashes.
+-- The scripts of the game know one player who carries the whole Zone along. Here each map is a
+-- process of its own with many players, so what is found on a map has to come back on that map,
+-- and a stash belongs to those who have learned of it.
+
+WAIT = { 30 * 60, 60 * 60 }  -- s until something else lies on the map instead of what was taken
+AWAY = 150                   -- m from every player, so that nobody waits next to a place
+SHARED_AFTER = 48 * 3600     -- s of real time, then a stash is open for everybody
+
+local LOOK = 5000    -- ms
+local MOVED = 10     -- m, further from its place it is not that thing any more, or fell through the floor
+local KEY = "s3_stashes"
+
+-- Things on the map. GAMMA lays them out on places from a list, and puts a new one on another
+-- map for each that is taken.
+local places = {}    -- name -> position, of this map
+local wanted = 0     -- how many of them hold something, as at the start of a game
+local due = {}       -- when the missing ones come back
+local next_look = 0
+local spawn
+
+local function lies(id, position)
+    local one, body = alife_object(id), level.object_by_id(id)
+    if not one or one.parent_id ~= 65535 then return false end
+    local at = body and body:position() or one.position
+    if position.y - at.y > MOVED then alife_release(one) end
+    return at:distance_to(position) < MOVED
+end
+
+-- What an NPC took, or what is gone, frees its place too. -> how many lie there
+local function count()
+    local setup, lying = game_setup, 0
+    for id, name in pairs(setup.world_itm_on) do
+        if places[name] then
+            if lies(id, places[name]) then
+                lying = lying + 1
+            else
+                setup.world_itm_on[id] = nil
+                setup.world_itm_num[name] = nil
+                setup.world_itm_off[name] = true
+            end
+        end
+    end
+    return lying
+end
+
+-- The game picks one of the free places. It gets to see only ours.
+local function place()
+    local setup, far = game_setup, {}
+    local free = setup.world_itm_off
+    for name, position in pairs(places) do
+        if free[name] and s3_player_host.distance(position) >= AWAY then far[#far + 1] = name end
+    end
+    if #far == 0 then return false end
+    local name = far[math.random(#far)]
+    setup.world_itm_off = { [name] = true }
+    local ok, problem = pcall(spawn, true)
+    local placed = not setup.world_itm_off[name]
+    setup.world_itm_off = free
+    if placed then free[name] = nil end
+    if not ok then error(problem, 0) end
+    return placed
+end
+
+local function look()
+    local now = time_global()
+    if now < next_look then return end
+    next_look = now + LOOK
+    local missing = math.max(0, wanted - count())
+    while #due > missing do table.remove(due) end
+    while #due < missing do due[#due + 1] = now + math.random(WAIT[1], WAIT[2]) * 1000 end
+    for i = #due, 1, -1 do
+        if due[i] <= now and place() then table.remove(due, i) end
+    end
+end
+
+-- For a check: what is missing comes now.
+function hurry()
+    due, next_look = {}, 0
+end
+
+local function things()
+    local setup, here, all = game_setup, level.name(), 0
+    for name, info in pairs(setup.world_itm_info) do
+        if alife():level_name(game_graph():vertex(info.gm_id):level_id()) == here then
+            places[name] = vector():set(info.x, info.y, info.z)
+            all = all + 1
+        end
+    end
+    -- The share that actor_on_first_update of game_setup.script lays out in a new game.
+    local share = game_difficulties.get_eco_factor("random_items") or 0.5
+    if smr_amain_mcm and smr_amain_mcm.get_config("smr_enabled") then share = smr_loot_mcm.get_config("random_items") end
+    wanted = math.ceil(all * math.min(share, 1))
+
+    spawn = setup.try_spawn_world_item
+    function setup.try_spawn_world_item(anywhere)
+        if anywhere then return spawn(anywhere) end  -- a new game. Otherwise something was taken, see look()
+    end
+    RegisterScriptCallback("actor_on_update", look)
+end
+
+-- Stashes. treasure_manager.caches says of every box: false, it is free, a text, what will be in
+-- it once it is opened, or true, it has been opened and not emptied yet.
+local opener         -- who opens a box right now
+
+local function owners()
+    local data = alife_storage_manager.get_state()
+    data[KEY] = data[KEY] or {}
+    return data[KEY]     -- box -> { at, who }, only for contents that belong to somebody
+end
+
+local function player_with(body)
+    local players = XrrPlayers()
+    for i = 1, players:GetPeerCount() do
+        if players:GetPeerLocalIdAt(i) == body then return players:GetPeerNetidAt(i) end
+    end
+    return s3_player_host.NOBODY
+end
+
+function may_open(box, player)
+    local one = owners()[box]
+    if not one or os.time() - one.at > SHARED_AFTER or one.who[player] then return true end
+    for _, mate in ipairs(s3_squad_host.mates(player)) do
+        if one.who[mate] then return true end
+    end
+    return false
+end
+
+local function belongs(box, waiting)
+    local all, player = owners(), s3_player_host.id()
+    if player == s3_player_host.NOBODY or waiting and not all[box] then
+        all[box] = nil
+        return
+    end
+    local one = waiting and all[box] or { who = {} }
+    one.at = os.time()
+    one.who[player] = true
+    for _, mate in ipairs(s3_squad_host.mates(player)) do one.who[mate] = true end
+    all[box] = one
+end
+
+local function stashes()
+    local manager = treasure_manager
+
+    -- It would also take a box of the maps around, which is another box in the process of that map.
+    function manager.box_in_same_map(box)
+        return simulation_objects.is_on_the_same_level(alife():actor(), alife_object(box))
+    end
+
+    local fill = manager.set_random_stash
+    function manager.set_random_stash(no_spot, hint, bonus, box, ...)
+        local before = manager.caches[box]
+        local waiting = type(before) == "string" and before ~= ""
+        local filled = fill(no_spot, hint, bonus, box, ...)
+        -- A task may choose a box that somebody else has learned of meanwhile. Nobody loses a thing.
+        if waiting then manager.caches[box] = filled and before .. "," .. manager.caches[box] or before end
+        if filled then belongs(box, waiting) end
+        return filled
+    end
+
+    local take_out = manager.try_spawn_treasure
+    function manager.try_spawn_treasure(box)
+        local id = box:id()
+        if type(manager.caches[id]) ~= "string" then return end
+        if opener and not may_open(id, opener) then
+            printf("[s3] stash %s is not for %s", id, opener)
+            return
+        end
+        owners()[id] = nil
+        return take_out(box)
+    end
+
+    local open = _G.xrr_host_dispatch_box_open
+    _G.xrr_host_dispatch_box_open = function(box, body)
+        opener = player_with(body)
+        local ok, problem = pcall(open, box, body)
+        opener = nil
+        if not ok then error(problem, 0) end
+    end
+
+    -- The co-op never uses a box twice. GAMMA does, and a world that goes on for months has to.
+    local clean = _G.xrr_on_stash_cleaned
+    _G.xrr_on_stash_cleaned = function(box, player)
+        local before = manager.caches[box]
+        local section = clean(box, player)
+        if before ~= nil then manager.caches[box] = before ~= true and before end
+        return section
+    end
+
+    -- A client picks the box for coordinates from a PDA. It does not know which are taken.
+    local reveal = xrr_patch_pda.on_pda_stash_reveal
+    function xrr_patch_pda.on_pda_stash_reveal(box, hint)
+        if manager.caches[box] == false and manager.box_in_same_map(box) then return reveal(box, hint) end
+        xrr_with_news_broadcast(manager.create_random_stash)
+    end
+
+    -- Coordinates from a body are for whoever has searched it.
+    local use = _G.OnWorldUseIntent
+    _G.OnWorldUseIntent = function(verb, object, state, args, player)
+        if verb ~= "gso:corpse_stash" then return use(verb, object, state, args, player) end
+        s3_player_host.within(player, xrr_with_news_broadcast, use, verb, object, state, args, player)
+    end
+end
+
+function install()
+    things()
+    stashes()
+end
