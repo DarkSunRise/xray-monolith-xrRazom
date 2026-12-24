@@ -10,8 +10,10 @@ NEAR_AVATAR = """(function()
     for i = 1, players:GetPeerCount() do
         if players:GetPeerNicknameAt(i) == '%s' then
             local avatar = level.object_by_id(players:GetPeerLocalIdAt(i))
+            if not avatar then return 'none' end
             return math.floor(avatar:position():distance_to(npc:position())) .. ' ' ..
-                tostring(axr_companions.companion_squads[squad.id] ~= nil)
+                tostring(axr_companions.companion_squads[squad.id] ~= nil) .. ' ' ..
+                tostring(xrr_patch_companions.leader_of(npc:id()))
         end
     end
     return 'none'
@@ -25,7 +27,7 @@ def netid(nick, level=CORDON):
 
 def follows(nick, level):
     away = lab.lua(NEAR_AVATAR % (ROGUE, nick), level).split()
-    return len(away) == 2 and int(away[0]) < 12 and away[1] == "true"
+    return len(away) == 3 and int(away[0]) < 12 and away[1:] == ["true", nick.lower()]
 
 
 def call(walk):
@@ -47,6 +49,11 @@ state = lab.lua(f"(function() local one = get_story_squad('{ROGUE}') return tost
                 "axr_companions.companion_squads[one.id] == nil) end)()", CORDON)
 require(state == "true", "the second player's Rogue is gone or still follows somebody who has left")
 walks[0].visit(CORDON, -221.0, -19.9, -168.2)
+# The second player can bring the old camp online before the first
+# player's returning companion has actually rejoined them. Confirm the
+# handover starts with the right leader before opening another dialog.
+walks[1].go(ROGUE)
+wait_for(lambda: follows(TRAVELLER, CORDON), "Rogue to rejoin the returning player", 30)
 call(walks[1])
 wait_for(lambda: follows(PARTNER, CORDON), "Rogue to follow the second player", 30)
 second.send("cross", GARBAGE)

@@ -195,31 +195,37 @@ class Walk:
         # snapshot and the client's mirror. Approach the current position again.
         def approach():
             seen = self.server("(function() local one = " + PERSON + " if not one then return 'none' end "
-                               "local p = one:position() return p.x .. ' ' .. p.y .. ' ' .. p.z .. ' ' .. one:section() end)()", name)
+                               "local p = one:position() return p.x .. ' ' .. p.y .. ' ' .. p.z .. ' ' .. "
+                               "one:section() .. ' ' .. one:id() end)()", name)
             if seen == "none":
                 return
-            x, y, z, section = seen.split()
+            x, y, z, section, host_id = seen.split()
             self.client.lua(STEP_UP.format(x, y, z))
             ask = NEAR.format(section, "one:alive()", "rawset(_G, 's3_partner', found) db.actor:run_talk_dialog(found, false)")
-            return self.client.lua(ask) == "true"
+            return int(host_id) if self.client.lua(ask) == "true" else None
 
         # A lock can be granted just as the NPC walks away. A second request
         # from the old spot cannot reach them. Recheck the position on every
         # retry and only perform the phrase once, inside the actual dialog.
         retry_at = 0
-        requested = False
+        requested = None
+        phrase = " ".join([f"db.actor:give_info_portion('{info}')" for info in infos] + list(actions))
 
         def talking():
             nonlocal retry_at, requested
-            if requested and self.client.lua("db.actor:is_talking()") == "true":
-                return True
+            if requested is not None:
+                # Returning companions can move while the driver waits for a
+                # reply. Check the actual talk lock and run the phrase in the
+                # same client update. Never retry an action already executed.
+                choose = ("(function() if not db.actor:is_talking() or xrr_pending_npc_lock_host_id() ~= "
+                          f"{requested} then return false end\n{phrase}\nreturn true end)()")
+                if self.client.lua(choose) == "true":
+                    return True
             if time.monotonic() >= retry_at:
                 requested = approach()
                 retry_at = time.monotonic() + (4 if requested else 0.5)
 
         wait_for(talking, f"the talk window with {name}", 30)
-        # In one go, as a phrase does it: what an earlier step sets off must not come between.
-        self.client.lua(" ".join([f"db.actor:give_info_portion('{info}')" for info in infos] + list(actions)))
         time.sleep(1)
         self.client.lua("db.actor:stop_talk()")
 
