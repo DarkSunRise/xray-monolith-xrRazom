@@ -48,13 +48,12 @@ def person(nick):
     end)()""", CORDON)
 
 
-def hire(client, npc):
-    wait_for(lambda: client.lua(f"level.object_by_id({npc}) ~= nil") == "true", "the client to see them", 20)
-    client.lua(f"db.actor:run_talk_dialog(level.object_by_id({npc}), false)")
-    wait_for(lambda: client.lua("db.actor:is_talking()") == "true", "the talk window", 10)
-    client.lua(f"dialogs_axr_companion.become_actor_companion(db.actor, level.object_by_id({npc}))")
+def hire(walk, npc):
+    # The second NPC can walk out of meet range during the first hire.
+    # Approach the current position and wait for this specific conversation.
+    walk.choose_phrase(int(npc), actions=["dialogs_axr_companion.become_actor_companion(db.actor, s3_partner)"])
     wait_for(lambda: str(npc) in lab.lua(HIRED, CORDON).split(), "them to join", 10)
-    client.lua("db.actor:stop_talk()")
+    walk.client.lua("db.actor:stop_talk()")
 
 
 def state(npc, nick, level):
@@ -67,8 +66,8 @@ for walk in walks:
     walk.visit(CORDON, -221.0, -19.9, -168.2)
 lab.lua("axr_companions.release_all_squads()", CORDON)  # of an earlier run
 mine, theirs = person(TRAVELLER), person(PARTNER)
-hire(first, mine)
-hire(second, theirs)
+hire(walks[0], mine)
+hire(walks[1], theirs)
 lab.lua(f"""do
     local npc = level.object_by_id({mine})
     alife_create_item('medkit', npc)

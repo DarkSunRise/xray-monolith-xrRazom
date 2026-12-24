@@ -191,17 +191,29 @@ class Walk:
     def talk(self, name, infos=(), actions=()):
         """Opens the talk window with this person and does what the chosen phrases do. A client's
         task reaches the server only while that window is open. An action may name s3_partner."""
+        self.choose_phrase(name, infos, actions)
+        time.sleep(1)
+        self.client.lua("db.actor:stop_talk()")
+
+    def choose_phrase(self, name, infos=(), actions=()):
+        """Speak once and leave the dialog open for the caller to confirm the result."""
+        # Two recruits can have the same section and stand side by side.
+        # For a particular mirrored recruit check both the local ID and server lock.
+        by_id = isinstance(name, int)
+        person = "level.object_by_id({0})" if by_id else PERSON
+        condition = f"one:alive() and one:id() == {name}" if by_id else "one:alive()"
+
         # A returning companion can move to the owner between the first server
         # snapshot and the client's mirror. Approach the current position again.
         def approach():
-            seen = self.server("(function() local one = " + PERSON + " if not one then return 'none' end "
+            seen = self.server("(function() local one = " + person + " if not one then return 'none' end "
                                "local p = one:position() return p.x .. ' ' .. p.y .. ' ' .. p.z .. ' ' .. "
                                "one:section() .. ' ' .. one:id() end)()", name)
             if seen == "none":
                 return
             x, y, z, section, host_id = seen.split()
             self.client.lua(STEP_UP.format(x, y, z))
-            ask = NEAR.format(section, "one:alive()", "rawset(_G, 's3_partner', found) db.actor:run_talk_dialog(found, false)")
+            ask = NEAR.format(section, condition, "rawset(_G, 's3_partner', found) db.actor:run_talk_dialog(found, false)")
             return int(host_id) if self.client.lua(ask) == "true" else None
 
         # A lock can be granted just as the NPC walks away. A second request
@@ -226,8 +238,6 @@ class Walk:
                 retry_at = time.monotonic() + (4 if requested else 0.5)
 
         wait_for(talking, f"the talk window with {name}", 30)
-        time.sleep(1)
-        self.client.lua("db.actor:stop_talk()")
 
     def pick_up(self, section):
         """An item of the world, by hand."""
