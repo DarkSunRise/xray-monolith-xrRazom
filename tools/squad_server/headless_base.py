@@ -15,7 +15,7 @@ import zlib
 
 from headless_assets import keep
 from headless_media import Media, chunk, model
-from headless_pack import publish
+from headless_pack import HEADER, MOUNT, member, publish
 
 
 MIB = 2**20
@@ -80,6 +80,10 @@ def catalog(stream, codec):
         length, = struct.unpack_from("<I", data)
         require(0 < length <= 32*MIB, "unexpected directory length")
         data = codec.read(codec.index, data, length)
+    return header, directory_rows(data, start, end)
+
+
+def directory_rows(data, start, end, limit=256*MIB):
     rows = []
     pos = 0
     while pos < len(data):
@@ -89,11 +93,61 @@ def catalog(stream, codec):
         name = data[pos+14:pos+n-2]
         offset, = struct.unpack_from("<I", data, pos+n-2)
         require((not stored and not real) or
-                (0 < stored <= 256*MIB and 0 < real <= 256*MIB and start <= offset <= end - stored),
+                (0 < stored <= limit and 0 < real <= limit and start <= offset <= end - stored),
                 "archive entry outside the data chunk")
         rows.append((name, real, stored, crc, offset))
         pos += n + 2
-    return header, rows
+    return rows
+
+
+def overrides(source):
+    """Only our later, auto-loaded archives can replace a stock member."""
+    for path in (source / "fsgame.ltx", source / "db", source / "db/s3"):
+        require(not path.is_junction() and not path.is_symlink(), "unexpected link in donor")
+    lines = [b"".join(line.partition(b";")[0].lower().split())
+             for line in (source / "fsgame.ltx").read_bytes().splitlines()]
+
+    def mount(prefix):
+        indexes = [i for i, line in enumerate(lines) if line.startswith(prefix + b"=")]
+        require(len(indexes) == 1, "unknown or duplicate mount")
+        return indexes[0]
+
+    last = mount(b"$arch_dir_s3$")
+    require(lines[last] == b"".join(MOUNT.split()) and last < mount(b"$game_data$"),
+            "unexpected mod archive mount")
+    root = mount(b"$arch_dir$")
+    require(lines[root].endswith(b"|$fs_root$|db\\"), "unexpected stock archive root")
+    for folder in AREAS:
+        suffix = b"|$arch_dir$|" + folder.encode("ascii") + b"\\"
+        indexes = [i for i, line in enumerate(lines) if line.endswith(suffix)]
+        require(len(indexes) == 1 and root < indexes[0] < last, "unexpected stock mount order")
+
+    names = set()
+    media = source / "db/s3"
+    for path in sorted(media.glob("s3_*.db0")):
+        require(not path.is_symlink(), "unexpected mod archive link")
+        with path.open("rb") as stream:
+            require(exact(stream, 8 + len(HEADER)) == chunk(666, HEADER), "unknown mod archive")
+            key, length = struct.unpack("<II", exact(stream, 8))
+            require(key == 1 and 0 < length <= 32*MIB, "missing mod directory")
+            data = exact(stream, length)
+            key, length = struct.unpack("<II", exact(stream, 8))
+            start = stream.tell()
+            require(key == 0 and start + length == path.stat().st_size, "invalid mod data")
+            for name, real, size, crc, offset in directory_rows(data, start, start + length, 1024*MIB):
+                p = PureWindowsPath(name.decode("ascii"))
+                require(member(p) == name and ".." not in p.parts and name.lower() not in names and
+                        real == size > 0, "unexpected or duplicate mod entry")
+                stream.seek(offset)
+                check = 0
+                while size:
+                    buf = exact(stream, min(MIB, size))
+                    check = zlib.crc32(buf, check)
+                    size -= len(buf)
+                require(check == crc, "bad mod CRC")
+                names.add(name.lower())
+    require(names, "no replacements in donor")
+    return names
 
 
 def selection(name):
@@ -132,17 +186,38 @@ def transform(row, stream, codec, stats):
     return (name, len(saved), len(saved), zlib.crc32(saved)), saved
 
 
-def reduce_archive(src, dest, codec):
+def extra(path):
+    """Installer material, authoring files and media with no simulation reader."""
+    folder, suffix = path.parts[0].lower(), path.suffix.lower()
+    if folder == "fomod" or path.name.lower() == ".ds_store":
+        return True
+    if folder == "meshes":
+        return suffix in {".dm", ".object", ".jpg", ".ico", ".ogf_0", ".anm1"}
+    if folder == "sounds":
+        return suffix in {".wav", ".mp3", ".aup3", ".sfk", ".xmp"}
+    return folder == "levels" and path.name.lower() == "level.bak"
+
+
+def reduce_archive(src, dest, codec, later=frozenset(), prune=False):
     """Retain the original path order, directory markers, aliases and level header."""
     stats = Counter()
     with src.open("rb") as source, dest.open("x+b") as output:
         header, rows = catalog(source, codec)
+        if later:
+            require(b"auto_load = true" in header.splitlines(), "stock archive can load after mods")
         output.write(chunk(666, header))
         size_pos = output.tell() + 4
         output.write(chunk(0, b""))
         seen, directory = {}, []
         for row in rows:
             name, real, size, crc, offset = row
+            if size and name.lower() in later:
+                # Another alias of this payload may still be visible.
+                stats["shadowed"] += 1
+                continue
+            if prune and size and extra(PureWindowsPath(name.decode("cp1251", "replace"))):
+                stats["authoring"] += 1
+                continue
             key = (offset, real, size, crc, selection(name))
             if key not in seen:
                 data = transform(row, source, codec, stats)
@@ -172,7 +247,7 @@ def reduce_archive(src, dest, codec):
     return stats
 
 
-def build(source, dest, codec):
+def build(source, dest, codec, prune=False):
     source, dest = source.resolve(strict=True), dest.resolve()
     require(not dest.exists() and not dest.is_relative_to(source), "choose a fresh directory outside the donor")
     require((source / "s3-media.txt").read_text("ascii").strip() == "S3 v1 models and waves" and
@@ -188,6 +263,7 @@ def build(source, dest, codec):
         raise error
 
     total = Counter()
+    later = overrides(source) if prune else frozenset()
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         game = Path(tmp) / "donor"
         for area in ("db", "bin", "gamedata", "appdata"):
@@ -206,18 +282,30 @@ def build(source, dest, codec):
                     out = target / name
                     if area == "db":
                         if folder.parent == source / "db" and folder.name in AREAS and path.suffix.lower() == ".db0":
-                            stats = reduce_archive(path, out, codec)
+                            stats = reduce_archive(path, out, codec, later, prune)
                             total.update(stats)
                             print("Verified", folder.name, stats["files"], "entries,", stats["stored"], "bytes", flush=True)
                         else:
                             os.link(path, out)
+                    elif prune and area == "gamedata" and extra(path.relative_to(source / area)):
+                        total["loose_files"] += 1
+                        total["loose_bytes"] += path.stat().st_size
+                    elif (prune and area == "gamedata" and path.is_relative_to(source / "gamedata/db")
+                          and path.suffix.lower() == ".db0"):
+                        # The loose gamedata tree mounts after db/s3. This copy
+                        # may override a packed member, never apply 'later' here.
+                        stats = reduce_archive(path, out, codec, prune=True)
+                        total.update(stats)
+                        total["nested"] += 1
+                        print("Verified nested", stats["files"], "entries,", stats["stored"], "bytes", flush=True)
                     elif name.lower() != "xrrazom_lan_id.bin" and (area != "appdata" or path.suffix.lower() == ".ltx"):
                         shutil.copyfile(path, out)
         for name in ("s3-packed-source.txt", "fsgame.ltx"):
             ordinary(source / name)
             shutil.copyfile(source / name, game / name)
         require(total["models"] and total["waves"] and total["visual_files"], "missing stock archives")
-        (game / "s3-media.txt").write_text("S3 v1 models and waves + base\n", encoding="ascii")
+        variant = " + pruned" if prune else ""
+        (game / "s3-media.txt").write_text("S3 v1 models and waves + base" + variant + "\n", encoding="ascii")
         publish(game, dest)
     print("PASS", dict(sorted(total.items())))
 
@@ -227,5 +315,7 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path, help="donor made by headless_pack.py with --media-helper")
     parser.add_argument("dest", type=Path, help="new directory outside the donor")
     parser.add_argument("--media-helper", type=Path, required=True, help="trusted local build of headless_media.dll")
+    parser.add_argument("--prune", action="store_true",
+                        help="prune verified overrides, authoring files and display data in nested mod archives")
     args = parser.parse_args()
-    build(args.source, args.dest, Codec(args.media_helper))
+    build(args.source, args.dest, Codec(args.media_helper), args.prune)
