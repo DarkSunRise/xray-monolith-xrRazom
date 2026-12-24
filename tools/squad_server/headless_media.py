@@ -25,8 +25,31 @@ def chunk(key, data):
     return struct.pack("<II", key, len(data)) + data
 
 
-def model(data, vertices, depth=0):
-    """Preserve all original bytes except recognized vertex payloads and their lengths."""
+def collision_window(sections):
+    """Keep the original highest-detail triangles in the order used by bone picking."""
+    # Reject duplicate or compressed entries, shared index buffers and fast paths.
+    by_id = {}
+    for key, part in sections:
+        if key in by_id or key & 0x80000000 or key in (8, 20, 21, 22):
+            return sections
+        by_id[key] = part
+    indices, windows = by_id.get(4, b""), by_id.get(6, b"")
+    if len(indices) < 4 or len(windows) < 28:
+        return sections
+    total, = struct.unpack_from("<I", indices)
+    count, start, triangles, points = struct.unpack_from("<IIHH", windows, 16)
+    n = 3 * triangles
+    if (len(windows) != 20 + count*8 or len(indices) != 4 + total*2 or not n
+            or start+n > total or not points):
+        return sections
+    kept = indices[4 + 2*start:4 + 2*(start+n)]
+    by_id[4] = struct.pack("<I", n) + kept
+    by_id[6] = windows[:16] + struct.pack("<IIHH", 1, 0, triangles, points)
+    return list(by_id.items())
+
+
+def model(data, vertices, depth=0, *, keep_lods=False):
+    """Rewrite only recognized vertex and progressive collision data."""
     if depth > 16:
         return data
     try:
@@ -35,13 +58,15 @@ def model(data, vertices, depth=0):
         if len(headers) != 1 or len(headers[0]) < 2 or headers[0][0] != 4:
             return data
         kind = headers[0][1]
+        if kind == 4 and not keep_lods:
+            sections = collision_window(sections)
         result = []
         for key, part in sections:
             if key == 3 and kind in (4, 5):  # skeleton geometry, progressive or static
                 part = vertices(part)
             elif key == 9 and kind in (1, 3, 10):  # hierarchy, animated or rigid skeleton
                 # High bit marks a compressed chunk. Pass it through verbatim.
-                part = b"".join(chunk(i, raw if i & 0x80000000 else model(raw, vertices, depth+1))
+                part = b"".join(chunk(i, raw if i & 0x80000000 else model(raw, vertices, depth+1, keep_lods=keep_lods))
                                 for i, raw in chunks(part))
             result.append(chunk(key, part))
         return b"".join(result)
@@ -50,8 +75,9 @@ def model(data, vertices, depth=0):
 
 
 class Media:
-    def __init__(self, library: Path, keep_waves=False):
+    def __init__(self, library: Path, keep_waves=False, keep_lods=False):
         self.keep_waves = keep_waves
+        self.keep_lods = keep_lods
         helper = ctypes.CDLL(str(library.resolve(strict=True)))
         self.convert = helper.s3_vertices
         self.convert.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32]
@@ -78,7 +104,7 @@ class Media:
         if size > 2**30:
             return path
         if suffix == ".ogf":
-            data = model(path.read_bytes(), self.vertices)
+            data = model(path.read_bytes(), self.vertices, keep_lods=self.keep_lods)
         elif suffix == ".ogg" and not self.keep_waves:
             target = ctypes.create_string_buffer(44)
             n = self.info(str(path), target, len(target))

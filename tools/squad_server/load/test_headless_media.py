@@ -14,6 +14,38 @@ def header(kind):
 
 
 class MediaTests(unittest.TestCase):
+    def test_progressive_skeleton_keeps_the_exact_first_window(self):
+        prefix = bytes(range(16))
+        all_indices = struct.pack("<I12H", 12, 6, 5, 4, 2, 0, 3, 0, 1, 2, 7, 8, 9)
+        windows = prefix + struct.pack("<IIHHIHH", 2, 3, 2, 4, 9, 1, 3)
+        expected_indices = struct.pack("<I6H", 6, 2, 0, 3, 0, 1, 2)
+        expected_windows = prefix + struct.pack("<IIHH", 1, 0, 2, 4)
+
+        def parent(indices, lods):
+            part = header(4) + chunk(6, lods) + chunk(3, b"mesh") + chunk(4, indices)
+            return header(3) + chunk(9, chunk(0, part)) + chunk(17, b"metadata")
+
+        original, expected = parent(all_indices, windows), parent(expected_indices, expected_windows)
+        self.assertEqual(model(original, bytes), expected)
+        self.assertEqual(model(expected, bytes), expected)
+        self.assertEqual(model(original, bytes, keep_lods=True), original)
+
+    def test_other_meshes_and_unknown_lod_layouts_keep_the_indices(self):
+        indices = chunk(4, struct.pack("<I6H", 6, 0, 2, 1, 1, 0, 3))
+
+        def table(n=2, start=3, triangles=1, vertices=4):
+            return chunk(6, bytes(16) + struct.pack("<IIHHIHH", n, start, triangles, vertices, 0, 1, 3))
+
+        for raw in [header(5) + indices + table(), header(2) + indices + table(),
+                    header(4) + indices*2 + table(), header(4) + indices + table()*2,
+                    header(4) + indices + table(1), header(4) + indices + table(start=4),
+                    header(4) + indices + table(triangles=0), header(4) + indices + table(vertices=0),
+                    header(4) + indices + table() + chunk(8, b"shared"),
+                    header(4) + indices + table() + chunk(0x80000006, b"compressed"),
+                    header(4) + chunk(4, bytes(7)) + table()]:
+            with self.subTest(raw=raw):
+                self.assertEqual(model(raw, bytes), raw)
+
     def test_only_skin_vertices_change_in_nested_meshes(self):
         def skeleton(value):
             parts = chunk(3, value) + chunk(4, b"indices") + chunk(6, b"slide")

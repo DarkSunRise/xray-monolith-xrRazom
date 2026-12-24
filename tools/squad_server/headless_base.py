@@ -29,8 +29,8 @@ def require(ok, message):
 
 
 class Codec:
-    def __init__(self, path):
-        self.media = Media(path)
+    def __init__(self, path, keep_lods=False):
+        self.media = Media(path, keep_lods=keep_lods)
         library = ctypes.CDLL(str(path.resolve(strict=True)))
         self.index, self.unpack, self.wave = library.s3_index, library.s3_unpack, library.s3_wave_data
         for function in (self.index, self.unpack, self.wave):
@@ -46,7 +46,7 @@ class Codec:
 
     def convert(self, kind, raw):
         if kind == ".ogf":
-            return model(raw, self.media.vertices)
+            return model(raw, self.media.vertices, keep_lods=self.media.keep_lods)
         result = ctypes.create_string_buffer(44)
         length = self.wave(raw, len(raw), result, 44)
         require(not length or (length == 44 and result[:4] == b"S3W1"), "invalid sound information")
@@ -317,5 +317,6 @@ if __name__ == "__main__":
     parser.add_argument("--media-helper", type=Path, required=True, help="trusted local build of headless_media.dll")
     parser.add_argument("--prune", action="store_true",
                         help="prune verified overrides, authoring files and display data in nested mod archives")
+    parser.add_argument("--keep-lods", action="store_true", help="retain stock drawing detail levels for comparison")
     args = parser.parse_args()
-    build(args.source, args.dest, Codec(args.media_helper), args.prune)
+    build(args.source, args.dest, Codec(args.media_helper, args.keep_lods), args.prune)

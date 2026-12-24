@@ -226,11 +226,12 @@ if __name__ == "__main__":
     parser.add_argument("--media-helper", type=Path,
                         help="local headless_media.dll built from this tree to keep only CPU model and sound data")
     parser.add_argument("--keep-waves", action="store_true", help="use compact vertices but keep the Ogg files")
+    parser.add_argument("--keep-lods", action="store_true", help="retain drawing detail levels for comparison")
     args = parser.parse_args()
-    if args.keep_waves and not args.media_helper:
-        parser.error("--keep-waves requires --media-helper")
+    if (args.keep_waves or args.keep_lods) and not args.media_helper:
+        parser.error("--keep-waves and --keep-lods require --media-helper")
     media = None
     if args.media_helper:
         from headless_media import Media
-        media = Media(args.media_helper, args.keep_waves)
+        media = Media(args.media_helper, args.keep_waves, args.keep_lods)
     build(args.source, args.dest, media)
