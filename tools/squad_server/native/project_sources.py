@@ -21,7 +21,14 @@ def main():
                 actual = actual / name
         return actual
 
-    for item in ET.parse(project).iterfind(".//{*}ClCompile[@Include]"):
+    document = ET.parse(project)
+    units_xml = list(document.iterfind(".//{*}ClCompile[@Include]"))
+    # In MSBuild these imports, and their paths, are relative to the project.
+    for item in document.iterfind(".//{*}Import[@Project]"):
+        filename = item.get("Project").replace("\\", "/")
+        if filename in ("xrr_server.props", "server/xrr_server.props"):
+            units_xml.extend(ET.parse(project.parent / filename).iterfind(".//{*}ClCompile[@Include]"))
+    for item in units_xml:
         filename = item.get("Include").replace("\\", "/")
         if (Path(filename).name.lower() == "stdafx.cpp" or filename in sys.argv[2:]
                 or filename.startswith("../3rd party/discord/")):
