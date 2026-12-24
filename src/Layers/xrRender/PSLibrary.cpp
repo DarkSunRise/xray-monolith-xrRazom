@@ -7,6 +7,7 @@
 #include "PSLibrary.h"
 #include "ParticleEffect.h"
 #include "ParticleGroup.h"
+#include "../../xrGame/xrRazom/server/xrr_particle_files.h"
 
 #ifdef _EDITOR
 #	include "ParticleEffectActions.h"
@@ -38,6 +39,7 @@ void CPSLibrary::OnCreate()
 
 void CPSLibrary::OnDestroy()
 {
+	xr_delete(particle_files);
 	for (PS::PEDIt e_it = m_PEDs.begin(); e_it != m_PEDs.end(); ++e_it)
 		(*e_it)->DestroyShader();
 
@@ -69,7 +71,8 @@ PS::PEDIt CPSLibrary::FindPEDIt(LPCSTR Name)
 PS::CPEDef* CPSLibrary::FindPED(LPCSTR Name)
 {
 	PS::PEDIt it = FindPEDIt(Name);
-	return (it == m_PEDs.end()) ? 0 : *it;
+	if (it == m_PEDs.end()) return nullptr;
+	return particle_files ? particle_files->resolve(*it) : *it;
 }
 
 PS::PGDIt CPSLibrary::FindPGDIt(LPCSTR Name)
@@ -89,7 +92,8 @@ PS::PGDIt CPSLibrary::FindPGDIt(LPCSTR Name)
 PS::CPGDef* CPSLibrary::FindPGD(LPCSTR Name)
 {
 	PS::PGDIt it = FindPGDIt(Name);
-	return (it == m_PGDs.end()) ? 0 : *it;
+	if (it == m_PGDs.end()) return nullptr;
+	return particle_files ? particle_files->resolve(*it) : *it;
 }
 
 void CPSLibrary::RenamePED(PS::CPEDef* src, LPCSTR new_name)
@@ -200,6 +204,7 @@ bool CPSLibrary::Load2()
 
 bool CPSLibrary::Load(const char* nm)
 {
+	particle_files = xrr_simulation::ParticleFiles::create();
 	FS_FileSet files;
 	string_path _path;
 
@@ -214,15 +219,15 @@ bool CPSLibrary::Load(const char* nm)
 	{
 		const FS_File& f = (*it);
 		_splitpath(f.name.c_str(), 0, p_path, p_name, p_ext);
-		FS.update_path(_path, "$game_particles$", f.name.c_str());
-		CInifile ini(_path, TRUE, TRUE, FALSE);
+		string_path path;
+		FS.update_path(path, "$game_particles$", f.name.c_str());
 
 		xr_sprintf(_path, sizeof(_path), "%s%s", p_path, p_name);
 		if (0 == stricmp(p_ext, ".pe"))
 		{
 			PS::CPEDef* def = xr_new<PS::CPEDef>();
 			def->m_Name = _path;
-			if (def->Load2(ini))
+			if (xrr_simulation::ParticleFiles::add(particle_files, def, path))
             {
                 m_all_ps.push_back(def->m_Name);
                 m_PEDs.push_back(def);
@@ -234,7 +239,7 @@ bool CPSLibrary::Load(const char* nm)
 		{
 			PS::CPGDef* def = xr_new<PS::CPGDef>();
 			def->m_Name = _path;
-			if (def->Load2(ini))
+			if (xrr_simulation::ParticleFiles::add(particle_files, def, path))
             {
                 m_all_ps.push_back(def->m_Name);
                 m_PGDs.push_back(def);
@@ -388,6 +393,7 @@ bool CPSLibrary::Save()
 
 bool CPSLibrary::Save2()
 {
+	if (particle_files) particle_files->resolve_all(m_PEDs, m_PGDs);
 	FS.dir_delete("$game_particles$", "", TRUE);
 	string_path fn;
 	for (PS::PEDIt it = m_PEDs.begin(); it != m_PEDs.end(); ++it)
@@ -414,6 +420,7 @@ bool CPSLibrary::Save2()
 
 bool CPSLibrary::Save(const char* nm)
 {
+	if (particle_files) particle_files->resolve_all(m_PEDs, m_PGDs);
 	CMemoryWriter F;
 
 	F.open_chunk(PS_CHUNK_VERSION);

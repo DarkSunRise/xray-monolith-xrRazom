@@ -15,8 +15,11 @@ namespace PS
 	DEFINE_VECTOR(CPGDef*, PGDVec, PGDIt);
 } // namespace PS
 
+namespace xrr_simulation { class ParticleFiles; }
+
 class ECORE_API CPSLibrary : public particles_systems::library_interface
 {
+	xrr_simulation::ParticleFiles* particle_files = nullptr;
 	PS::PEDVec m_PEDs;
 	PS::PGDVec m_PGDs;
 	xr_vector<shared_str> m_all_ps;
