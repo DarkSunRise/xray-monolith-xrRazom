@@ -230,6 +230,9 @@ def prepare_world(base, root, config, clients, headless_only=False):
     for game, *_ in games:
         if game.exists() and (game/'s3-headless-only.txt').exists() != headless_only:
             raise SystemExit('Use a new directory to switch between full and simulation-only assets')
+        if game.exists() and headless_only and ((base/'s3-packed-source.txt').is_file() !=
+                                                (game/'db/s3/s3_001.db0').is_file()):
+            raise SystemExit('Use a new directory to switch between loose and packed simulation media')
     for game, role, port, nick in games:
         server = role == 'server'
         # An unattended client runs the test driver, and a map never does.
@@ -303,6 +306,8 @@ if __name__ == '__main__':
         parser.error('--play requires --role travel')
     if not (base/'db/files.db0').is_file() or not (base/'gamedata/scripts/zcc_casual_coop.script').is_file():
         parser.error('Use the Game folder of an installed Squad3 MT beta 2')
+    if (base/'s3-packed-source.txt').is_file() and not a.headless_only:
+        parser.error('A packed simulation donor requires --headless-only')
     if not 1024 <= a.port <= 65535 or not re.fullmatch(r'[A-Za-z]:[\\/][A-Za-z0-9._\\/,-]+',str(root)):
         parser.error('Use a short absolute destination without spaces and a valid port')
     if base.drive != root.drive or root.is_relative_to(base) or base.is_relative_to(root):
