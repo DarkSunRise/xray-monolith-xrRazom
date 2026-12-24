@@ -61,6 +61,7 @@ def state(npc, nick, level):
 
 
 lab.gather()
+lab.warm(GARBAGE)
 walks = Walk(lab, first), Walk(lab, second)
 for walk in walks:
     walk.visit(CORDON, -221.0, -19.9, -168.2)
@@ -72,7 +73,6 @@ lab.lua(f"""do
     local npc = level.object_by_id({mine})
     alife_create_item('medkit', npc)
     npc:iterate_inventory(function(_, item) if IsWeapon(item) then item:set_condition(0.61) end end, npc)
-    npc:set_health_ex(0.4)
     txr_paid_companions.paid_companions[get_object_squad(npc).id] = {{ members_id = {{ {mine} }}, guard_period = 86400,
         join_time = utils_data.CTime_to_table(game.get_game_time()) }}
 end""", CORDON)
@@ -85,11 +85,6 @@ wait_for(lambda: lab.lua(WAITS.format(theirs)) == "true", "the second companion 
 second.lua(f"axr_companions.set_companion_to_wait_state(level.object_by_id({mine}))")
 time.sleep(2)
 require(lab.lua(WAITS.format(mine)) == "false", "a stranger orders the companion of somebody else")
-before = state(mine, TRAVELLER, CORDON)
-print("before", before)
-require(before[4] == TRAVELLER.lower() and before[5] == "86400", "not hired by the first player")
-first.send("cross", GARBAGE)
-left = float(before[2])  # companions heal themselves while the next map opens
 
 
 def has_left():
@@ -106,7 +101,22 @@ def has_left():
     return False
 
 
-wait_for(has_left, "the companion to leave", 90)
+# GAMMA heals 0.1 every ten seconds. A cold destination may take a minute
+# to open. Delay the source map's next tick only for this QA transfer so
+# restoring the default 1.0 can never pass as a successful health copy.
+try:
+    lab.lua(f"""do
+        ResetTimeEvent('cycle', 'companion_healing', 110)
+        level.object_by_id({mine}):set_health_ex(0.4)
+    end""", CORDON)
+    before = state(mine, TRAVELLER, CORDON)
+    print("before", before)
+    require(before[4] == TRAVELLER.lower() and before[5] == "86400", "not hired by the first player")
+    left = float(before[2])
+    first.send("cross", GARBAGE)
+    wait_for(has_left, "the companion to leave", 90)
+finally:
+    lab.lua("ResetTimeEvent('cycle', 'companion_healing', 10)", CORDON)
 wait_for(lambda: lab.lua(HIRED, GARBAGE), "the companion on the next map", 30)
 new, = lab.lua(HIRED, GARBAGE).split()
 health = float(state(new, TRAVELLER, GARBAGE)[2])  # at once, for companions heal themselves in half a minute
