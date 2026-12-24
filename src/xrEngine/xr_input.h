@@ -1,8 +1,12 @@
 #ifndef __XR_INPUT__
 #define __XR_INPUT__
 
+#ifdef S3_NATIVE
+#include "headless_keys.h"
+#else
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
+#endif
 
 class ENGINE_API IInputReceiver;
 
@@ -29,6 +33,7 @@ public:
 		COUNT_KB_BUTTONS = 256
 	};
 
+#ifndef S3_NATIVE
 	struct sxr_mouse
 	{
 		DIDEVCAPS capabilities;
@@ -50,6 +55,10 @@ private:
 	LPDIRECTINPUTDEVICE8 pMouse; // The DIDevice7 interface
 	LPDIRECTINPUTDEVICE8 pKeyboard; // The DIDevice7 interface
 	//----------------------
+#else
+private:
+	bool exclusiveInput = false;
+#endif
 	u32 timeStamp[COUNT_MOUSE_AXIS];
 	u32 timeSave[COUNT_MOUSE_AXIS];
 	int offs[COUNT_MOUSE_AXIS];
@@ -58,10 +67,12 @@ private:
 	//----------------------
 	BOOL KBState[COUNT_KB_BUTTONS];
 
+#ifndef S3_NATIVE
 	HRESULT CreateInputDevice(LPDIRECTINPUTDEVICE8* device, GUID guidDevice,
 	                          const DIDATAFORMAT* pdidDataFormat, u32 dwFlags,
 	                          u32 buf_size);
 
+#endif
 	// xr_stack<IInputReceiver*> cbStack;
 	xr_vector<IInputReceiver*> cbStack;
 
@@ -70,8 +81,10 @@ private:
 
 public:
 	void resetMouseState();
+#ifndef S3_NATIVE
 	sxr_mouse mouse_property;
 	sxr_key key_property;
+#endif
 	u32 dwCurTime;
 
 	void SetAllAcquire(BOOL bAcquire = TRUE);

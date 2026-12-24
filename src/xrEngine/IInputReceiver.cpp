@@ -33,8 +33,10 @@ void IInputReceiver::IR_OnDeactivate(void)
 	for (i = 0; i < CInput::COUNT_MOUSE_BUTTONS; i++)
 		if (IR_GetBtnState(i))
 			IR_OnMouseRelease(i);
+#ifdef _WIN32
 	IR_OnMouseStop(DIMOFS_X, 0);
 	IR_OnMouseStop(DIMOFS_Y, 0);
+#endif
 }
 
 void IInputReceiver::IR_OnActivate(void)
@@ -60,13 +62,17 @@ void IInputReceiver::IR_GetMousePosScreen(Ivector2& p)
 		p.set(int(RDEVICE.clientWidth / 2), int(RDEVICE.clientHeight / 2));
 		return;
 	}
+#ifdef _WIN32
 	GetCursorPos((LPPOINT)&p);
+#endif
 }
 
 void IInputReceiver::IR_GetMousePosReal(HWND hwnd, Ivector2& p)
 {
 	IR_GetMousePosScreen(p);
+#ifdef _WIN32
 	if (hwnd) ScreenToClient(hwnd, (LPPOINT)&p);
+#endif
 }
 
 void IInputReceiver::IR_GetMousePosReal(Ivector2& p)

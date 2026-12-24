@@ -76,7 +76,7 @@ CDemoRecord::CDemoRecord(const char* name, float life_time, BOOL return_ctrl_inp
 	 psHUD_Flags.set(HUD_CROSSHAIR, FALSE);
 	 */
 	m_b_redirect_input_to_level = false;
-	_unlink(name);
+	FS.file_delete(name);
 	file = FS.w_open(name);
 	isInputBlocked = FALSE;
 	pDemoRecords = nullptr;

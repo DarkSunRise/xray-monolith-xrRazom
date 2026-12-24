@@ -5,6 +5,7 @@
 #include "xr_input.h"
 #include "../xrCore/profiler.h"
 
+#ifdef _WIN32
 #pragma warning(disable:4995)
 // mmsystem.h
 #define MMNOSOUND
@@ -16,9 +17,14 @@
 // d3dx9.h
 #include <d3dx9.h>
 #pragma warning(default:4995)
+#endif
 
 #include "x_ray.h"
+#ifdef _WIN32
 #include "discord\discord.h"
+#else
+#include "xrRazom/server/native/simulation.h"
+#endif
 bool xrr_session_active();          // xrRazom: defined in xrGame, declared in bridge/xrr_bridge_core.h
 #include "render.h"
 #include "renderdoc_integration.h"
@@ -47,6 +53,7 @@ bool xrr_session_active();          // xrRazom: defined in xrGame, declared in b
 #include "CustomHUD.h"
 #include "EngineThreading.h"
 #include "IGame_Level.h"
+#include "PS_instance.h"
 
 #include "Rain.h"
 
@@ -72,8 +79,10 @@ BOOL mt_calc_bones = TRUE;
 BOOL psLua_ParallelGC = TRUE;
 BOOL psLua_ParallelGC_debug = FALSE;
 
+#ifdef _WIN32
 extern discord::Core* discord_core;
 extern bool use_discord;
+#endif
 
 extern Fvector4 ps_ssfx_grass_interactive;
 
@@ -230,6 +239,7 @@ ENGINE_API xr_list<LOADING_EVENT> g_loading_events;
 
 extern bool IsMainMenuActive(); //ECO_RENDER add
 
+#ifdef _WIN32
 static HMONITOR g_StartupMonitor = NULL;
 
 #include "MonitorList.h"
@@ -326,10 +336,12 @@ float GetMonitorRefresh()
 	else
 		return 1.f / lpDevMode.dmDisplayFrequency;
 }
+#endif
 
 extern int ps_framelimiter;
 
 CTimer FreezeTimer;
+#ifdef _WIN32
 void mt_FreezeThread(void *ptr) {
 	float freezetime = 0.f;
 	float repeatcheck = 500.f;
@@ -366,6 +378,7 @@ void CRenderDevice::SetStreamlineMarker(sl::PCLMarker marker)
 	(void)marker;
 #endif
 }
+#endif
 
 void CRenderDevice::on_idle()
 {
@@ -512,6 +525,7 @@ void CRenderDevice::on_idle()
 	// Matrices
 	START_PROFILE("Matrices", PROF_CAT(Camera));
 	mFullTransform.mul(mProject, mView);
+#ifdef _WIN32
 	if (!xrr_simulation::no_device())
 	{
 		mFullTransformHud.mul(mProjectHud, mView);
@@ -568,6 +582,7 @@ void CRenderDevice::on_idle()
 		//RCache.set_xform_project ( mProject );
 		D3DXMatrixInverse((D3DXMATRIX*)&mInvFullTransform, 0, (D3DXMATRIX*)&mFullTransform);
 	}
+#endif
 
 	vCameraPosition_saved = vCameraPosition;
 	mFullTransform_saved = mFullTransform;
@@ -602,6 +617,7 @@ void CRenderDevice::on_idle()
 #ifdef ECO_RENDER // ECO_RENDER START
 	const bool limit_frame = !simulate_only && !xrr_loading::uncapped_precache(dwPrecacheFrame) &&
 		(Device.Paused() || IsMainMenuActive() || ps_framelimiter);
+#ifdef _WIN32
 	if (limit_frame && !xrr_simulation::windowless())
 	{
 		PROF_EVENT("Eco Render", PROF_CAT(Wait));
@@ -624,12 +640,15 @@ void CRenderDevice::on_idle()
 		}
 		tlastf = std::chrono::high_resolution_clock::now();
 	}
+#endif
 #endif // ECO_RENDER END
 	if (record)
 		frame_record.cap[1] = CPU::QPC();
 
 #ifndef DEDICATED_SERVER
+#ifdef _WIN32
     SetStreamlineMarker(sl::PCLMarker::eRenderSubmitStart);
+#endif
 
 	Statistic->RenderTOTAL_Real.FrameStart();
 	Statistic->RenderTOTAL_Real.Begin();
@@ -659,7 +678,9 @@ void CRenderDevice::on_idle()
 	Statistic->RenderTOTAL_Real.FrameEnd();
 	Statistic->RenderTOTAL.accum = Statistic->RenderTOTAL_Real.accum;
 
+#ifdef _WIN32
     SetStreamlineMarker(sl::PCLMarker::eRenderSubmitEnd);
+#endif
 #endif
 	Device.isRendering = false;
 
@@ -717,6 +738,7 @@ void CRenderDevice::Screenshot()
 
 void CRenderDevice::message_loop()
 {
+#ifdef _WIN32
 #ifdef INGAME_EDITOR
     if (editor())
     {
@@ -749,8 +771,12 @@ void CRenderDevice::message_loop()
 		}
 		on_idle();
 	}
+#else
+	while (xrr_simulation::running()) on_idle();
+#endif
 }
 
+#ifdef _WIN32
 void mt_DiscordThread(void*)
 {
 	while (true)
@@ -776,6 +802,7 @@ void mt_DiscordThread(void*)
 		}
 	}
 }
+#endif
 
 void CRenderDevice::Run()
 {
@@ -796,8 +823,10 @@ void CRenderDevice::Run()
 	}
 
 	// Start extra threads
+#ifdef _WIN32
 	thread_spawn(mt_FreezeThread, "Freeze detecting thread", 0, 0);
 	if (!xrr_simulation::windowless()) thread_spawn(mt_DiscordThread, "X-RAY Discord thread", 0, 0);
+#endif
 	// Message cycle
 	seqAppStart.Process(rp_AppStart);
 
@@ -808,6 +837,7 @@ void CRenderDevice::Run()
 		b_is_Active = TRUE;
 		Msg("[s3headless] no render window or physical input");
 	}
+#ifdef _WIN32
 	else if (xr_hidden_window())
 	{
 		b_is_Active = TRUE;
@@ -816,6 +846,7 @@ void CRenderDevice::Run()
 	}
 	else if (!Core.ParamsData.test(ECoreParams::no_focus))
 		SetForegroundWindow(m_hWnd);
+#endif
 	message_loop();
 
 	seqAppEnd.Process(rp_AppEnd);
@@ -831,12 +862,16 @@ void CRenderDevice::FrameMove()
 {
 	PROF_EVENT("Render: Frame Move", PROF_CAT(Rendering));
 
+#ifdef _WIN32
 	if (InterlockedExchange(&g_monitor_list_dirty, 0))
 		refresh_vid_monitor_list();
+#endif
 
 	dwFrame++;
 	Core.dwFrame = dwFrame;
+#ifdef _WIN32
 	renderdoc_poll_captures();
+#endif
 	dwTimeContinual = TimerMM.GetElapsed_ms() - app_inactive_time;
 	if (psDeviceFlags.test(rsConstantFPS))
 	{
@@ -965,6 +1000,7 @@ bool CRenderDevice::Paused()
 	return g_pauseMngr().Paused();
 }
 
+#ifdef _WIN32
 void CRenderDevice::OnWM_Activate(WPARAM wParam, LPARAM lParam)
 {
 	if (xr_hidden_window())
@@ -1039,6 +1075,7 @@ void CRenderDevice::OnWM_Activate(WPARAM wParam, LPARAM lParam)
 		}
 	}
 }
+#endif
 
 void CRenderDevice::AddSeqFrame(pureFrame* f, bool mt)
 {

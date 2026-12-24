@@ -4,6 +4,9 @@
 
 #include "stdafx.h"
 #include "EngineAPI.h"
+#ifdef S3_NATIVE
+#include "xrRazom/server/native/simulation.h"
+#endif
 #include "../xrcdb/xrXRC.h"
 
 //#include "securom_api.h"
@@ -46,8 +49,10 @@ void __cdecl dummy(void)
 #pragma comment(lib, "vfw32.lib")
 #pragma comment(lib, "nvapi.lib")
 
+#ifdef _WIN32
 #if !defined(STATIC_RENDERER_R1) && !defined(STATIC_RENDERER_R2) && !defined(STATIC_RENDERER_R3) && !defined(STATIC_RENDERER_R4)
 	#error Select one of the renderers R1, R2, R3, or R4
+#endif
 #endif
 
 #ifdef STATIC_RENDERER_R1
@@ -241,6 +246,9 @@ void CEngineAPI::Initialize(void)
     }
 #endif
 
+#ifdef S3_NATIVE
+	xrr_simulation::install_renderer();
+#endif
 	Device.ConnectToRender();
 
 	// game
@@ -262,6 +270,7 @@ void CEngineAPI::Initialize(void)
 	//////////////////////////////////////////////////////////////////////////
 	// vTune
 	tune_enabled = FALSE;
+#ifdef _WIN32
 	if (Core.ParamsData.test(ECoreParams::tune))
 	{
 		LPCSTR g_name = "vTuneAPI.dll";
@@ -276,6 +285,7 @@ void CEngineAPI::Initialize(void)
 		tune_resume = (VTResume*)GetProcAddress(hTuner, "VTResume");
 		R_ASSERT(tune_resume);
 	}
+#endif
 }
 
 void CEngineAPI::Destroy(void)
@@ -283,7 +293,11 @@ void CEngineAPI::Destroy(void)
 	//if (hGame) { FreeLibrary(hGame); hGame = 0; }
 	DllMainXrGame(NULL, DLL_PROCESS_DETACH, NULL);
 	//if (hRender) { FreeLibrary(hRender); hRender = 0; }
+#ifdef _WIN32
 	DLL_MAIN_RENDERER(NULL, DLL_PROCESS_DETACH, NULL);
+#else
+	xrr_simulation::remove_renderer();
+#endif
 	pCreate = 0;
 	pDestroy = 0;
 	Engine.Event._destroy();
@@ -401,6 +415,9 @@ void CEngineAPI::CreateRendererList()
 	//hRender = 0;
 	bool proceed = true;
 	xr_vector<LPCSTR> _tmp;
+#ifdef S3_NATIVE
+	_tmp.push_back("renderer_headless");
+#endif
 #ifdef STATIC_RENDERER_R1
 	_tmp.push_back("renderer_r1");
 #endif

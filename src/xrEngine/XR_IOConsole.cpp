@@ -782,7 +782,9 @@ void CConsole::Show()
 
 	bVisible = true;
 
+#ifdef _WIN32
 	if (!xr_hidden_window()) GetCursorPos(&m_mouse_pos);
+#endif
 
 	ec().clear_states();
 	scroll_delta = 0;
@@ -812,10 +814,12 @@ void CConsole::Hide()
 	// if ( g_pGameLevel ||
 	// ( g_pGamePersistent && g_pGamePersistent->m_pMainMenu && g_pGamePersistent->m_pMainMenu->IsActive() ))
 
+#ifdef _WIN32
 	if (!xr_hidden_window() && pInput->get_exclusive_mode())
 	{
 		SetCursorPos(m_mouse_pos.x, m_mouse_pos.y);
 	}
+#endif
 
 	bVisible = false;
 	reset_selected_tip();

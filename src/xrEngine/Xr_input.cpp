@@ -7,8 +7,10 @@
 #include "IInputReceiver.h"
 //#include "../include/editor/ide.hpp"
 
+#ifdef _WIN32
 #ifndef _EDITOR
 # include "xr_input_xinput.h"
+#endif
 #endif
 CInput* pInput = NULL;
 IInputReceiver dummyController;
@@ -29,6 +31,7 @@ int KEYBOARDBUFFERSIZE = 128;
 static bool g_exclusive = false;
 extern u32 g_screenmode;
 
+#ifdef _WIN32
 static void on_error_dialog(bool before)
 {
 #ifdef INGAME_EDITOR
@@ -46,6 +49,7 @@ static void on_error_dialog(bool before)
 
 	pInput->acquire(true);
 }
+#endif
 
 CInput::CInput(BOOL bExclusive, int deviceForInit)
 {
@@ -53,12 +57,14 @@ CInput::CInput(BOOL bExclusive, int deviceForInit)
 
 	if (!xrr_simulation::windowless()) Log("Starting INPUT device...");
 
+#ifdef _WIN32
 	pDI = NULL;
 	pMouse = NULL;
 	pKeyboard = NULL;
 
 	//=====================Mouse
 	mouse_property.mouse_dt = 25;
+#endif
 
 	ZeroMemory(mouseState, sizeof(mouseState));
 	ZeroMemory(KBState, sizeof(KBState));
@@ -68,6 +74,7 @@ CInput::CInput(BOOL bExclusive, int deviceForInit)
 
 	//===================== Dummy pack
 	iCapture(&dummyController);
+#ifdef _WIN32
 	if (xrr_simulation::windowless()) return;
 
 	if (!pDI)
@@ -100,10 +107,12 @@ CInput::CInput(BOOL bExclusive, int deviceForInit)
 	Device.seqAppDeactivate.Add(this, REG_PRIORITY_HIGH);
 	Device.seqFrame.Add(this, REG_PRIORITY_HIGH);
 #endif
+#endif
 }
 
 CInput::~CInput(void)
 {
+#ifdef _WIN32
 #ifdef ENGINE_BUILD
 	Device.seqFrame.Remove(this);
 	Device.seqAppDeactivate.Remove(this);
@@ -126,12 +135,14 @@ CInput::~CInput(void)
 
 	if (pDI) _SHOW_REF("Input: ", pDI);
 	_RELEASE(pDI);
+#endif
 }
 
 //-----------------------------------------------------------------------------
 // Name: CreateInputDevice()
 // Desc: Create a DirectInput device.
 //-----------------------------------------------------------------------------
+#ifdef _WIN32
 HRESULT CInput::CreateInputDevice(LPDIRECTINPUTDEVICE8* device, GUID guidDevice, const DIDATAFORMAT* pdidDataFormat,
                                   u32 dwFlags, u32 buf_size)
 {
@@ -319,6 +330,11 @@ void CInput::KeyUpdate()
 	#endif
 	*/
 }
+#else
+void CInput::SetAllAcquire(BOOL) {}
+void CInput::SetMouseAcquire(BOOL) {}
+void CInput::SetKBDAcquire(BOOL) {}
+#endif
 
 void CInput::resetMouseState()
 {
@@ -327,6 +343,7 @@ void CInput::resetMouseState()
 	}
 }
 
+#ifdef _WIN32
 bool CInput::get_dik_name(int dik, LPSTR dest_str, int dest_sz)
 {
 	if (!pKeyboard) return false;
@@ -416,12 +433,16 @@ bool CInput::dik_to_text(int dik, bool shift, bool caps, bool ctrl, bool alt, bo
 	return true;
 }
 
+#else
+bool CInput::get_dik_name(int, LPSTR, int) { return false; }
+bool CInput::dik_to_text(int, bool, bool, bool, bool, bool, LPSTR, int) { return false; }
+#endif
+
 #define MOUSE_1 (0xED + 100)
 #define MOUSE_8 (0xED + 107)
-
 BOOL CInput::iGetAsyncKeyState(int dik)
 {
-	if (dik < COUNT_KB_BUTTONS)
+	if (dik >= 0 && dik < COUNT_KB_BUTTONS)
 		return !!KBState[dik];
 	else if (dik >= MOUSE_1 && dik <= MOUSE_8)
 	{
@@ -435,11 +456,14 @@ BOOL CInput::iGetAsyncKeyState(int dik)
 BOOL CInput::iGetAsyncBtnState(int btn)
 {
 	if (xrr_simulation::windowless()) return FALSE;
+#ifdef _WIN32
 	if ((btn == 0 || btn == 1) && !!GetSystemMetrics(SM_SWAPBUTTON))
 		btn = btn == 0 ? 1 : 0;
+#endif
 	return !!mouseState[btn];
 }
 
+#ifdef _WIN32
 void CInput::MouseUpdate()
 {
 	if (!pMouse || xr_hidden_window()) return;
@@ -646,13 +670,16 @@ void CInput::MouseUpdate()
 			                                                                             DIMOFS_X, timeStamp[0] = 0);
 	}
 }
+#endif
 
 //-------------------------------------------------------
 void CInput::iCapture(IInputReceiver* p)
 {
 	VERIFY(p);
+#ifdef _WIN32
 	if (pMouse) MouseUpdate();
 	if (pKeyboard) KeyUpdate();
+#endif
 
 	// change focus
 	if (!cbStack.empty())
@@ -734,8 +761,10 @@ void CInput::OnFrame(void)
 	PROF_EVENT("CInput::OnFrame", PROF_CAT(Input));
 	RDEVICE.Statistic->Input.Begin();
 	dwCurTime = RDEVICE.TimerAsync_MMT();
+#ifdef _WIN32
 	if (pKeyboard) KeyUpdate();
 	if (pMouse) MouseUpdate();
+#endif
 	RDEVICE.Statistic->Input.End();
 }
 
@@ -757,6 +786,7 @@ IInputReceiver* CInput::ReceiverBelow(IInputReceiver* p)
 	return nullptr;
 }
 
+#ifdef _WIN32
 void CInput::unacquire()
 {
 	pKeyboard->Unacquire();
@@ -804,3 +834,10 @@ void CInput::feedback(u16 s1, u16 s2, float time)
 	//. set_vibration (s1, s2);
 #endif
 }
+#else
+void CInput::unacquire() {}
+void CInput::acquire(const bool&) {}
+void CInput::exclusive_mode(const bool&) {}
+bool CInput::get_exclusive_mode() { return false; }
+void CInput::feedback(u16, u16, float) {}
+#endif

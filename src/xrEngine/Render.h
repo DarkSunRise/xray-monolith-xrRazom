@@ -487,6 +487,7 @@ struct render_scope
 	~render_scope() { ::Render->ScopeEnd(scope); }
 };
 
-#define RENDER_SCOPE(Name) PROF_EVENT(#Name, PROF_CAT(Rendering)); render_scope renderScope##Name(L#Name)
+#define XR_WIDEN_STRING(text) L##text
+#define RENDER_SCOPE(Name) PROF_EVENT(#Name, PROF_CAT(Rendering)); render_scope renderScope##Name(XR_WIDEN_STRING(#Name))
 
 #endif

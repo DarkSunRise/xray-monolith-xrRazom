@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "xrr_server_frame.h"
+#include <thread>
 #include "render.h"
 #include "xrRazom/core/xrr_server_mode.h"
 
@@ -43,18 +44,24 @@ static void s3_light_tick(u32 now)
 static void s3_wait_for_tick(std::chrono::steady_clock::time_point tick_start, std::chrono::microseconds period)
 {
 	using namespace std::chrono;
+#ifdef _WIN32
 	static const HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
 	R_ASSERT(timer);
+#endif
 	// The next tick is due a period after the last one was, so a late wake-up is made up for.
 	static steady_clock::time_point due;
 	due = _max(due + period, tick_start);
 	if (due > tick_start + period) due = tick_start + period;
 	const auto left = duration_cast<nanoseconds>(due - steady_clock::now()).count();
 	if (left <= 0) return;
+#ifdef _WIN32
 	LARGE_INTEGER relative;
 	relative.QuadPart = -(left / 100);
 	SetWaitableTimer(timer, &relative, 0, nullptr, nullptr, FALSE);
 	WaitForSingleObject(timer, INFINITE);
+#else
+	std::this_thread::sleep_until(due);
+#endif
 }
 
 void xrr_server_frame_submitted() { ++s3_render_submissions; }
@@ -79,8 +86,13 @@ void xrr_server_frame_end(std::chrono::steady_clock::time_point tick_start, u32 
 	const u32 now = GetTickCount();
 	if (ticks == 1 || paused != was_paused || now - last_log_ms >= 10000)
 	{
+#ifdef _WIN32
+		const bool visible = Device.m_hWnd && IsWindowVisible(Device.m_hWnd);
+#else
+		constexpr bool visible = false;
+#endif
 		Msg("[s3server] render world_ticks=%u paused_ticks=%u submitted=%u paused=%d visible=%d",
-			ticks, paused_ticks, submissions, int(paused), int(Device.m_hWnd && IsWindowVisible(Device.m_hWnd)));
+			ticks, paused_ticks, submissions, int(paused), int(visible));
 		xrLogger::FlushLog();
 		last_log_ms = now;
 		was_paused = paused;

@@ -15,12 +15,14 @@
 
 void CRenderDevice::_Destroy(BOOL bKeepTextures)
 {
-	DU->OnDeviceDestroy();
+	if (DU) DU->OnDeviceDestroy();
 
 	// before destroy
 	b_is_Ready = FALSE;
 	if (!xrr_simulation::skip_ui_draw()) Statistic->OnDeviceDestroy();
+#ifdef _WIN32
 	if (!xrr_simulation::windowless()) m_imgui.OnDeviceDestroy();
+#endif
 	::Render->destroy();
 	m_pRender->OnDeviceDestroy(bKeepTextures);
 	//Resources->OnDeviceDestroy (bKeepTextures);
@@ -41,11 +43,13 @@ void CRenderDevice::Destroy(void)
 
 	if (!xrr_simulation::no_device()) Log("Destroying Direct3D...");
 
+#ifdef _WIN32
 	if (!xr_hidden_window())
 	{
 		ShowCursor(TRUE);
 		ClipCursor(NULL);
 	}
+#endif
 	m_pRender->ValidateHW();
 
 	_Destroy(FALSE);
@@ -84,6 +88,7 @@ extern ENGINE_API u32 psCurrentVidMode[];
 
 void CRenderDevice::Reset(bool precache)
 {
+#ifdef _WIN32
 	if (xrr_simulation::windowless()) return;
 	PROF_EVENT("CRenderDevice::Reset", PROF_CAT(Rendering));
 	if (use_reshade)
@@ -147,10 +152,12 @@ void CRenderDevice::Reset(bool precache)
     g_SLWrapper.Update_DLSSOptions();
     g_FSR3Wrapper.InitFSR3();
 #endif
+#endif
 }
 
 bool CRenderDevice::ChangeOutputMonitor(HMONITOR hTargetMon)
 {
+#ifdef _WIN32
 	if (xr_hidden_window()) return false;
 	static bool s_swap_in_progress = false;
 	if (!b_is_Ready)
@@ -226,4 +233,7 @@ bool CRenderDevice::ChangeOutputMonitor(HMONITOR hTargetMon)
 
 	Msg("* vid_monitor: live switch succeeded");
 	return true;
+#else
+	return false;
+#endif
 }

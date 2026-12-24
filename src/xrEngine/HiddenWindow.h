@@ -1,5 +1,8 @@
 #pragma once
 
+#ifdef S3_NATIVE
+inline bool xr_hidden_window() { return true; }
+#else
 #include <shellapi.h>
 #pragma comment(lib, "shell32.lib")
 
@@ -26,3 +29,4 @@ inline bool xr_hidden_window()
     }();
     return hidden;
 }
+#endif

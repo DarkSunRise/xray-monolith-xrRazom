@@ -42,10 +42,16 @@ class Phases
 
     static unsigned long long used()
     {
+#ifdef __linux__
+        timespec spent{};
+        if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &spent)) return 0;
+        return spent.tv_sec * 1000000ull + spent.tv_nsec / 1000;
+#else
         FILETIME created, exited, kernel, user;
         if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return 0;
         const auto ticks = [](FILETIME t) { return (static_cast<unsigned long long>(t.dwHighDateTime) << 32) | t.dwLowDateTime; };
         return (ticks(kernel) + ticks(user)) / 10;
+#endif
     }
 
 public:

@@ -27,6 +27,7 @@
 #include "resource.h"
 #include "LightAnimLibrary.h"
 #include "../xrcdb/ispatial.h"
+#ifdef _WIN32
 #include "Text_Console.h"
 #include <process.h>
 #include <locale.h>
@@ -34,6 +35,9 @@
 #include <unicode\unistr.h>
 #include <unicode\ucnv.h>
 #include <discord\discord.h>
+#else
+#include "xrRazom/server/native/simulation.h"
+#endif
 #include "../xrCore/profiler.h"
 
 #include "xrSash.h"
@@ -49,9 +53,11 @@ extern "C" void XR_EARLY_INIT(int on_demand);
 #define XRAY_MONOLITH_VERSION "X-Ray Monolith v1.5.3"
 ENGINE_API CInifile* pGameIni = NULL;
 BOOL g_bIntroFinished = FALSE;
+#ifdef _WIN32
 extern void Intro(void* fn);
 extern void Intro_DSHOW(void* fn);
 extern int PASCAL IntroDSHOW_wnd(HINSTANCE hInstC, HINSTANCE hInstP, LPSTR lpCmdLine, int nCmdShow);
+#endif
 //int max_load_stage = 0;
 
 // computing build id
@@ -64,10 +70,14 @@ XRCORE_API u32 build_id;
 
 
 //Discord
+#ifdef _WIN32
 discord::Core* discord_core{};
 discord::Activity discordPresence{};
 static int64_t StartTime;
 bool use_discord = true;
+#else
+bool use_discord = false;
+#endif
 #pragma comment(lib, "discord_game_sdk.lib")
 rpc_info discord_gameinfo;
 rpc_strings discord_strings;
@@ -339,6 +349,7 @@ void execUserScript()
 	    Console->Execute("dump_cvar");
 }
 
+#ifdef _WIN32
 void slowdownthread(void*)
 {
 	PROF_EVENT(PROF_CAT(Debug));
@@ -598,17 +609,20 @@ void clearDiscordPresence()
 	if (discord_core)
 		discord_core->ActivityManager().ClearActivity([](discord::Result result) {});
 }
-
+#endif
 void Startup()
 {
+#ifdef _WIN32
 #ifndef DEDICATED_SERVER
 	if (!xrr_simulation::windowless()) fill_vid_monitor_list();
+#endif
 #endif
 
 	InitSound1();
 	execUserScript();
 	InitSound2();
 
+#ifdef _WIN32
 #ifndef DEDICATED_SERVER
 	{
 		LPCSTR p = strstr(Core.Params, "-vid_monitor ");
@@ -646,6 +660,7 @@ void Startup()
 
 	if (!xrr_simulation::windowless()) ResetStartupMonitor();
 #endif
+#endif
 
 	// ...command line for auto start
 	{
@@ -668,6 +683,7 @@ void Startup()
 	g_SpatialSpaceLights = xr_new<ISpatial_DB>();
 
 	// Destroy LOGO
+#ifdef _WIN32
 	if (logoWindow) DestroyWindow(logoWindow);
 	logoWindow = NULL;
 
@@ -681,6 +697,7 @@ void Startup()
 		Msg("[ReShade]: Loaded compatibility addon");
 	else
 		Msg("[ReShade]: ReShade not installed or version too old - didn't load compatibility addon");
+#endif
 
 	// Main cycle
 	Msg("* [x-ray]: Starting Main Loop");
@@ -689,15 +706,19 @@ void Startup()
 	Device.Run();
 
 	// Discord
+#ifdef _WIN32
 	clearDiscordPresence();
+#endif
 	// xrRazom: the GNS poll thread must stop first: ISteamNetworkingSockets lives in
 	// steam_api64.dll and is gone after SteamAPI_Shutdown.
 	xrr_net_global_shutdown();
 	xrr_steam_shutdown();
 
 	//Reshade
+#ifdef _WIN32
 	if (use_reshade)
 		unregister_reshade();
+#endif
 
 	// Destroy APP
 	xr_delete(g_SpatialSpacePhysic);
@@ -726,13 +747,16 @@ void Startup()
 
 	destroySound();
 
+#ifdef _WIN32
 #ifndef DEDICATED_SERVER
 	free_vid_monitor_list();
+#endif
 #endif
 
 	destroyEngine();
 }
 
+#ifdef _WIN32
 static INT_PTR CALLBACK logDlgProc(HWND hw, UINT msg, WPARAM wp, LPARAM lp)
 {
 	switch (msg)
@@ -981,9 +1005,10 @@ void foo()
     fclose(f1);
 }
 #endif // 0
-
+#endif
 ENGINE_API bool g_dedicated_server = false;
 
+#ifdef _WIN32
 #ifndef DEDICATED_SERVER
 
 #endif // DEDICATED_SERVER
@@ -1356,7 +1381,7 @@ int APIENTRY WinMain(HINSTANCE hInstance,
 
 	return (0);
 }
-
+#endif
 LPCSTR _GetFontTexName(LPCSTR section) { return GetFontTextureName(section); }
 
 void _InitializeFont(CGameFont*& F, LPCSTR section, u32 flags)
@@ -1445,9 +1470,13 @@ void CApplication::OnEvent(EVENT E, u64 P1, u64 P2)
 {
 	if (E == eQuit)
 	{
+#ifdef _WIN32
 		g_SASH.EndBenchmark();
 
 		PostQuitMessage(0);
+#else
+		xrr_simulation::request_exit();
+#endif
 
 		for (u32 i = 0; i < Levels.size(); i++)
 		{
@@ -1921,6 +1950,7 @@ void CApplication::LoadAllArchives()
 }
 
 //launcher stuff----------------------------
+#ifdef _WIN32
 extern "C" {
 typedef int __cdecl LauncherFunc(int);
 }
@@ -2023,6 +2053,7 @@ void doBenchmark(LPCSTR name)
 		Startup();
 	}
 }
+#endif
 #pragma optimize("g", off)
 void CApplication::load_draw_internal()
 {

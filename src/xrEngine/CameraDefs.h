@@ -51,13 +51,13 @@ enum ECameraStyle
 	cs_forcedword = u32(-1)
 };
 
-enum ECamEffectorType
+enum ECamEffectorType : int
 {
 	cefDemo = 0,
 	cefNext
 };
 
-enum EEffectorPPType
+enum EEffectorPPType : int
 {
 	ppeNext = 0,
 };

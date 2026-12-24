@@ -15,12 +15,14 @@
 #include "mp_logging.h"
 #include "xr_collide_form.h"
 
+#ifdef _WIN32
 #pragma warning(push)
 #pragma warning(disable:4995)
 #include <intrin.h>
 #pragma warning(pop)
 
 #pragma intrinsic(_InterlockedCompareExchange)
+#endif
 
 inline void CObjectList::o_crow(CObject* O)
 {
@@ -40,6 +42,7 @@ void CObject::MakeMeCrow()
 		return;
 
 	u32 const device_frame_id = Device.dwFrame;
+#ifdef _WIN32
 	u32 const object_frame_id = dwFrame_AsCrow;
 	if (
 		(u32)_InterlockedCompareExchange(
@@ -49,6 +52,13 @@ void CObject::MakeMeCrow()
 		) == device_frame_id
 	)
 		return;
+#else
+	u32 expected = __atomic_load_n(&dwFrame_AsCrow, __ATOMIC_RELAXED);
+	__atomic_compare_exchange_n(&dwFrame_AsCrow, &expected, device_frame_id,
+		false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+	if (expected == device_frame_id)
+		return;
+#endif
 
 	VERIFY(dwFrame_AsCrow == device_frame_id);
 

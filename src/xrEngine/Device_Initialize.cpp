@@ -43,6 +43,7 @@ PROTECT_API void CRenderDevice::Initialize()
 	TimerMM.Start();
 	if (xrr_simulation::windowless()) return;
 
+#ifdef _WIN32
 #ifdef INGAME_EDITOR
     if (Core.ParamsData.test(ECoreParams::editor))
         initialize_editor();
@@ -98,4 +99,5 @@ PROTECT_API void CRenderDevice::Initialize()
 
 	Device.seqAppStart.Add(&m_imgui);
 	Device.seqAppEnd.Add(&m_imgui);
+#endif
 }

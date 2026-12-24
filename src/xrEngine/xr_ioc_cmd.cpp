@@ -698,12 +698,14 @@ public:
 			}
 		}
 
+#ifdef _WIN32
 		RECT winRect;
 		GetClientRect(Device.m_hWnd, &winRect);
 		Device.clientWidth = winRect.right;
 		Device.clientHeight = winRect.bottom;
 		MapWindowPoints(Device.m_hWnd, nullptr, reinterpret_cast<LPPOINT>(&winRect), 2);
 		ClipCursor(&winRect);
+#endif
 	}
 };
 //-----------------------------------------------------------------------
@@ -959,6 +961,7 @@ public:
 
 	virtual void Execute(LPCSTR args) override
 	{
+#ifdef _WIN32
 		if (xrr_simulation::windowless()) return;
 		if (!Device.b_is_Ready)
 		{
@@ -979,6 +982,7 @@ public:
 
 		if (!Device.ChangeOutputMonitor(h))
 			Msg("! vid_monitor: live switch unavailable; restart to apply '%s'", args);
+#endif
 	}
 
 	virtual void Status(TStatus& S)
@@ -1079,7 +1083,9 @@ public:
 	CCC_Editor(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
 	void Execute(pcstr args) override
 	{
+#ifdef _WIN32
 		Device.imgui().Show(true);
+#endif
 	}
 };
 
@@ -1169,9 +1175,11 @@ void CCC_Register()
 	CMD1(CCC_LoadCFG, "cfg_load");
 	CMD1(CCC_DumpCVars, "dump_cvar");
         CMD4(CCC_Integer, "dump_cvar_enable", &dump_cvar_enable, 0, 1);
+#ifdef _WIN32
 	CMD1(CCC_RenderDocCapture, "rdoc_capture");
 	CMD1(CCC_RenderDocOpen, "rdoc_open");
 	CMD1(CCC_RenderDocOverlay, "rdoc_overlay");
+#endif
 
 	CMD3(CCC_Mask, "mt_particles", &psDeviceFlags, mtParticles);
 

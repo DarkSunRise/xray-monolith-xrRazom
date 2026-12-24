@@ -122,7 +122,9 @@ void CRenderDevice::_Create(LPCSTR shName)
 	_SetupStates();
 
 	m_pRender->OnDeviceCreate(shName);
+#ifdef _WIN32
 	if (!xrr_simulation::windowless()) m_imgui.OnDeviceCreate();
+#endif
 	dwFrame = 0;
 }
 
@@ -175,18 +177,21 @@ PROTECT_API void CRenderDevice::Create()
 	if (b_is_Ready) return; // prevent double call
 
 	u32 w = 1280, h = 720;
+#ifdef _WIN32
 	int monX = 0, monY = 0;
 	if (!xrr_simulation::windowless())
 	{
 		GetMonitorResolution(w, h);
 		GetMonitorPosition(monX, monY);
 	}
+#endif
 	if (psCurrentVidMode[0] == 0 || psCurrentVidMode[1] == 0)
 	{
 		psCurrentVidMode[0] = w;
 		psCurrentVidMode[1] = h;
 	}
 
+#ifdef _WIN32
 	const bool hidden = xr_hidden_window();
 	if (hidden) g_screenmode = 0;
 	DWORD style;
@@ -207,6 +212,7 @@ PROTECT_API void CRenderDevice::Create()
 		SetWindowPos(m_hWnd, HWND_TOP, monX, monY, w, h, SWP_FRAMECHANGED |
 			(hidden ? SWP_NOACTIVATE | SWP_NOZORDER | SWP_HIDEWINDOW : 0));
 	}
+#endif
 
 	Statistic = xr_new<CStats>();
 #ifdef DEBUG
@@ -254,6 +260,7 @@ PROTECT_API void CRenderDevice::Create()
 		Current_RenderScale = 1.f;
 	}
 
+#ifdef _WIN32
 	if (m_hWnd) DisableProcessWindowsGhosting();
 
 	RECT winRect = {0, 0, LONG(dwWidth), LONG(dwHeight)};
@@ -271,6 +278,11 @@ PROTECT_API void CRenderDevice::Create()
 		// A window never activated gets no WM_ACTIVATE, and an inactive device neither renders nor ticks at full rate.
 		b_is_Active = TRUE;
 	}
+#else
+	clientWidth = dwWidth;
+	clientHeight = dwHeight;
+	b_is_Active = TRUE;
+#endif
 
 	string_path fname;
 	FS.update_path(fname, "$game_data$", "shaders.xr");

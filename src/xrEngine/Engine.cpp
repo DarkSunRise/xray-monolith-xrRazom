@@ -59,11 +59,13 @@ void CEngine::Destroy()
 
 	//if (hPSGP)
 	{
+#ifdef _WIN32
 		//ttapi_Done_func* ttapi_Done = (ttapi_Done_func*)GetProcAddress(hPSGP, "ttapi_Done");
 		ttapi_Done_func* ttapiDone = ttapi_Done;
 		R_ASSERT(ttapiDone);
 		if (ttapiDone)
 			ttapiDone();
+#endif
 
 		//FreeLibrary(hPSGP);
 		hPSGP = 0;

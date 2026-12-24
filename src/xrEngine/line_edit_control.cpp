@@ -108,13 +108,21 @@ namespace text_editor
 
 	static inline bool get_caps_lock_state()
 	{
+#ifdef _WIN32
 		return (GetKeyState(VK_CAPITAL) & 1) != 0;
+#else
+		return false;
+#endif
 	}
 
     // demonized: use DISABLED numlock for scrolling, like in normal apps
     bool line_edit_control::get_num_lock_state()
     {
+#ifdef _WIN32
         return (GetKeyState(VK_NUMLOCK) & 1) == 0;
+#else
+		return false;
+#endif
     }
 
 	void line_edit_control::update_key_states()
@@ -801,7 +809,9 @@ namespace text_editor
 
 	void line_edit_control::SwitchKL()
 	{
+#ifdef _WIN32
 		ActivateKeyboardLayout((HKL)HKL_NEXT, 0);
+#endif
 	}
 
 	// -------------------------------------------------------------------------------------------------
