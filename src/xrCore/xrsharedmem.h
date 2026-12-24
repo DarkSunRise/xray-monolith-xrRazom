@@ -79,8 +79,9 @@ private:
 	cdb container{cdb::allocator_type(&index_bytes)};
 #endif
 public:
+	// Returns one owned reference, acquired under the same lock as clean().
 	smem_value* dock(u32 dwCRC, u32 dwLength, void* ptr);
-	void clean();
+	size_t clean(); // Payload bytes released
 	void dump();
 	// Signed net savings in bytes versus one payload per reference. Includes block
 	// headers and all retained index allocations; excludes heap-private metadata.
@@ -132,7 +133,6 @@ public:
 	void create(u32 dwCRC, u32 dwLength, T* ptr)
 	{
 		smem_value* v = g_pSharedMemoryContainer->dock(dwCRC, dwLength * sizeof(T), ptr);
-		if (0 != v) v->dwReference.fetch_add(1, std::memory_order_relaxed);
 		_dec();
 		p_ = v;
 	}

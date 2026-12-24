@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "r4.h"
 #include "../../xrGame/xrRazom/server/xrr_headless.h"
+#include "../../xrGame/xrRazom/server/xrr_model_unload.h"
 #include "../xrRender/ResourceManager.h"
 #include "../xrRender/fbasicvisual.h"
 #include "../../xrEngine/fmesh.h"
@@ -199,7 +200,7 @@ void CRender::level_Unload()
 	dxRenderDeviceRender::Instance().Resources->ReleasePinnedShaders();
 
 	const bool clearResources = psDeviceFlags2.test(rsClearAllResources);
-	if (psDeviceFlags2.test(rsClearModels) || clearResources)
+	if (psDeviceFlags2.test(rsClearModels) || clearResources || xrr_simulation::release_idle_models())
 	{
 		Models->ClearPool(true);
 		Visuals.clear_and_free();
@@ -209,7 +210,9 @@ void CRender::level_Unload()
 			dxRenderDeviceRender::Instance().ResourcesDestroyNecessaryTextures();
 			dxRenderDeviceRender::Instance().Resources->Evict();
 		}
-		dxRenderDeviceRender::Instance().Resources->Dump(false);
+		if (!xrr_simulation::no_device())
+			dxRenderDeviceRender::Instance().Resources->Dump(false);
+		xrr_simulation::release_idle_blocks();
 		//static int unload_counter = 0;
 		//Msg("The Level Unloaded.======================== %d", ++unload_counter);
 	}

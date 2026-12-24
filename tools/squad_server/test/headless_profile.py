@@ -19,7 +19,8 @@ from run_crowd import Memory
 from run_online import BARRACKS, CORDON, OnlineLab
 from run_travel import log_for, require, same_character, wait_for
 from walk import protect
-from load.headless_results import cform_reports, face_report, module_counts, motion_report, verify_backend, verify_log
+from load.headless_results import (cform_reports, face_report, module_counts, motion_report, unload_reports,
+                                   verify_backend, verify_log)
 
 
 BAR = "l05_bar"
@@ -258,6 +259,14 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
                 result[level]["server"]["starting_to_running_s"] = second
     log = player.release(sessions=1 + moves)
     lab.stop()
+    if not gpu and moves and stage in (None, 6):
+        sweep = "-s3_keep_models" not in flags and "-s3_keep_shared" not in flags
+        releases = unload_reports(log, moves, sweep=sweep)
+        if releases:
+            for visit, record in zip(visits, releases):
+                visit["client"].update(record)
+            print("Model unloads", len(releases), "payload bytes released",
+                  sum(row["unloaded_shared_bytes"] for row in releases), flush=True)
     if all_maps:
         verify_log(log, 6, "client")
         for level, record in result.items():
@@ -345,6 +354,9 @@ if __name__ == "__main__":
     cform = parser.add_mutually_exclusive_group()
     cform.add_argument("--stock-cform", action="store_true", help="build the intermediate OPCODE tree as well")
     cform.add_argument("--verify-cform", action="store_true", help="compare every static collision node with OPCODE")
+    models = parser.add_mutually_exclusive_group()
+    models.add_argument("--keep-models", action="store_true", help="retain unused model bases between levels")
+    models.add_argument("--keep-shared", action="store_true", help="free model bases but retain unused shared data")
     parser.add_argument("--eager-particles", action="store_true", help="load the whole particle library up front")
     parser.add_argument("--verify-xml", action="store_true", help="compare expanded XML bytes with stock includes")
     parser.add_argument("--repeat-xml", action="store_true", help="read repeated XML includes individually")
@@ -375,6 +387,10 @@ if __name__ == "__main__":
         extra.append("-s3_stock_cform")
     if args.verify_cform:
         extra.append("-s3_verify_cform")
+    if args.keep_models:
+        extra.append("-s3_keep_models")
+    if args.keep_shared:
+        extra.append("-s3_keep_shared")
     if args.eager_particles:
         extra.append("-s3_eager_particles")
     if args.verify_xml and args.repeat_xml:

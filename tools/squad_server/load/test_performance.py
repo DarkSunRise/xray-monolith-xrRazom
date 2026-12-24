@@ -13,11 +13,25 @@ from headless_profile import destinations, startup
 from load_profile import Samples, client, server, summary
 from run_crowd import ticks
 from headless_results import (BAR, CORDON, FIELDS, MEMORY, TRAVEL, cform_reports, compare_data, face_report, module_counts,
-                              motion_report, summarize, verified_linux, verified_trial, verify_backend, verify_log,
+                              motion_report, summarize, unload_reports, verified_linux, verified_trial, verify_backend, verify_log,
                               visit_series, wine_media_modules)
 
 
 class HeadlessTests(unittest.TestCase):
+    def test_require_one_sweep_between_each_pair_of_loaded_levels(self):
+        joined = b"[s3headless] shared_blocks_bytes=64000\n"
+        freed = b"[s3headless] unloaded_shared_bytes=24000 sweep_us=57\n"
+        trip = joined + freed + joined
+        self.assertEqual(unload_reports(trip, 1), [{"unloaded_shared_bytes": 24000, "sweep_us": 57}])
+        self.assertEqual(unload_reports(trip + freed, 1), unload_reports(trip, 1))
+        self.assertEqual(unload_reports(joined * 2, 1, sweep=False), [])
+        with self.assertRaises(ValueError):
+            unload_reports(trip, 1, sweep=False)
+        for bad in (b"", joined * 2, freed + joined * 2, joined + freed * 2 + joined, trip * 2,
+                    trip.replace(b"24000", b"0")):
+            with self.assertRaises(ValueError):
+                unload_reports(bad, 1)
+
     def test_require_complete_static_tree_on_every_visit(self):
         complete = b"[s3headless] cform faces=51 nodes=50 direct=1 build_us=298 verified=50\n"
         timed = complete.replace(b"verified=50", b"verified=0")

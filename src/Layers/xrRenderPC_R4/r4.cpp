@@ -19,6 +19,7 @@
 #include "../../xrCore/ShaderSourceCRC.h"
 #include "../../xrGame/xrRazom/core/xrr_server_mode.h"
 #include "../../xrGame/xrRazom/server/xrr_null_target.h"
+#include "../../xrGame/xrRazom/server/xrr_model_unload.h"
 #include "../../xrGame/xrRazom/server/xrr_particle_files.h"
 
 #include "D3DX10Core.h"
@@ -788,7 +789,8 @@ void CRender::models_Clear(BOOL b_complete)
 	// A partial clear in remove_objects() drains the pool but keeps zero-ref bases.
 	// Leave the instances for level_Unload() if it will perform a full clear.
 	if (!b_complete && b_loaded && g_pGameLevel && !g_pGameLevel->bReady &&
-		(psDeviceFlags2.test(rsClearModels) || psDeviceFlags2.test(rsClearAllResources)))
+		(psDeviceFlags2.test(rsClearModels) || psDeviceFlags2.test(rsClearAllResources) ||
+			xrr_simulation::release_idle_models()))
 		return;
 
 	Models->ClearPool(b_complete);

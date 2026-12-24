@@ -77,6 +77,27 @@ def cform_reports(log, loads, *, direct=True, verify=False):
     return result
 
 
+def unload_reports(log, moves, *, sweep=True):
+    """Match one release to each trip. The final quit may also unload the last level."""
+    events = re.findall(rb"\[s3headless\] (?:shared_blocks_bytes=(\d+)|"
+                        rb"unloaded_shared_bytes=(\d+) sweep_us=(\d+))", log)
+    if moves < 1:
+        raise ValueError("need a transfer to measure model unloading")
+    visits, releases = 0, []
+    for shared, size, duration in events:
+        if shared:
+            if sweep and visits != len(releases):
+                raise ValueError("missing model sweep between levels")
+            visits += 1
+        elif sweep and visits == len(releases) + 1:
+            releases.append(dict(unloaded_shared_bytes=int(size), sweep_us=int(duration)))
+        else:
+            raise ValueError("unexpected model sweep")
+    if visits != 1 + moves or (sweep and not any(r["unloaded_shared_bytes"] for r in releases[:moves])):
+        raise ValueError("incomplete model unloading report")
+    return releases[:moves]
+
+
 def summarize(trials):
     if not trials:
         raise ValueError("need a complete trial")
