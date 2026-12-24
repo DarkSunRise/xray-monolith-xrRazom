@@ -1,0 +1,151 @@
+{
+  "players": 56,
+  "walking": true,
+  "full_clients": 4,
+  "total": 60,
+  "joined_in_seconds": 108,
+  "held_seconds": 120,
+  "measured_seconds": 120.0,
+  "activities": {
+    "fight": [
+      6.988
+    ],
+    "rounds_spent": 5,
+    "trade": [
+      8.279,
+      8.282,
+      8.389,
+      8.39,
+      8.29,
+      8.346,
+      8.305,
+      8.35,
+      8.36
+    ],
+    "delivery": [
+      13.555
+    ],
+    "round_trip": [
+      36.87,
+      31.362
+    ]
+  },
+  "maps": {
+    "l01_escape": {
+      "players": 14,
+      "passed": true,
+      "ticks_per_second": 39.7,
+      "slowest_10_s": 38.7,
+      "interval_ms": {
+        "n": 4744,
+        "median": 25.034,
+        "p95": 25.377,
+        "p99": 29.572,
+        "max": 177.927
+      },
+      "work_ms": {
+        "n": 4744,
+        "median": 9.339,
+        "p95": 15.7,
+        "p99": 28.723,
+        "max": 177.925
+      },
+      "cores": 0.61,
+      "private_gib": 2.2,
+      "private_gib_every_5_min": [
+        2.24
+      ],
+      "max_join_seconds": 2,
+      "max_ping_ms": 0.0,
+      "kib_per_second_to_each": 13.7,
+      "npc_updates_per_second_each": 114.3
+    },
+    "l05_bar": {
+      "players": 14,
+      "passed": true,
+      "ticks_per_second": 39.7,
+      "slowest_10_s": 39.1,
+      "interval_ms": {
+        "n": 4736,
+        "median": 25.035,
+        "p95": 25.381,
+        "p99": 26.83,
+        "max": 197.228
+      },
+      "work_ms": {
+        "n": 4736,
+        "median": 9.115,
+        "p95": 15.059,
+        "p99": 26.455,
+        "max": 197.227
+      },
+      "cores": 0.64,
+      "private_gib": 2.1,
+      "private_gib_every_5_min": [
+        2.12
+      ],
+      "max_join_seconds": 45,
+      "max_ping_ms": 0.0,
+      "kib_per_second_to_each": 12.4,
+      "npc_updates_per_second_each": 109.0
+    },
+    "l03_agroprom": {
+      "players": 14,
+      "passed": true,
+      "ticks_per_second": 39.9,
+      "slowest_10_s": 39.2,
+      "interval_ms": {
+        "n": 4759,
+        "median": 25.04,
+        "p95": 25.382,
+        "p99": 31.36,
+        "max": 186.562
+      },
+      "work_ms": {
+        "n": 4759,
+        "median": 9.852,
+        "p95": 16.786,
+        "p99": 31.358,
+        "max": 186.56
+      },
+      "cores": 0.67,
+      "private_gib": 2.2,
+      "private_gib_every_5_min": [
+        2.18
+      ],
+      "max_join_seconds": 101,
+      "max_ping_ms": 0.0,
+      "kib_per_second_to_each": 12.6,
+      "npc_updates_per_second_each": 142.5
+    },
+    "l07_military": {
+      "players": 14,
+      "passed": true,
+      "ticks_per_second": 39.9,
+      "slowest_10_s": 39.5,
+      "interval_ms": {
+        "n": 4756,
+        "median": 25.033,
+        "p95": 25.37,
+        "p99": 29.977,
+        "max": 180.804
+      },
+      "work_ms": {
+        "n": 4756,
+        "median": 11.088,
+        "p95": 18.417,
+        "p99": 28.684,
+        "max": 180.803
+      },
+      "cores": 0.83,
+      "private_gib": 2.2,
+      "private_gib_every_5_min": [
+        2.22
+      ],
+      "max_join_seconds": 78,
+      "max_ping_ms": 0.0,
+      "kib_per_second_to_each": 15.8,
+      "npc_updates_per_second_each": 202.5
+    }
+  }
+}

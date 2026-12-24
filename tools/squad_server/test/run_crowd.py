@@ -3,11 +3,12 @@
 Each group is a faction whose camp is on another map. All of its synthetic
 players log in on the first map and are led home by the server, like full
 clients. They stand in the camp, send their poses, shoot and place marks. With
---walk they run around the whole map in squads of three.
+--walk they run around the whole map in squads of three. --hybrid counts four
+full games inside --players and additionally validates gameplay during HOLD.
 """
 import argparse
 import ctypes
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import re
@@ -17,11 +18,13 @@ import time
 
 from run_online import OnlineLab
 from run_travel import log_for, require, wait_for
+from hybrid import Activities, HybridLab
+from load_profile import summary, timed
 
 # Faction, map, camp of new_game_start_locations.ltx.
 GROUPS = (("stalker", "l01_escape", "rookie_village"), ("dolg", "l05_bar", "makeshift_barracks"),
           ("ecolog", "l03_agroprom", "research_institute"), ("freedom", "l07_military", "military_base"))
-STAMP = re.compile(r"\[(\d\d:\d\d:\d\d\.\d{3})\].*render world_ticks=(\d+)")
+TICKS = re.compile(r"render world_ticks=(\d+)")
 
 
 class Memory(ctypes.Structure):
@@ -51,29 +54,54 @@ def camp(game, name):
     return ",".join(re.search(rf"^{axis}\s*=\s*(-?[\d.]+)", section, re.M)[1] for axis in "xyz")
 
 
-def ticks(app, start, end):
-    """Simulation rate from the log, in every whole window of 10 s between two times."""
-    rows = [(datetime.strptime(found[1], "%H:%M:%S.%f"), int(found[2]))
-            for line in log_for(app).read_text("cp1251", "replace").splitlines() if (found := STAMP.match(line))]
-    rows = [row for row in rows if start <= row[0].time() <= end]
-    rates = [(b[1] - a[1]) / (b[0] - a[0]).total_seconds() for a, b in zip(rows, rows[1:])]
+def ticks(lines, start, end):
+    """Whole ten-second windows, plus individual intervals and work from -s3_bench."""
+    rows, intervals, busy = [], [], []
+    midnight = start.replace(hour=0, minute=0, second=0, microsecond=0)
+    for i, (ms, line) in enumerate(timed(lines)):
+        if i == 0 and midnight + timedelta(milliseconds=ms) > start:
+            midnight -= timedelta(days=1)  # process started the night before the measured interval
+        now = midnight + timedelta(milliseconds=ms)
+        if not start <= now <= end:
+            continue
+        if match := TICKS.search(line):
+            rows.append((ms, int(match[1])))
+        elif "[s3bench]" in line and " samples " in line:
+            # Samples in a batch end at the timestamp of this line. Exclude its pre-HOLD prefix.
+            for dt, work in reversed(re.findall(r"(\d+)/(\d+)", line)):
+                now -= timedelta(microseconds=int(dt))
+                if now < start:
+                    break
+                intervals.append(int(dt) / 1000)
+                busy.append(int(work) / 1000)
+    rates = [(b[1] - a[1]) * 1000 / (b[0] - a[0]) for a, b in zip(rows, rows[1:]) if b[0] > a[0]]
     require(rates, "no simulation rate in the log")
-    return rates
+    require(intervals, "no tick samples, check -s3_bench and the server build")
+    return dict(ticks_per_second=round(statistics.mean(rates), 1), slowest_10_s=round(min(rates), 1),
+                interval_ms=summary(intervals), work_ms=summary(busy))
 
 
 def fields(line):
     return {name: float(value) for name, value in re.findall(r"(\w+)=([0-9.]+)", line)}
 
 
-def crowd(lab, players, seconds, maps, walk):
+def crowd(lab, players, seconds, maps, walk, hybrid=False):
     groups = [one for one in GROUPS if one[1] in {each["level"] for each in lab.config["maps"]}][:maps]
+    require(groups and players >= len(groups), "need at least one synthetic player per map")
+    if hybrid:
+        require([one[1] for one in groups[:2]] == ["l01_escape", "l05_bar"], "hybrid needs Cordon and Bar")
+    lab.start_with("-s3_bench")
+    lab.client_flags += ["-s3_idle", str(seconds + 1200)]
     first = lab.root / "maps" / lab.config["maps"][0]["level"]
     lab.serve()
     lab.said(lab.config["maps"][0]["level"] + " running")
     # The compatibility check needs what a full client reports about this build.
-    observer = lab.client("peer1")
-    observer.result(fresh=True)
-    observer.do("seed", 1301, 0.91, 0.78)
+    if hybrid:
+        lab.party()
+    else:
+        observer = lab.client("peer1")
+        observer.result(fresh=True)
+        observer.do("seed", 1301, 0.91, 0.78)
     profile = lab.sync / "profile.log"
     profile.write_bytes(log_for(lab.root / "peer1/appdata").read_bytes())
     began, bots, go = time.monotonic(), [], lab.sync / "go"
@@ -82,12 +110,12 @@ def crowd(lab, players, seconds, maps, walk):
         flags = ["--profile", profile, "--port", lab.port, "--players", count, "--seconds", seconds, "--stagger", 1500,
                  "--drain", 250, "--timeout", 600, "--cohort", index + 1, "--online", faction, "--level", level,
                  "--home", camp(first, name), "--tags", 1, "--shots", 1, "--go", go,
-                 "--observers", int(level == lab.config["maps"][0]["level"])]
+                 "--observers", len(lab.clients) if level == lab.config["maps"][0]["level"] else 0]
         if walk:
             flags += ["--walk", lab.root / "maps" / level / "appdata/s3-places.txt"]
-        out = (lab.sync / f"crowd-{level}.log").open("wb")
-        process = subprocess.Popen([str(first / "bin/S3Load.exe"), *map(str, flags)], cwd=first / "bin", stdout=out,
-                                   stderr=subprocess.STDOUT)
+        with (lab.sync / f"crowd-{level}.log").open("wb") as out:
+            process = subprocess.Popen([str(first / "bin/S3Load.exe"), *map(str, flags)], cwd=first / "bin", stdout=out,
+                                       stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
         lab.processes.append(process)
         bots.append((level, count, lab.sync / f"crowd-{level}.log", process))
 
@@ -100,24 +128,30 @@ def crowd(lab, players, seconds, maps, walk):
         return all("\nHOME " in text for text in texts)
     wait_for(holding, "everybody in their camps", 900, 1)
     joined = time.monotonic() - began
-    go.touch()
     print(f"== {players} synthetic players at home after {joined:.0f} s.", flush=True)
-    start = datetime.now().time()
     before = {level: usage(lab.server(level).pid) for level, *_ in bots}
     memory = {level: [round(one[1], 2)] for level, one in before.items()}
-    watched = time.monotonic()
-    # The full client gives up after 20 minutes without a command. Its answer also shows that one can still play.
-    until = watched + max(seconds - 45, 20)
+    start, watched = datetime.now(), time.monotonic()
+    go.touch()
+    until, sample_at = watched + seconds, watched + 300
+    jobs = lab.jobs = Activities(lab, until) if hybrid else None
     while (left := until - time.monotonic()) > 0:
-        time.sleep(min(left, 300))
-        observer.do("observe")
+        time.sleep(min(left, 2))
+        lab.all_alive()
+        if jobs:
+            jobs.check()
         for level, _, path, _ in bots:
             require("JOIN_ERROR" not in (text := path.read_text()) and " disconnect " not in text,
                     f"players left {level}, see {path.name}")
-        for level, *_ in bots:
-            memory[level].append(round(usage(lab.server(level).pid)[1], 2))
-    end, watched = datetime.now().time(), time.monotonic() - watched
+        if time.monotonic() >= sample_at:
+            sample_at += 300
+            for level, *_ in bots:
+                memory[level].append(round(usage(lab.server(level).pid)[1], 2))
+    end, watched = datetime.now(), time.monotonic() - watched
     after = {level: usage(lab.server(level).pid) for level, *_ in bots}
+    activities = jobs.finish() if jobs else {}
+    if not hybrid:
+        observer.do("observe")
     result = {}
     for level, count, path, process in bots:
         lab.all_alive()
@@ -125,20 +159,24 @@ def crowd(lab, players, seconds, maps, walk):
         text = path.read_text()
         final = fields(next(line for line in text.splitlines() if line.startswith("RESULT")))
         rates = fields(next(line for line in text.splitlines() if line.startswith("RATES")))
-        rate = ticks(lab.root / "maps" / level / "appdata", start, end)
+        with log_for(lab.root / "maps" / level / "appdata").open(encoding="cp1251", errors="replace") as log:
+            rate = ticks(log, start, end)
         result[level] = dict(
             players=count, passed=process.returncode == 0 and "status=PASS" in text,
-            ticks_per_second=round(statistics.mean(rate), 1), slowest_10_s=round(min(rate), 1),
+            **rate,
             cores=round((after[level][0] - before[level][0]) / watched, 2), private_gib=round(after[level][1], 1),
             private_gib_every_5_min=memory[level],
             max_join_seconds=round(final["max_join_ms"] / 1000), max_ping_ms=final["max_ping_ms"],
             kib_per_second_to_each=round(rates["rx_bytes_sec"] / count / 1024, 1),
             npc_updates_per_second_each=round(rates["ai_updates_sec"] / count, 1))
         print(level, json.dumps(result[level]), flush=True)
-    observer.release(sessions=1)
+    for client in lab.clients.values():
+        client.release(sessions=1 + (2 * lab.round_trips if client.role == "peer4" else 0))
     lab.stop()
     require(all(one["passed"] for one in result.values()), "a group had errors, see its log")
-    return dict(players=players, walking=walk, full_clients=1, joined_in_seconds=round(joined), held_seconds=seconds, maps=result)
+    return dict(players=players, walking=walk, full_clients=len(lab.clients), total=players + len(lab.clients),
+                joined_in_seconds=round(joined), held_seconds=seconds, measured_seconds=round(watched, 2),
+                activities=activities, maps=result)
 
 
 if __name__ == "__main__":
@@ -148,19 +186,33 @@ if __name__ == "__main__":
     parser.add_argument("--seconds", type=int, default=120)
     parser.add_argument("--maps", type=int, default=len(GROUPS), help="1 puts everybody into one village")
     parser.add_argument("--walk", action="store_true", help="squads of three run from place to place")
+    parser.add_argument("--hybrid", action="store_true", help="include four active full clients in --players")
     parser.add_argument("--net", metavar="LAG,LOSS,REORDER", help="ms each way and percents, such as 40,1,1")
     parser.add_argument("--respawn", action="store_true", help="every place may send its next squad at once")
     parser.add_argument("--new", action="store_true", help="create the maps again")
     a = parser.parse_args()
-    lab = OnlineLab(a.root.resolve(strict=True))
+    if not 1 <= a.maps <= len(GROUPS) or a.seconds < 25 or a.players < a.maps:
+        parser.error("use 1 to 4 maps, at least one player per map, and at least 25 seconds")
+    if a.hybrid and (a.maps < 2 or a.players < a.maps + 4 or a.seconds < 60):
+        parser.error("hybrid needs at least 2 maps, one bot per map and 4 clients, and 60 seconds")
+    root = a.root.resolve(strict=True)
+    config = json.loads((root / "world.json").read_text("utf-8"))
+    if "-s3_loopback" not in config.get("server_flags", []) or not config["database"].endswith("-qa"):
+        parser.error("use an isolated loopback QA world")
+    if a.hybrid and ("l05_bar" not in {one["level"] for one in config["maps"]} or
+                     config["maps"][0]["level"] != "l01_escape"):
+        parser.error("hybrid needs Cordon as entry and Bar")
+    if not (root / "maps" / config["maps"][0]["level"] / "bin/S3Load.exe").is_file():
+        parser.error("build the QA load driver first")
+    lab = (HybridLab if a.hybrid else OnlineLab)(root)
     try:
         lab.prepare(a.new)
         if a.net:
             lab.internet(a.net)
         if a.respawn:
             lab.start_with("-s3_respawn")
-        summary = crowd(lab, a.players, a.seconds, a.maps, a.walk)
-        (lab.sync / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
-        print("PASS", json.dumps(summary))
+        result = crowd(lab, a.players - 4 if a.hybrid else a.players, a.seconds, a.maps, a.walk or a.hybrid, a.hybrid)
+        (lab.sync / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        print("PASS", json.dumps(result))
     finally:
         lab.close()

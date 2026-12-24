@@ -129,7 +129,7 @@ class Client:
     """One game process. See travel.lua for the commands."""
     def __init__(self, lab, role, process, number):
         self.lab, self.role, self.process, self.number = lab, role, process, number
-        self.nickname = {"peer1": TRAVELLER, "peer2": PARTNER}[role]
+        self.nickname = {"peer1": TRAVELLER, "peer2": PARTNER, "peer3": "SquadQA3", "peer4": "SquadQA4"}[role]
         self.finished = False
         if number:
             # A new process of the same character answers the next number.

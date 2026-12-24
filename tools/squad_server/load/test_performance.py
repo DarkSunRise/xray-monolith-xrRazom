@@ -1,0 +1,67 @@
+"""Synthetic log checks. No database or game."""
+from datetime import datetime
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "test"))
+from load_profile import Samples, client, server, summary
+from run_crowd import ticks
+
+
+class PerformanceTests(unittest.TestCase):
+    def test_only_complete_crossings(self):
+        samples = Samples()
+        client(["[23:59:54.001] [s3travel] requested", "[23:59:55.001] [s3travel] denied",
+                "[23:59:56.001] [s3travel] requested", "[23:59:57.001] [s3travel] approved",
+                "[23:59:58.001] [s3travel] connect port=1", "[00:00:02.001] ClientReady sent:",
+                "[00:00:04.001] -> Live (world ready)", "[00:00:04.251] S3_TRAVEL map=one",
+                "[00:00:04.501] S3_TRAVEL map=one", "[00:00:09.001] [s3travel] requested"], samples)
+        self.assertEqual(samples.data["client"]["request_to_answer"], [8.25])
+        self.assertEqual(samples.data["client"]["live_to_answer"], [0.25])
+        self.assertEqual(samples.incomplete, 1)
+
+    def test_server_phases(self):
+        samples = Samples()
+        server(["* [01:00:00.001] [x-ray]: Starting Main Loop", "[01:00:02.001] [s3server] loading s3_world",
+                "[01:00:03.001] [x-ray]: Prefetching Data", "[01:00:03.002] [s3load] unlocal_us=500 script=task",
+                "[01:00:03.301] phase time: 300 ms", "[01:00:05.001] [s3server] ready"], samples)
+        self.assertEqual(samples.data["server"]["prefetch"], [0.3])
+        self.assertEqual(samples.data["server"]["load_to_ready"], [3])
+        self.assertEqual(samples.report()["top_unlocalizer_ms_total"], {"server/task": 0.5})
+
+    def test_lua_vm_totals_and_peak(self):
+        samples = Samples()
+        client(["[01:00:00.001] [s3load] lua_hits=0 misses=12 hit_us=0 miss_us=100 cached_bytes=12500",
+                "[01:00:01.001] [s3load] lua_hits=9 misses=3 hit_us=20 miss_us=30 cached_bytes=12000"], samples)
+        self.assertEqual(samples.report()["finished_lua_vms"]["client"],
+                         dict(hits=9, misses=15, hit_us=20, miss_us=130, peak_bytes=12500))
+
+    def test_old_log_in_a_restarted_map(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "world.log").write_text("2025-01-01 01:00:01 foo QA preload\n"
+                                            "2025-01-01 01:00:01 foo starting\n2025-01-01 01:00:08 foo running\n")
+            old = root / "maps/foo/appdata/logs-old/old.log"
+            old.parent.mkdir(parents=True)
+            old.write_text("[01:00:01.100] [s3server] loading old\n[01:00:04.000] [s3server] ready")
+            os.utime(old, (10, 10))
+            samples = Samples()
+            samples.read(root)
+            self.assertEqual(samples.hints, 1)
+            self.assertEqual(samples.data["server"], {"process_to_running": [7]})
+
+    def test_full_hold_across_midnight(self):
+        lines = ["[23:59:45.000] render world_ticks=105", "[23:59:59.000] render world_ticks=200",
+                 "[23:59:59.025] [s3bench] samples 80000/60000 25000/9000",
+                 "[00:00:09.000] render world_ticks=600", "[00:00:10.000] [s3bench] samples 25000/3000"]
+        report = ticks(lines, datetime(2026, 1, 1, 23, 59, 59), datetime(2026, 1, 2, 0, 0, 10))
+        self.assertEqual(report["ticks_per_second"], 40)
+        self.assertEqual(report["work_ms"], summary([9, 3]))
+        self.assertEqual(report["interval_ms"]["p99"], 25)
+
+    def test_no_samples_is_not_a_pass(self):
+        with self.assertRaises(RuntimeError):
+            ticks([], datetime.now(), datetime.now())

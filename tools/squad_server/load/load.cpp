@@ -112,7 +112,7 @@ Options arguments(int argc, char** argv) {
         else if (key == "--refill-burst") o.refill_burst = parse(0, 1) != 0;
         else if (key == "--cohort") o.cohort = parse(0, 9);
         else if (key == "--abrupt") o.abrupt = parse(0, 1) != 0;
-        else if (key == "--observers") o.observers = parse(0, 2);
+        else if (key == "--observers") o.observers = parse(0, 4);
         else if (key == "--port") o.port = parse(1024, 65535);
         else if (key == "--seconds") o.seconds = parse(1, 7200);
         else if (key == "--stagger") o.stagger = parse(100, 10000);

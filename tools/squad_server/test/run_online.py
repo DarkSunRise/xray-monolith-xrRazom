@@ -110,10 +110,10 @@ class OnlineLab(Lab):
                 require(line.split()[2] == line.split()[-1], "a map left its place: " + line)
         super().all_alive()
 
-    def client(self, role, faction="stalker"):
+    def client(self, role, faction="stalker", extra=()):
         flags = ["-s3_hidden", "-xrr_role", role, "-xrr_peers", "2", "-xrr_test", str(HERE / "travel.lua"),
                  "-s3_run", self.run, "-s3_sync", str(self.sync), "-xrr_repl", str(self.sync), "-s3_ingame",
-                 "-s3_online", f"127.0.0.1:{self.port}", "-s3_faction", faction, *self.client_flags]
+                 "-s3_online", f"127.0.0.1:{self.port}", "-s3_faction", faction, *self.client_flags, *extra]
         # A shortcut gives every launch its own -s3_run. Here all of them share one.
         (self.root / role / "appdata/s3-travel-local.txt").unlink(missing_ok=True)
         old = self.clients.get(role)

@@ -63,9 +63,11 @@ if level.present() and level.name() ~= "fake_start" and not s3_qa.hooked then
         end
     end)
     -- Keep random NPC fire out of the health comparison. Never reset HP on join.
-    RegisterScriptCallback("actor_on_before_hit", function(hit)
-        if hit then hit.power = 0 end
-    end)
+    if not command_line():find("%-s3_fight") then
+        RegisterScriptCallback("actor_on_before_hit", function(hit)
+            if hit then hit.power = 0 end
+        end)
+    end
 end
 
 local function live(t)
@@ -164,6 +166,24 @@ local function on_map(method)
 end
 
 local commands = {}
+
+-- Only on the crowd's fighter. Uses the same weapon and fire action as Combat.ps1.
+function commands.fight(t, target)
+    local file = assert(io.open(arg("s3_fight"), "r"))
+    local source = file:read("*a")
+    file:close()
+    local combat = assert(loadstring(source, "@combat.lua"))("hybrid")
+    if not target then
+        combat.equip(t)
+        return commands.observe(t)
+    end
+    local id = tonumber(target)
+    t.wait_until(function() return level.object_by_id(id) ~= nil end, 12, "server bandit")
+    local spent = combat.shoot(t, id, assert(db.actor:active_item()))
+    local seen = commands.observe(t)
+    seen.spent = spent
+    return seen
+end
 
 -- Everything that has to survive a crossing, as the client sees it.
 function commands.observe(t, fallen_too)
@@ -412,7 +432,6 @@ function commands.hand_in(t, name)
 end
 
 -- Walks up to the giver and opens the talk window as the use key does.
-local home
 function commands.talk(t, name)
     local npc = giver(t, QUESTS[name])
     t.main(function()
@@ -422,7 +441,8 @@ function commands.talk(t, name)
             local d = math.abs(p:distance_to(target) - 1.5)
             if not distance or d < distance then best, distance = p, d end
         end
-        home = home or db.actor:position()
+        -- current() reloads this file for each command. The runner survives it.
+        t.talk_home = t.talk_home or vector():set(db.actor:position())
         db.actor:set_actor_position(assert(best, "no place next to the giver"))
         local look = vector():set(target):sub(best)
         db.actor:set_actor_direction(-look:getH(), 0)
@@ -446,8 +466,8 @@ end
 function commands.hang_up(t)
     t.main(function()
         db.actor:stop_talk()
-        db.actor:set_actor_position(home)
-        home = nil
+        if t.talk_home then db.actor:set_actor_position(t.talk_home) end
+        t.talk_home = nil
     end)
     t.wait(1)
     return commands.observe(t)
@@ -600,12 +620,29 @@ function commands.die(t)
 end
 
 -- Where a guide of the game would bring the player. Ends like an exit.
-function commands.guide(t, destination, x, y, z)
-    t.main(function()
+function commands.guide(t, destination, x, y, z, retry)
+    local function ask()
         local graph, vertex = game_graph(), 0
         while alife():level_name(graph:vertex(vertex):level_id()) ~= destination do vertex = vertex + 1 end
         ChangeLevel(vector():set(tonumber(x), tonumber(y), tonumber(z)), 1, vertex, vector():set(0, 0, 0), true)
-    end)
+    end
+    t.main(ask)
+    if retry == "crowd" then
+        -- A native exit can race the guide. Wait for the map's decision,
+        -- then respect its 2 s cooldown after a refusal.
+        local state = modxml_s3_travel.state
+        for attempt = 1, 3 do
+            t.wait_until(function() return state() == "approved" or state() == "denied" end, 35, "guide decision")
+            if state() == "approved" then break end
+            t.wait(2.2)
+            if state() == "approved" then break end
+            assert(attempt < 3, "guide refused three times")
+            t.log("S3_TRAVEL retry guide after denied exit")
+            t.main(ask)
+            -- ChangeLevel can take several seconds to send the request.
+            t.wait_until(function() return state() ~= "denied" end, 12, "guide retry")
+        end
+    end
     t.wait(1e6)
 end
 

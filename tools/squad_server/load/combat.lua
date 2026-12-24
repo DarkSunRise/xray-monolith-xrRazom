@@ -3,8 +3,9 @@
 local function arg(key)
     return command_line():match("%-" .. key .. "%s+(%S+)")
 end
-local run, others = assert(arg("s3_combat")), assert(tonumber(arg("s3_others")))
-assert(#run == 16 and run:match("^[a-f0-9]+$") and others >= 0 and others <= 99)
+local hybrid = ... == "hybrid"
+local run, others = arg("s3_combat"), tonumber(arg("s3_others"))
+if not hybrid then assert(#run == 16 and run:match("^[a-f0-9]+$") and others >= 0 and others <= 99) end
 local dual, role = arg("s3_dual") == "1", arg("xrr_role")
 if dual then assert(others > 0 and (role == "peer1" or role == "peer2"), "invalid dual roster") end
 local suffix = dual and "-" .. role or ""
@@ -15,7 +16,7 @@ local function release()
     UnregisterScriptCallback("actor_on_update", release)
     XrrPlayers():SetPeerVar("xrr_t_go", "1|1")
 end
-if level.present() and level.name() ~= "fake_start" then
+if not hybrid and level.present() and level.name() ~= "fake_start" then
     RegisterScriptCallback("actor_on_update", release)
 end
 
@@ -37,6 +38,7 @@ local function result(t)
     if not XrrNet():IsConnected() or not db.actor:alive() or XrrPlayers():IsLocalWounded() then
         t.fail("player disconnected, killed or wounded")
     end
+    if hybrid then return end
     local val = XrrPlayers():GetPeerVar("s3c_result"):match("^" .. run .. ":(.*)$") or ""
     if val == "fail" then t.fail("dedicated server rejected encounter, see s3-combat-" .. run .. suffix .. ".log") end
     return val
@@ -97,7 +99,10 @@ local function shoot(t, target, gun)
     local spent = before - gun:get_ammo_in_magazine()
     t.log("target=" .. target .. " fire_actions=" .. attempts .. " rounds_spent=" .. spent)
     if attempts == 0 or spent < 1 then t.fail("no actual round fired at the bandit") end
+    return spent
 end
+
+if hybrid then return { equip = equip, shoot = shoot } end
 
 local function take(t, target)
     local item, section
