@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "fs_registrator.h"
 #include "../xrcore/LocatorApi.h"
+#include "xrRazom/server/xrr_script_files.h"
 
 using namespace luabind;
 
@@ -40,8 +41,9 @@ void rescan_pathes_script(CLocatorAPI* fs)
 class FS_file_list
 {
 	xr_vector<LPSTR>* m_p;
+	std::shared_ptr<xrr_simulation::FileNames> owner;
 public :
-	FS_file_list(xr_vector<LPSTR>* p): m_p(p)
+	FS_file_list(xr_vector<LPSTR>* p): m_p(p), owner(xrr_simulation::own_file_list(p))
 	{
 	}
 
@@ -50,7 +52,12 @@ public :
 
 	void Free()
 	{
-		if (m_p)
+		if (owner)
+		{
+			owner.reset();
+			m_p = nullptr;
+		}
+		else if (m_p)
 			FS.file_list_close(m_p);
 	};
 };
@@ -236,7 +243,7 @@ void fs_registrator::script_register(lua_State* L)
 		.def_readonly("modif", &CLocatorAPI::file::modif),
 
 
-		class_<CLocatorAPI>("FS")
+		xrr_simulation::filesystem_binding()
 		.enum_("FS_sort_mode")
 		[
 			value("FS_sort_by_name_up", int(FS_file_list_ex::eSortByNameUp)),
@@ -278,9 +285,6 @@ void fs_registrator::script_register(lua_State* L)
 
 		.def("get_file_age", &CLocatorAPI::get_file_age)
 		.def("get_file_age_str", &get_file_age_str)
-		.def("r_open", (IReader* (CLocatorAPI::*)(LPCSTR, LPCSTR))(&CLocatorAPI::r_open))
-		.def("r_open", (IReader* (CLocatorAPI::*)(LPCSTR))(&CLocatorAPI::r_open))
-		.def("r_close", (void (CLocatorAPI::*)(IReader*&))(&CLocatorAPI::r_close))
 
 		.def("w_open", (IWriter* (CLocatorAPI::*)(LPCSTR, LPCSTR))(&CLocatorAPI::w_open))
 		.def("w_open", (IWriter* (CLocatorAPI::*)(LPCSTR))(&CLocatorAPI::w_close))
