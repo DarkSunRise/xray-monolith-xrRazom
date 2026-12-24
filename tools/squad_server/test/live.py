@@ -151,6 +151,7 @@ def obey(lab, action, text, name):
 
 
 def start(root, gpu, plan):
+    run_online.check_client_mode(root, gpu)
     lab = Live(root)
     lab.plan = plan
     if gpu:

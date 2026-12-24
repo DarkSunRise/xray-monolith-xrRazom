@@ -11,10 +11,22 @@ CORDON, BAR = "l01_escape", "l05_bar"
 MEMORY = ("private_mib", "working_mib", "peak_working_mib")
 START = ("starting_to_running_s",)
 TRAVEL = ("approved_to_live_s", "request_to_answer_s")
+MODULES = {
+    "graphics": ("d3d", "dxgi", "opengl", "vulkan", "sl.", "nvngx"),
+    "input": ("dinput",),
+    "mixer": ("openal", "soft_oal"),
+    "services": ("discord", "steam_api", "icuuc", "icudt"),
+}
 FIELDS = {
     CORDON: {"server": MEMORY + START, "client": MEMORY + ("launch_to_answer_s",) + TRAVEL},
     BAR: {"server": MEMORY + START, "client": MEMORY + TRAVEL},
 }
+
+
+def module_counts(names):
+    libraries = {name.lower() for name in names if name.lower().endswith(".dll")}
+    return {group: sum(name.startswith(prefixes) for name in libraries)
+            for group, prefixes in MODULES.items()}
 
 
 def summarize(trials):
@@ -30,6 +42,13 @@ def summarize(trials):
                 if any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0 for x in values):
                     raise ValueError(f"invalid {level} {role} {name}")
                 metrics[name] = dict(median=round(statistics.median(values), 3), runs=values)
+            if any("modules" in trial[level][role] for trial in trials):
+                counts = metrics["modules"] = {}
+                for group in MODULES:
+                    values = [trial[level][role]["modules"][group] for trial in trials]
+                    if any(type(x) is not int or x < 0 for x in values):
+                        raise ValueError(f"invalid {level} {role} {group} count")
+                    counts[group] = values
     return report
 
 
@@ -69,7 +88,13 @@ def verified_trial(directory, stage):
     client, = directory.glob("peer1-until-*.log")
     for path in [*logs, client]:
         verify_log(path.read_bytes(), stage, path)
-    return json.loads((directory / "result.json").read_text(encoding="utf-8"))
+    report = json.loads((directory / "result.json").read_text(encoding="utf-8"))
+    if stage == 6:
+        for roles in report.values():
+            for data in roles.values():
+                if any(data.get("modules", {}).values()):
+                    raise ValueError(f"unexpected optional DLL in {directory}")
+    return report
 
 
 def visit_series(visits):
@@ -100,6 +125,101 @@ def verified_visits(directory, stage):
     return {"stage": stage, "first_trip": initial, "visits": visits}
 
 
+def compare_data(original, stored):
+    """Compare common sources only. A living world can pick different NPCs and effects."""
+    def read(data):
+        waves = {}
+        for key, fields in re.findall(rb"\[s3media\] sound=(\w+) (channels=[^\r\n]+)", data):
+            if waves.setdefault(key, fields) != fields:
+                raise ValueError("one source produced conflicting metadata")
+        shapes = set(re.findall(rb"\[s3media\] geometry=(\w+ links=\d+ count=\d+)", data))
+        if not waves or not shapes:
+            raise ValueError("need two --media-profile runs")
+        return waves, shapes
+
+    before, old = read(original)
+    after, new = read(stored)
+    shared = before.keys() & after.keys()
+    if not shared or not old & new:
+        raise ValueError("no matching sources or geometry")
+    if any(before[key] != after[key] for key in shared):
+        raise ValueError("source duration, channels, AI type, volume or distances changed")
+    return {"sounds_before": len(before), "sounds_after": len(after), "sounds_matched": len(shared),
+            "shapes_before": len(old), "shapes_after": len(new), "shapes_matched": len(old & new)}
+
+
+def compare_media(before, after):
+    def logs(root):
+        verified_trial(root, 6)
+        client, = root.glob("peer1-until-*.log")
+        return {level: (root / f"{level}.log").read_bytes() for level in FIELDS} | {"client": client.read_bytes()}
+
+    original, stored = logs(before), logs(after)
+    return {key: compare_data(original[key], stored[key]) for key in original}
+
+
+def verified_linux(root):
+    """Recheck a display-free --restart run. Never export names or log strings."""
+    data = json.loads((root / "result.json").read_text(encoding="utf-8"))
+    result = {}
+
+    def number(x, positive=False):
+        if type(x) not in (int, float) or not math.isfinite(x) or x < 0 or (positive and not x):
+            raise ValueError("invalid Linux measurement")
+        return x
+
+    def success(key, expected=True):
+        if data.get(key) is not expected:
+            raise ValueError(f"unverified Linux run: {key}")
+        result[key] = expected
+
+    for key in ("inventory", "save", "clean_exit", "restored"):
+        success(key)
+    success("display", False)
+    for suffix in ("", ".first"):
+        for role in ("server", "peer1"):
+            log = root / (role + suffix + ".log")
+            buf = log.read_bytes()
+            verify_log(buf, 6, log)
+            if role == "peer1" and (b"leave confirmed=1" not in buf or b"DONE ok failures=0" not in buf):
+                raise ValueError("unconfirmed leave")
+
+    phases = ["", "restarted_"]
+    times = ["server_start_s", "client_start_s", "server_restart_s", "client_restart_s"]
+    if "stage_mib" in data:
+        times.extend(("stage_mib", "stage_s"))
+    if data.get("archives_in_tmpfs"):
+        success("archives_in_tmpfs")
+    if data.get("round_trip"):
+        for key in ("round_trip", "postgres_owner_checked", "postgres_reconciled"):
+            success(key)
+        verify_log((root / "bar.log").read_bytes(), 6, "bar")
+        phases.extend(("bar_", "return_"))
+        times.extend(("bar_start_s", "bar_request_to_answer_s", "return_request_to_answer_s"))
+    result.update({k: number(data[k], True) for k in times})
+    for prefix in phases:
+        roles = ("server", "peer1", "bar") if prefix in ("bar_", "return_") else ("server", "peer1")
+        if data[prefix + "optional_modules"] != {role: [] for role in roles}:
+            raise ValueError("unexpected optional DLL in Linux run")
+        result[prefix + "optional_module_count"] = 0
+        rows = result[prefix + "processes"] = {}
+        for role in roles:
+            row = data[prefix + "processes"][role]
+            rows[role] = {k: number(row[k], True) for k in ("rss_mib", "peak_rss_mib", "threads")}
+            if "private_resident_mib" in row:
+                rows[role]["private_resident_mib"] = number(row["private_resident_mib"])
+        if prefix + "cgroup" in data:
+            group = data[prefix + "cgroup"]
+            fields = ("current_mib", "max_mib", "peak_mib", "anon_mib", "file_mib", "shmem_mib",
+                      "swap_current_mib", "swap_max_mib", "swap_peak_mib")
+            result[prefix + "cgroup"] = {k: number(group[k]) for k in fields if k in group}
+    warnings = sum(p.read_bytes().count(b"ODE Message 3: LCP internal error") for p in root.glob("*.wine.log"))
+    if data.get("ode_lcp_messages", warnings) != warnings:
+        raise ValueError("inconsistent ODE warning count")
+    result["ode_lcp_messages"] = warnings
+    return result
+
+
 def series(root, labels, repeats, variants=()):
     def collect(label, stage):
         return summarize([verified_trial(root / f"{label}-{run}", stage) for run in range(1, repeats + 1)])
@@ -116,11 +236,27 @@ if __name__ == "__main__":
     parser.add_argument("labels", nargs="*", help="directory prefixes in order from stage 0 through 6")
     parser.add_argument("--visits", nargs=2, action="append", metavar=("STAGE", "DIRECTORY"),
                         help="report a multi-lap trial instead of a stage series")
+    parser.add_argument("--compare-media", nargs=2, metavar=("ORIGINAL", "STORED"),
+                        help="compare two private --media-profile directories")
+    parser.add_argument("--linux", nargs=2, action="append", metavar=("LABEL", "DIRECTORY"),
+                        help="verify a Linux --restart run and export its metrics under a public label")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--extra", action="append", default=[], help="another NullRenderer trial prefix")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    if args.visits:
+    if args.linux:
+        if args.visits or args.labels or args.extra or args.compare_media:
+            parser.error("--linux needs only pairs of labels and directories")
+        result = {}
+        for label, directory in args.linux:
+            if not re.fullmatch("[a-z][a-z0-9_]*", label) or label in result:
+                parser.error("use distinct lowercase public labels")
+            result[label] = verified_linux(args.root / directory)
+    elif args.compare_media:
+        if args.visits or args.labels or args.extra:
+            parser.error("--compare-media needs only the two profile directories")
+        result = compare_media(*(args.root / label for label in args.compare_media))
+    elif args.visits:
         if args.labels or args.extra or any(stage not in tuple(map(str, range(7))) for stage, _ in args.visits):
             parser.error("--visits needs a stage from 0 to 6 and a trial folder, without series labels")
         result = [verified_visits(args.root / label, int(stage)) for stage, label in args.visits]

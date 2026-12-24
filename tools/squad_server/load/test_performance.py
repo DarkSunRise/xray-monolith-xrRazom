@@ -1,5 +1,6 @@
 """Synthetic log checks. No database or game."""
 from datetime import datetime
+import json
 import os
 from pathlib import Path
 import sys
@@ -9,10 +10,67 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "test"))
 from load_profile import Samples, client, server, summary
 from run_crowd import ticks
-from headless_results import BAR, CORDON, FIELDS, MEMORY, TRAVEL, summarize, verified_trial, visit_series
+from headless_results import (BAR, CORDON, FIELDS, MEMORY, TRAVEL, compare_data, module_counts,
+                              summarize, verified_linux, verified_trial, visit_series)
 
 
 class HeadlessTests(unittest.TestCase):
+    def test_only_complete_installations_can_draw(self):
+        from run_online import check_client_mode
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "peer2").mkdir()
+            check_client_mode(root, True)
+            (root / "peer2/s3-headless-only.txt").touch()
+            check_client_mode(root, False)
+            with self.assertRaises(SystemExit):
+                check_client_mode(root, True)
+
+    def test_validate_both_alternate_qa_worlds_before_reset(self):
+        from checks import validate_labs
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            worlds = ["lab-online", "lab-full"]
+
+            def write(name, database, flags):
+                (root / name).mkdir(exist_ok=True)
+                config = dict(database=database, server_flags=flags)
+                (root / name / "world.json").write_text(json.dumps(config), encoding="utf-8")
+
+            local = ["-s3_loopback"]
+            write(worlds[0], "first-qa", local)
+            for database, flags in (("live", local), ("first-qa", local), ("second-qa", [])):
+                write(worlds[1], database, flags)
+                with self.assertRaises(ValueError):
+                    validate_labs(root, worlds)
+            write(worlds[1], "second-qa", local)
+            validate_labs(root, worlds)
+
+    def test_compare_common_media_without_exporting_filenames_or_checksums(self):
+        first = (b"[s3media] sound=abc channels=1 bytes=25 type=2 timing_volume_distances=ff77\r\n"
+                 b"[s3media] geometry=cafe links=2 count=10\n")
+        extra = first.replace(b"abc", b"def").replace(b"cafe", b"1234")
+        report = compare_data(first, first + extra)
+        self.assertEqual(report["sounds_matched"], 1)
+        self.assertEqual(report["shapes_after"], 2)
+        self.assertNotIn("cafe", str(report))
+        for wrong in (b"", extra, first.replace(b"ff77", b"ffff"), first.replace(b"type=2", b"type=0")):
+            with self.assertRaises(ValueError):
+                compare_data(first, wrong)
+
+    def test_module_report_only_counts_known_groups(self):
+        counts = module_counts(["D3D11.DLL", "d3d11.dll", "dxgi.dll", "soft_oal.dll", "steam_api64.dll",
+                                "dinput8.dll", "LOCAL-DATA.dll", "d3d.log"])
+        self.assertEqual(counts, {"graphics": 2, "input": 1, "mixer": 1, "services": 1})
+        trial = {level: {role: dict.fromkeys(names, 1) | {"modules": counts | {"private": "do not export"}}
+                         for role, names in roles.items()} for level, roles in FIELDS.items()}
+        result = summarize([trial])
+        self.assertNotIn("do not export", str(result))
+        self.assertEqual(result[BAR]["server"]["modules"]["graphics"], [2])
+        trial[CORDON]["client"]["modules"]["graphics"] = True
+        with self.assertRaises(ValueError):
+            summarize([trial])
+
     def test_summary_excludes_private_data_and_keeps_each_run(self):
         def trial(value):
             return {level: {role: dict.fromkeys(names, value) | {"identity": "private"}
@@ -55,13 +113,48 @@ class HeadlessTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verified_trial(root, 3)
 
-    def test_require_null_renderer_hearing_and_empty_draw_resources(self):
+    @staticmethod
+    def null_log():
         data = ("[s3headless] stage=6 CPU models\n[s3headless] no render window\n"
                 "[s3headless] sound events only\n[s3headless] NPC hearing callback delivered\n"
                 "[s3headless] UI logic only\n[s3headless] NullRenderer\n")
         data += "[s3server] render world_ticks=1 paused_ticks=0 submitted=0 paused=0 visible=0\n"
         counters = ("textures", "rtargets", "vs", "ps", "dcl", "v_shaders")
         data += "".join(f"RM_Dump: {key} : 0\n" for key in counters)
+        return data
+
+    def test_only_export_complete_linux_restarts(self):
+        data = dict(display=False, inventory=True, save=True, clean_exit=True, restored=True,
+                    server_start_s=2.1, client_start_s=3.1, server_restart_s=2, client_restart_s=3,
+                    private_path="unused")
+        for prefix in ("", "restarted_"):
+            data[prefix + "optional_modules"] = {"server": [], "peer1": []}
+            data[prefix + "processes"] = {r: dict(threads=1, rss_mib=2, peak_rss_mib=3, secret="unused")
+                                          for r in ("server", "peer1")}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for suffix in ("", ".first"):
+                (root / f"server{suffix}.log").write_text(self.null_log())
+                (root / f"peer1{suffix}.log").write_text(self.null_log() + "leave confirmed=1\nDONE ok failures=0")
+            (root / "server.wine.log").write_text("ODE Message 3: LCP internal error")
+            record = root / "result.json"
+            record.write_text(json.dumps(data))
+            result = verified_linux(root)
+            self.assertNotIn("unused", json.dumps(result))
+            self.assertEqual(result["ode_lcp_messages"], 1)
+            for invalid in (dict(display=True), dict(restored=False), dict(server_restart_s=-1),
+                            dict(ode_lcp_messages=0), dict(round_trip=True, postgres_owner_checked=True),
+                            dict(restarted_optional_modules={"server": [], "peer1": ["dxgi.dll"]})):
+                record.write_text(json.dumps(data | invalid))
+                with self.assertRaises(ValueError):
+                    verified_linux(root)
+            record.write_text(json.dumps(data))
+            (root / "peer1.first.log").write_text(self.null_log())
+            with self.assertRaises(ValueError):
+                verified_linux(root)
+
+    def test_require_null_renderer_hearing_and_empty_draw_resources(self):
+        data = self.null_log()
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name in (CORDON, BAR, "peer1-until-8"):

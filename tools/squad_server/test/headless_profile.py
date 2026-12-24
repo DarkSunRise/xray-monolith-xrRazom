@@ -17,6 +17,7 @@ from run_crowd import Memory
 from run_online import BARRACKS, CORDON, OnlineLab
 from run_travel import log_for, require, same_character, wait_for
 from walk import protect
+from load.headless_results import module_counts
 
 
 BAR = "l05_bar"
@@ -35,7 +36,30 @@ def memory(pid):
         kernel.CloseHandle(handle)
 
 
-def sample(lab, player, level):
+def modules(pid):
+    """Only inspect the two child processes of this trial. Do not retain paths or names."""
+    kernel, psapi = ctypes.WinDLL("kernel32"), ctypes.WinDLL("psapi")
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    handle = ctypes.c_void_p(kernel.OpenProcess(0x410, False, pid))  # query information, read modules
+    require(handle.value, "cannot inspect game modules")
+    try:
+        needed = ctypes.c_ulong()
+        entries = (ctypes.c_void_p * 1024)()
+        require(psapi.EnumProcessModules(handle, entries, ctypes.sizeof(entries), ctypes.byref(needed))
+                and needed.value <= ctypes.sizeof(entries), "module list unavailable")
+        count = needed.value // ctypes.sizeof(ctypes.c_void_p)
+        name = ctypes.create_unicode_buffer(512)
+        names = []
+        for address in entries[:count]:
+            n = psapi.GetModuleBaseNameW(handle, ctypes.c_void_p(address), name, len(name))
+            require(0 < n < len(name), "module name unavailable")
+            names.append(name.value)
+        return module_counts(names)
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def sample(lab, player, level, inspect=False):
     # Keep both processes active on the same map. Give the join, precache and
     # server-side join guard time to finish, then sample over a full second.
     time.sleep(5)
@@ -48,6 +72,9 @@ def sample(lab, player, level):
         time.sleep(0.2)
     result = {role: {k: round(statistics.median(r[role][k] for r in readings), 2)
                      for k in readings[0][role]} for role in pids}
+    if inspect:
+        for role, pid in pids.items():
+            result[role]["modules"] = modules(pid)
     print(level, result, flush=True)
     return result
 
@@ -129,7 +156,8 @@ def check_file_lifetime(lab, player):
     print("GAMMA file lifetime checked on server and client", flush=True)
 
 
-def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sounds=False, check_files=False):
+def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sounds=False, check_files=False,
+            inspect=False):
     require(lab.pristine.is_dir(), "need a prepared QA world")
     lab.prepare(False)
     flags = ["-s3_profile", *extra]
@@ -151,7 +179,7 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
         check_sound_info(lab, player)
     if check_files:
         check_file_lifetime(lab, player)
-    result = {CORDON: sample(lab, player, CORDON)}
+    result = {CORDON: sample(lab, player, CORDON, inspect)}
     result[CORDON]["server"]["starting_to_running_s"] = first
     result[CORDON]["client"]["launch_to_answer_s"] = join
     visits = []
@@ -167,7 +195,7 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
             require(after["map"] == level, "guide went to a different map")
             same_character(before, after)
             if index == 0 or laps > 1:
-                reading = sample(lab, player, level)
+                reading = sample(lab, player, level, inspect and index == 0)
                 visits.append(dict(level=level, **reading))
             if index == 0:
                 result[level] = reading
@@ -189,12 +217,13 @@ def profile(lab, stage=None, quick=False, laps=1, gpu=False, extra=(), check_sou
     return result
 
 
-def trial(root, stage, quick, archive=None, laps=1, gpu=False, extra=(), check_sounds=False, check_files=False):
+def trial(root, stage, quick, archive=None, laps=1, gpu=False, extra=(), check_sounds=False, check_files=False,
+          inspect=False):
     if archive:
-        archive.mkdir()
+        archive.mkdir(parents=True)
     lab = OnlineLab(root)
     try:
-        report = profile(lab, stage, quick, laps, gpu, extra, check_sounds, check_files)
+        report = profile(lab, stage, quick, laps, gpu, extra, check_sounds, check_files, inspect)
         path = lab.sync / "result.json"
         path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         if archive:
@@ -203,6 +232,8 @@ def trial(root, stage, quick, archive=None, laps=1, gpu=False, extra=(), check_s
             client_log, = lab.sync.glob("peer1-until-*.log")
             for source in (path, client_log, root / "world.log"):
                 shutil.copyfile(source, archive / source.name)
+            if laps > 1:
+                shutil.copyfile(lab.sync / "visits.json", archive / "visits.json")
         print("PASS", json.dumps(report), flush=True)
     finally:
         lab.close()
@@ -214,20 +245,24 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--stage", type=int, choices=range(7))
     modes.add_argument("--series", type=Path, help="all seven modes, save private logs in a new directory")
+    parser.add_argument("--archive", type=Path, help="save a single trial with private logs outside the lab")
     parser.add_argument("--repeats", type=int, default=3, help="trials per stage with --series")
     parser.add_argument("--laps", type=int, default=1, help="round trips in one client, measure each visit")
     parser.add_argument("--quick", action="store_true", help="Cordon only")
     parser.add_argument("--gpu", action="store_true", help="run a drawing client in the hidden QA window")
+    parser.add_argument("--modules", action="store_true", help="count optional DLLs on each process's first visit")
     parser.add_argument("--verify-vertices", action="store_true", help="compare every packed bone vertex with the OGF")
     parser.add_argument("--full-vertices", action="store_true", help="retain the original layout of CPU vertices")
     parser.add_argument("--eager-particles", action="store_true", help="load the whole particle library up front")
     parser.add_argument("--verify-xml", action="store_true", help="compare expanded XML bytes with stock includes")
     parser.add_argument("--repeat-xml", action="store_true", help="read repeated XML includes individually")
     parser.add_argument("--eager-sounds", action="store_true", help="read every source's metadata at creation")
+    parser.add_argument("--eager-dialogs", action="store_true", help="create the menu error boxes at startup")
     parser.add_argument("--check-sounds", action="store_true", help="compare GAMMA source lengths on both roles")
     parser.add_argument("--eager-lua-pool", action="store_true", help="commit the entire Lua address pool at startup")
     parser.add_argument("--heap-profile", action="store_true", help="profile the process heap at level changes")
     parser.add_argument("--check-files", action="store_true", help="check the lifetime of Lua readers and file lists")
+    parser.add_argument("--media-profile", action="store_true", help="log checksums of CPU geometry and sound fields")
     parser.add_argument("--keep-heap", action="store_true", help="do not release idle heap pages after a transfer")
     args = parser.parse_args()
     if (args.check_sounds or args.check_files) and (args.series or args.gpu or args.stage not in (6, None)):
@@ -247,12 +282,16 @@ if __name__ == "__main__":
         extra.append("-s3_repeat_xml")
     if args.eager_sounds:
         extra.append("-s3_eager_sounds")
+    if args.eager_dialogs:
+        extra.append("-s3_eager_dialogs")
     if args.eager_lua_pool:
         extra.append("-s3_eager_lua_pool")
     if args.heap_profile:
         extra.append("-s3_heap_profile")
     if args.keep_heap:
         extra.append("-s3_keep_heap")
+    if args.media_profile:
+        extra.append("-s3_media_profile")
     if (args.gpu or extra) and (args.series or args.stage not in (6, None)):
         parser.error("comparison options require a single NullRenderer server trial")
     if args.verify_vertices and args.full_vertices:
@@ -267,10 +306,14 @@ if __name__ == "__main__":
     levels = [m["level"] for m in config["maps"]]
     if levels[0] != CORDON or (not args.quick and BAR not in levels):
         parser.error("need Cordon as entry and Bar as a separate destination")
+    if (args.verify_vertices or args.full_vertices) and (root / "peer1/s3-media.txt").is_file():
+        parser.error("vertex comparison requires the original models")
     if args.gpu or args.series or args.stage not in (None, 6):
         games = [root / "peer1", *(root / "maps" / level for level in levels)]
         if any((game / "s3-headless-only.txt").exists() for game in games):
             parser.error("drawing clients and stages 0 to 5 need a complete installation")
+    if args.archive and (args.series or args.archive.resolve().is_relative_to(root) or args.archive.exists()):
+        parser.error("--archive needs a single trial and a fresh directory outside the lab")
     if args.series:
         archive = args.series.resolve()
         if args.quick or args.repeats < 1 or archive.is_relative_to(root):
@@ -280,7 +323,7 @@ if __name__ == "__main__":
             # Reverse every other pass to reduce the effect of warming up the machine.
             for stage in (range(7) if repeat % 2 else reversed(range(7))):
                 print("Stage", stage, "trial", repeat, flush=True)
-                trial(root, stage, False, archive / f"stage{stage}-{repeat}")
+                trial(root, stage, False, archive / f"stage{stage}-{repeat}", inspect=args.modules)
     else:
-        trial(root, args.stage, args.quick, laps=args.laps, gpu=args.gpu, extra=extra,
-              check_sounds=args.check_sounds, check_files=args.check_files)
+        trial(root, args.stage, args.quick, archive=args.archive, laps=args.laps, gpu=args.gpu, extra=extra,
+              check_sounds=args.check_sounds, check_files=args.check_files, inspect=args.modules)

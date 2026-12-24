@@ -19,6 +19,12 @@ from travel.host import publish
 from travel.mapserver import RunningProcess
 
 
+def check_client_mode(root, gpu):
+    # Do this before constructing OnlineLab, which resets the QA characters.
+    if gpu and any((root / peer / "s3-headless-only.txt").exists() for peer in ("peer1", "peer2")):
+        raise SystemExit("--gpu needs a complete client installation")
+
+
 class OnlineLab(Lab):
     def __init__(self, root):
         self.root, self.sync, self.run = root, root / "sync", uuid4().hex
@@ -364,6 +370,7 @@ if __name__ == "__main__":
     parser.add_argument("--new", action="store_true", help="create the maps again, for a changed save format")
     parser.add_argument("--gpu", action="store_true", help="clients that draw")
     a = parser.parse_args()
+    check_client_mode(a.root, a.gpu)
     lab = OnlineLab(a.root.resolve(strict=True))
     if a.gpu:
         lab.client_flags = []

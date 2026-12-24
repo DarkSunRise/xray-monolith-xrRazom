@@ -3,12 +3,14 @@
   python checks.py                  all of them, half in each of two worlds at the same time
   python checks.py zones story      only these
   python checks.py --keep           leaves the worlds open for live.py
+  python checks.py --labs PATH      use a separate pair of provisioned QA worlds
 
 Opens each QA world with the current scripts and builds and with new characters, or reloads
 one that is open. The answers of each world are in its checks.out.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -52,8 +54,8 @@ def open_world(root, out, plan):
     return False
 
 
-def run(world, names, keep, cold):
-    root, out, table = BUILD / world, BUILD / world / "checks.out", []
+def run(world, names, keep, cold, labs=BUILD):
+    root, out, table = labs / world, labs / world / "checks.out", []
     was_open = (root / "live.json").exists()
     out.write_text("", "utf-8")
     began = time.monotonic()
@@ -75,10 +77,24 @@ def run(world, names, keep, cold):
     return good, table, sorted(bad)
 
 
+def validate_labs(labs, worlds):
+    """Validate both QA configurations before either one resets its characters."""
+    seen = set()
+    for world in worlds:
+        config = json.loads((labs / world / "world.json").read_text("utf-8"))
+        database = config["database"]
+        if not database.endswith("-qa") or "-s3_loopback" not in config.get("server_flags", []):
+            raise ValueError(f"{world} needs a loopback QA world with a -qa database")
+        if database in seen:
+            raise ValueError("use a separate QA database for each world")
+        seen.add(database)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="*")
     parser.add_argument("--keep", action="store_true")
+    parser.add_argument("--labs", type=Path, default=BUILD, help="directory containing lab-online and lab-full")
     parser.add_argument("--cold", action="store_true", help="disable speculative map starts")
     args = parser.parse_args()
     known = [name for names in WORLDS.values() for name in names]
@@ -91,15 +107,20 @@ def main():
     plan = {world: [name for name in names if not args.names or name in args.names]
             for world, names in WORLDS.items()}
     plan = {world: names for world, names in plan.items() if names}
+    labs = args.labs.resolve()
+    try:
+        validate_labs(labs, plan)
+    except (OSError, KeyError, ValueError) as error:
+        parser.error(str(error))
     began = time.monotonic()
     with ThreadPoolExecutor() as pool:
-        results = dict(zip(plan, pool.map(lambda one: run(*one, args.keep, args.cold), plan.items())))
+        results = dict(zip(plan, pool.map(lambda one: run(*one, args.keep, args.cold, labs), plan.items())))
     for world, (good, table, bad) in results.items():
         print(f"\n{world}: " + ", ".join(f"{name} {state} {seconds:.0f} s" for name, state, seconds in table))
         for line in bad:
             print("  log:", line)
         if not good:
-            print(*(BUILD / world / "checks.out").read_text("utf-8").splitlines()[-12:], sep="\n")
+            print(*(labs / world / "checks.out").read_text("utf-8").splitlines()[-12:], sep="\n")
     good = all(result[0] for result in results.values())
     print(f"\n{'PASS' if good else 'FAILED'} in {time.monotonic() - began:.0f} s")
     sys.exit(not good)
