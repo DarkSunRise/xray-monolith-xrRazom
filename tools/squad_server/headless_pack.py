@@ -9,9 +9,21 @@ from pathlib import Path
 import shutil
 import struct
 import tempfile
+import time
 import zlib
 
 from headless_assets import keep
+
+
+def publish(game, dest):
+    """Keep the install atomic even when a Windows scanner briefly holds a file."""
+    for delay in (0.1, 0.2, 0.4, 0.8, 1.6, None):
+        try:
+            return game.rename(dest)
+        except PermissionError as error:
+            if delay is None or getattr(error, "winerror", None) not in (5, 32, 33) or dest.exists():
+                raise
+            time.sleep(delay)
 
 
 # Match compressor/build_mod.ltx. GetArchiveHeader inspects every archive
@@ -122,7 +134,7 @@ def mount_table(data):
     return b"".join(lines)
 
 
-def build(source, dest):
+def build(source, dest, media=None):
     source, dest = source.resolve(strict=True), dest.resolve()
     if dest.exists() or dest.is_relative_to(source):
         raise ValueError("choose a new destination outside the donor")
@@ -143,6 +155,7 @@ def build(source, dest):
     files = []
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         game = Path(tmp) / "donor"
+        scratch = Path(tmp) / "media"
         for area in ("bin", "db", "gamedata"):
             ordinary(source / area)
             for root, dirs, names in os.walk(source / area, onerror=failed):
@@ -159,6 +172,8 @@ def build(source, dest):
                         continue
                     key = member(path.relative_to(source / area)) if area == "gamedata" else None
                     if key and path.stat().st_size:
+                        if media:
+                            path = media.store(path, scratch / rel)
                         files.append((key, path))
                         continue
                     out = game / rel
@@ -181,6 +196,13 @@ def build(source, dest):
             raise ValueError("missing user.ltx")
         (game / "fsgame.ltx").write_bytes(table)
         (game / "s3-packed-source.txt").write_text("Private headless donor\n", encoding="ascii")
+        if media:
+            for kind, counts in sorted(media.totals.items()):
+                print("Stored", kind, counts, flush=True)
+                if not counts["converted"]:
+                    raise ValueError(f"helper converted no {kind} entries")
+            variant = "models" if media.keep_waves else "models and waves"
+            (game / "s3-media.txt").write_text("S3 v1 " + variant + "\n", encoding="ascii")
         archives = game / "db/s3"
         archives.mkdir()
         needed = sum(path.stat().st_size for _, path in files)
@@ -193,7 +215,7 @@ def build(source, dest):
             verify(path, group)
             count += len(group)
             print("Verified", path.name, len(group), "entries,", path.stat().st_size, "bytes", flush=True)
-        game.rename(dest)
+        publish(game, dest)
         print("PASS", count, "verified files,", needed, "input bytes")
 
 
@@ -201,5 +223,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("dest", type=Path, help="new directory outside the installation on the same volume")
+    parser.add_argument("--media-helper", type=Path,
+                        help="local headless_media.dll built from this tree to keep only CPU model and sound data")
+    parser.add_argument("--keep-waves", action="store_true", help="use compact vertices but keep the Ogg files")
     args = parser.parse_args()
-    build(args.source, args.dest)
+    if args.keep_waves and not args.media_helper:
+        parser.error("--keep-waves requires --media-helper")
+    media = None
+    if args.media_helper:
+        from headless_media import Media
+        media = Media(args.media_helper, args.keep_waves)
+    build(args.source, args.dest, media)

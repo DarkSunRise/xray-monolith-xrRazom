@@ -158,6 +158,8 @@ def install(base, dest, role, qa, port, nick, max_players, interactive=False, he
             shutil.copyfile(base/name,game/name)
         if headless_only:
             (game/'s3-headless-only.txt').write_text('NullRenderer only\n', 'ascii')
+            if (base/'s3-media.txt').is_file():
+                shutil.copyfile(base/'s3-media.txt',game/'s3-media.txt')
         app = game/'appdata'
         for sub in ('logs','savedgames','screenshots'):
             (app/sub).mkdir(parents=True)
@@ -223,6 +225,9 @@ def prepare_world(base, root, config, clients, headless_only=False):
         from headless_assets import needs_graphics
         if needs_graphics(world.get('server_flags', [])):
             raise SystemExit('Renderer comparison switches require a complete installation')
+        if (base/'s3-media.txt').is_file() and set(world.get('server_flags', [])).intersection(
+                ('-s3_verify_vertices', '-s3_full_vertices')):
+            raise SystemExit('Vertex comparison requires the original models')
     games = [(root/'maps'/one['level'], 'server', world['port'] + index, 'S3World')
              for index, one in enumerate(world['maps'])]
     games += [(root/f'peer{number}', f'peer{number}', world['port'], f'SquadQA{number}')
@@ -233,6 +238,10 @@ def prepare_world(base, root, config, clients, headless_only=False):
         if game.exists() and headless_only and ((base/'s3-packed-source.txt').is_file() !=
                                                 (game/'db/s3/s3_001.db0').is_file()):
             raise SystemExit('Use a new directory to switch between loose and packed simulation media')
+        if game.exists() and headless_only:
+            src, dst = base/'s3-media.txt', game/'s3-media.txt'
+            if src.is_file() != dst.is_file() or (src.is_file() and src.read_bytes() != dst.read_bytes()):
+                raise SystemExit('Use a new directory to switch simulation media formats')
     for game, role, port, nick in games:
         server = role == 'server'
         # An unattended client runs the test driver, and a map never does.

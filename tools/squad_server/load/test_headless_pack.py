@@ -5,6 +5,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import headless_pack as pack
@@ -12,6 +13,25 @@ import provision
 
 
 class PackedMediaTests(unittest.TestCase):
+    @patch("headless_pack.time.sleep")
+    def test_publish_retries_a_transient_windows_lock_only(self, pause):
+        busy = PermissionError()
+        busy.winerror = 5
+        game, dest = Mock(), Mock()
+        dest.exists.return_value = False
+        game.rename.side_effect = [busy, dest]
+        self.assertIs(pack.publish(game, dest), dest)
+        self.assertEqual(game.rename.call_count, 2)
+        dest.exists.return_value = True
+        game.rename.side_effect = busy
+        with self.assertRaises(PermissionError):
+            pack.publish(game, dest)
+        dest.exists.return_value = False
+        game.rename.side_effect = PermissionError()
+        with self.assertRaises(PermissionError):
+            pack.publish(game, dest)
+        pause.assert_called_once_with(0.1)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
