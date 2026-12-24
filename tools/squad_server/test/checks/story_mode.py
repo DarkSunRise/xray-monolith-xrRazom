@@ -67,8 +67,8 @@ require(not any(knows(first, info) for info in SWITCHES), "a stranger opened the
 protect(second)
 # The one who has switched it off comes first, and the server's own zone goes out for good.
 second.send("guide", *SCORCHER)
-require(second.result()["map"] == SCORCHER[0], "wrong map")
 lab.warm(FOREST[0])
+require(second.result()["map"] == SCORCHER[0], "wrong map")
 wait_for(lambda: lab.lua(SECTION.format("rad_psy_zone_1"), SCORCHER[0]) == "nil", "the server's zone to go out", 20)
 first.send("guide", *SCORCHER)
 require(first.result()["map"] == SCORCHER[0], "wrong map")
@@ -80,8 +80,8 @@ first.lua(f"db.actor:give_info_portion('{SWITCHES[0]}')")  # what its switch doe
 wait_for(lambda: float(first.lua(FIELD)) == 0, "the end of the field", 20)
 print("The Brain Scorcher works until it is switched off", flush=True)
 
-both_to(FOREST)  # the other half, in the laboratory of Yantar, still runs for the first player
 lab.warm(LABORATORY)
+both_to(FOREST)  # the other half, in the laboratory of Yantar, still runs for the first player
 north = first.lua(NORTH), second.lua(NORTH)
 require(north == ("1", "0"), f"the north is closed for {north}")
 print("The north is closed for one and open for the other", flush=True)

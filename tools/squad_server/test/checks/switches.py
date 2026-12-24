@@ -43,8 +43,8 @@ lab.gather()
 for client in (first, second):
     Walk(lab, client).give("good_psy_helmet")  # whoever enters the depth of X16 without it dies at once
 had = [carried(client) for client in (first, second)]
-both_to(BUNKER)
 lab.warm(X16[0])
+both_to(BUNKER)
 for client in (first, second):
     client.lua("db.actor:set_actor_position(db.zone_by_name['x10_timer_restrictor']:position())")
     wait_for(lambda: countdown(client), "the countdown on the screen", 15)

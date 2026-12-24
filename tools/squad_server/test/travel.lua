@@ -624,7 +624,10 @@ function commands.guide(t, destination, x, y, z, retry)
     local function ask()
         local graph, vertex = game_graph(), 0
         while alife():level_name(graph:vertex(vertex):level_id()) ~= destination do vertex = vertex + 1 end
-        ChangeLevel(vector():set(tonumber(x), tonumber(y), tonumber(z)), 1, vertex, vector():set(0, 0, 0), true)
+        -- Only skip the guide's fade on the hidden QA client. The normal
+        -- ChangeLevel request, server decision and reconnect are still required.
+        local animate = not command_line():find("%-s3_headless") or command_line():find("%-s3_stock_loading") ~= nil
+        ChangeLevel(vector():set(tonumber(x), tonumber(y), tonumber(z)), 1, vertex, vector():set(0, 0, 0), animate)
     end
     t.main(ask)
     if retry == "crowd" then
