@@ -31,6 +31,7 @@ extern "C"
 	int luaopen_marshal(lua_State* L);
 
 }
+#include "xrRazom/server/xrr_lua_source.h"
 struct luajit
 {
 	static void open_lib(lua_State* L, pcstr module_name, lua_CFunction function)
@@ -390,6 +391,7 @@ BOOL lua_use_functor_cache = FALSE;
 
 void CScriptStorage::reinit()
 {
+	xrr_lua_source::chunks().begin_vm();
 	if (m_virtual_machine)
 		lua_close(m_virtual_machine);
 	
@@ -762,7 +764,7 @@ bool CScriptStorage::load_buffer(lua_State* L, LPCSTR caBuffer, size_t tSize, LP
 		xr_strcpy(script, total_size, insert);
 		CopyMemory(script + str_len, caBuffer, u32(tSize));
 
-		l_iErrorCode = luaL_loadbuffer(L, script, tSize + str_len, caScriptName);
+		l_iErrorCode = xrr_lua_source::chunks().load(L, script, tSize + str_len, caScriptName);
 
 		if (dynamic_allocation)
 			xr_free(script);
@@ -771,7 +773,7 @@ bool CScriptStorage::load_buffer(lua_State* L, LPCSTR caBuffer, size_t tSize, LP
 	{
 		//		try
 		{
-			l_iErrorCode = luaL_loadbuffer(L, caBuffer, tSize, caScriptName);
+			l_iErrorCode = xrr_lua_source::chunks().load(L, caBuffer, tSize, caScriptName);
 		}
 		//		catch(...) {
 		//			l_iErrorCode= LUA_ERRSYNTAX;
@@ -895,6 +897,7 @@ bool CScriptStorage::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
 	loweredNameSpaceName = loweredNameSpaceName.ToLowerCase();
 	if (unlocalizers.find(loweredNameSpaceName) != unlocalizers.end()) {
 		Msg("found script %s in unlocalizers data", caNameSpaceName);
+		xrr_lua_source::Sample sample(caNameSpaceName);
 
 		// Get contents of the script file and split by lines
 		xr_vector<xr_string> tokens;
@@ -924,15 +927,12 @@ bool CScriptStorage::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
 			//Msg("%s", s.c_str());
 
 			trim(s, "\n\r");
-			if (s.empty()) {
+			if (!xrr_lua_source::candidate(s)) {
 				continue;
 			}
 
-			std::regex pattern;
-
 			//local function x(a,b,c)
-			pattern = std::regex(R"((^local)([\t ]+)(function)([\t ]+)([_a-zA-Z].*)([\t ]*)(\(.*$))");
-			if (unlocalRegex(unlocals, s, pattern, 5, "$3$4$5$6$7")) {
+			if (unlocalRegex(unlocals, s, xrr_lua_source::function_pattern(), 5, "$3$4$5$6$7")) {
 				unlocalPerformed = true;
 				continue;
 			}
@@ -941,14 +941,14 @@ bool CScriptStorage::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
 			//local a
 			//local a,b,c = ... (if one of a,b,c is in unlocalizers list - all of them will be unlocalized)
 			//local x; local y; - unsupported yet
-			pattern = std::regex(R"((^local)([\t ]+)(.*))");
+			const auto& pattern = xrr_lua_source::variable_pattern();
 			if (std::regex_match(s, pattern)) {
 				std::smatch match;
 				std::regex_search(s, match, pattern);
 				xr_string m = std::string(match[3]).c_str();
 
 				// strip comments
-				std::regex r = std::regex(R"((.*)--.*)");
+				const auto& r = xrr_lua_source::comment_pattern();
 				if (std::regex_match(m, r)) {
 					//Msg("found comments\n");
 					std::smatch noncomments;
