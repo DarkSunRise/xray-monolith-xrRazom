@@ -19,6 +19,7 @@
 #include "../../xrCore/ShaderSourceCRC.h"
 #include "../../xrGame/xrRazom/core/xrr_server_mode.h"
 #include "../../xrGame/xrRazom/server/xrr_null_target.h"
+#include "../../xrGame/xrRazom/server/xrr_particle_files.h"
 
 #include "D3DX10Core.h"
 
@@ -704,6 +705,7 @@ void CRender::OnFrame()
 // Particles
 void CRender::ExportParticles()
 {
+	if (!xrr_simulation::particle_editor_available()) return;
 	Msg("Export particles with R4");
 	PSLibrary.Reload();
 	PSLibrary.Save2();
@@ -711,6 +713,7 @@ void CRender::ExportParticles()
 
 void CRender::ImportParticles()
 {
+	if (!xrr_simulation::particle_editor_available()) return;
 	Msg("Import particles with R4");
 	PSLibrary.OnDestroy();
 	PSLibrary.Load2();

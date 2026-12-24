@@ -3,6 +3,7 @@
 
 #include "ParticleEffectDef.h"
 #include "ParticleEffect.h"
+#include "../../xrGame/xrRazom/server/xrr_particle_files.h"
 #ifdef _EDITOR
 	#include "UI_ToolsCustom.h"
 	#include "ParticleEffectActions.h"
@@ -287,7 +288,10 @@ BOOL CPEDef::Load(IReader& F)
 		if (valid)
 			Compile(m_EActionList);
 		else
+		{
+			xrr_simulation::drop_editor_actions(m_EActionList);
 			m_EActionList.clear();
+		}
 	}
 	//#endif
 
@@ -514,6 +518,7 @@ void PS::CPEDef::Compile(EPAVec& v)
 	}
 	m_Actions.seek(0);
 	m_Actions.w_u32(cnt);
+	xrr_simulation::drop_editor_actions(v);
 }
 
 //#endif

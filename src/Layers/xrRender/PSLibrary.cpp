@@ -383,6 +383,7 @@ shared_str const& CPSLibrary::particles_group_id(CPGDef const& particles_group) 
 
 bool CPSLibrary::Save()
 {
+	if (!xrr_simulation::particle_editor_available()) return false;
 	string_path fn;
 	FS.update_path(fn, _game_data_, "particles.xr");
 	Save(fn);
@@ -393,7 +394,7 @@ bool CPSLibrary::Save()
 
 bool CPSLibrary::Save2()
 {
-	if (particle_files) particle_files->resolve_all(m_PEDs, m_PGDs);
+	if (!xrr_simulation::particle_editor_available()) return false;
 	FS.dir_delete("$game_particles$", "", TRUE);
 	string_path fn;
 	for (PS::PEDIt it = m_PEDs.begin(); it != m_PEDs.end(); ++it)
@@ -420,7 +421,7 @@ bool CPSLibrary::Save2()
 
 bool CPSLibrary::Save(const char* nm)
 {
-	if (particle_files) particle_files->resolve_all(m_PEDs, m_PGDs);
+	if (!xrr_simulation::particle_editor_available()) return false;
 	CMemoryWriter F;
 
 	F.open_chunk(PS_CHUNK_VERSION);

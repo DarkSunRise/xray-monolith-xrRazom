@@ -10,6 +10,7 @@
 #include "ParticleGroup.h"
 #include "PSLibrary.h"
 #include "ParticleEffect.h"
+#include "../../xrGame/xrRazom/server/xrr_particle_files.h"
 
 using namespace PS;
 
@@ -202,6 +203,11 @@ PS::CParticleGroup::SItem::~SItem()
 		// invoked on a destroyed SItem either way.
 		Iter->clear();
 	}
+	// Clear skipped these children because the callback was going to
+	// release them. The callback cannot run after its owner is gone.
+	// Queue the effects on the model pool before discarding their set.
+	if (xrr_simulation::retire_pending_children(_children_destroy.size()))
+		DelayDeleteChilds();
 }
 
 //------------------------------------------------------------------------------
