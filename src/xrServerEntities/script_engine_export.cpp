@@ -273,7 +273,9 @@ void export_classes	(lua_State *L)
 	player_hud::script_register(L);
 	script_attachment::script_register(L);
 	ScriptImGui::script_register(L);
+#ifdef _WIN32
 	ScriptImPlot::script_register(L);
+#endif
 	ScriptLight::script_register(L);
 	CScriptWallmarksManager::script_register(L);
 	CUIActorMenu::script_register(L);

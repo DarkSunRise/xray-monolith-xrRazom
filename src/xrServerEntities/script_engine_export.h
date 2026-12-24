@@ -162,5 +162,7 @@
 #	include "script_attachment_manager.h"
 #	include "player_hud.h"
 #	include "script_imgui.h"
+#ifdef _WIN32
 #	include "script_implot.h"
+#endif
 #endif

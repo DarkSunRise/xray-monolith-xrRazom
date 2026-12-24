@@ -8,6 +8,9 @@
 
 #include "pch_script.h"
 #include "script_storage.h"
+#ifdef S3_NATIVE
+#include "xrRazom/server/native/simulation.h"
+#endif
 #include "script_thread.h"
 #include "../xrCore/mezz_stringbuffer.h"
 #include "xrRazom/bridge/xrr_bridge_session.h"  // xrRazom
@@ -450,6 +453,9 @@ void CScriptStorage::reinit()
 	bool isDebugEnabled = lua_debug;
 	luaopen_lua_extensions(lua(), isDebugEnabled);
 	disable_os_funcs(lua());
+#ifdef S3_NATIVE
+	xrr_simulation::install_lua_files(lua());
+#endif
 	xrr_install_lua_rewrite_searcher(lua());  // xrRazom
 
 	if (isDebugEnabled)
@@ -735,6 +741,7 @@ bool CScriptStorage::load_buffer(lua_State* L, LPCSTR caBuffer, size_t tSize, LP
 		LPSTR script = 0;
 		bool dynamic_allocation = false;
 
+#ifdef _WIN32
 		__try
 		{
 			if (total_size < 768 * 1024)
@@ -760,6 +767,11 @@ bool CScriptStorage::load_buffer(lua_State* L, LPCSTR caBuffer, size_t tSize, LP
 #endif //#ifdef DEBUG
 			dynamic_allocation = true;
 		};
+#else
+		// Nested script loads can exceed the remaining stack on a worker thread.
+		script = (LPSTR)Memory.mem_alloc(total_size);
+		dynamic_allocation = true;
+#endif
 
 		xr_strcpy(script, total_size, insert);
 		CopyMemory(script + str_len, caBuffer, u32(tSize));
@@ -784,6 +796,9 @@ bool CScriptStorage::load_buffer(lua_State* L, LPCSTR caBuffer, size_t tSize, LP
 	{
 //#ifdef DEBUG
 		if (Core.isDebug()) print_output(L,caScriptName,l_iErrorCode);
+#ifdef S3_NATIVE
+		else Msg("! [s3native] Lua compile error: %s", lua_tostring(L, -1));
+#endif
 //#endif //-DEBUG
 		on_error(L);
 		return (false);
@@ -808,7 +823,7 @@ static xr_string join_list(const xr_vector<xr_string>& items_vec, xr_string deli
 static bool unlocalRegex(xr_set<xr_string>& unlocals, xr_string& s, const std::regex& pattern, const int group, const xr_string& replacement) {
 	if (std::regex_match(s, pattern)) {
 		//Msg("matching local function pattern");
-		std::smatch match;
+		std::match_results<xr_string::const_iterator> match;
 		std::regex_search(s, match, pattern);
 		xr_string variable = std::string(match[group]).c_str();
 		if (unlocals.find(variable) != unlocals.end()) {
@@ -943,7 +958,7 @@ bool CScriptStorage::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
 			//local x; local y; - unsupported yet
 			const auto& pattern = xrr_lua_source::variable_pattern();
 			if (std::regex_match(s, pattern)) {
-				std::smatch match;
+				std::match_results<xr_string::const_iterator> match;
 				std::regex_search(s, match, pattern);
 				xr_string m = std::string(match[3]).c_str();
 
@@ -951,7 +966,7 @@ bool CScriptStorage::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
 				const auto& r = xrr_lua_source::comment_pattern();
 				if (std::regex_match(m, r)) {
 					//Msg("found comments\n");
-					std::smatch noncomments;
+					std::match_results<xr_string::const_iterator> noncomments;
 					std::regex_search(m, noncomments, r);
 					m = std::string(noncomments[1]).c_str();
 				}
@@ -972,7 +987,7 @@ bool CScriptStorage::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
 							std::regex r = std::regex(R"((.*)(--.*))");
 							if (std::regex_match(s, r)) {
 								//Msg("found comments\n");
-								std::smatch noncomments;
+								std::match_results<xr_string::const_iterator> noncomments;
 								std::regex_search(s, noncomments, r);
 								s = xr_string((std::string(noncomments[1]) + "= nil " + std::string(noncomments[2])).c_str());
 							} else {
@@ -1053,6 +1068,9 @@ bool CScriptStorage::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
 	{
 //#ifdef DEBUG
 		if (Core.isDebug()) print_output(lua(),caScriptName,l_iErrorCode);
+#ifdef S3_NATIVE
+		else Msg("! [s3native] Lua error: %s", lua_tostring(lua(), -1));
+#endif
 //#endif
 		on_error(lua());
 		lua_settop(lua(), start);

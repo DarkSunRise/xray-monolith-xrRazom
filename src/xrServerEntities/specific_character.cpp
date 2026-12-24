@@ -394,16 +394,10 @@ LPCSTR CSpecificCharacter::SupplySpawn() const
 CInifile& CSpecificCharacter::SupplyIni()
 {
 	if (!data()->m_pSupplyIni)
-#pragma warning(push)
-#pragma warning(disable:4238)
-		data()->m_pSupplyIni = xr_new<CInifile>(
-			&IReader(
-				(void*)SupplySpawn(),
-				xr_strlen(SupplySpawn())
-			),
-			FS.get_path("$game_config$")->m_Path
-		);
-#pragma warning(pop)
+	{
+		IReader input((void*)SupplySpawn(), xr_strlen(SupplySpawn()));
+		data()->m_pSupplyIni = xr_new<CInifile>(&input, FS.get_path("$game_config$")->m_Path);
+	}
 	return (*data()->m_pSupplyIni);
 }
 
