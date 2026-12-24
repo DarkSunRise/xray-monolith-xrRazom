@@ -20,4 +20,14 @@
 		<texture id="ui_xrr_money_send_t" x="0" y="32" width="52" height="32" />
 		<texture id="ui_xrr_money_send_h" x="0" y="32" width="52" height="32" />
 	</file>
+	<!-- The minimap spots of map_spots_xrr.xml. -->
+	<file name="ui\xrr_map_arrow">
+		<texture id="ui_xrr_mmap_player" x="0" y="0" width="32" height="32" />
+	</file>
+	<file name="ui\ui_xrr_tag_neutral">
+		<texture id="ui_xrr_mmap_ping_neutral" x="0" y="0" width="64" height="64" />
+	</file>
+	<file name="ui\ui_xrr_tag_hostile">
+		<texture id="ui_xrr_mmap_ping_hostile" x="0" y="0" width="64" height="64" />
+	</file>
 </w>
