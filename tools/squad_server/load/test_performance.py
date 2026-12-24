@@ -13,8 +13,8 @@ from headless_profile import destinations, startup
 from load_profile import Samples, client, server, summary
 from run_crowd import ticks
 from headless_results import (BAR, CORDON, FIELDS, MEMORY, TRAVEL, cform_reports, compare_data, face_report, module_counts,
-                              motion_report, summarize, unload_reports, verified_linux, verified_trial, verify_backend, verify_log,
-                              visit_series, wine_media_modules)
+                              linux_level_loads, motion_report, summarize, unload_reports, verified_linux, verified_trial,
+                              verify_backend, verify_log, visit_series, wine_driver_counts, wine_media_modules)
 
 
 class HeadlessTests(unittest.TestCase):
@@ -77,6 +77,14 @@ class HeadlessTests(unittest.TestCase):
                  "nvngx_dlss.dll (deleted)", "kernel32.dll", "libglib-2.0.so", "gl.dll.config"]
         self.assertEqual(wine_media_modules(["00-01 r--p /temp/" + n for n in names] + ["[heap]"]),
                          ["libgl.so.1", "libopenal.so", "libvulkan.so.1.3", "nvngx_dlss.dll", "wined3d.dll"])
+
+    def test_wine_driver_counts_do_not_imply_a_graphics_device(self):
+        names = ["winex11.drv", "WINEX11.DRV", "libX11.so.6.4.0", "libwayland-client.so.0",
+                 "winealsa.drv", "libasound.so.2 (deleted)", "win32u.dll", "winepulse.drv.config"]
+        rows = ["00-01 r--p /temp/" + n for n in names]
+        self.assertEqual(wine_driver_counts(rows),
+                         dict(display_drivers=1, display_libraries=2, audio_drivers=1, audio_libraries=1))
+        self.assertEqual(wine_media_modules(rows), [])
 
     def test_require_complete_motion_verification(self):
         partial = b"[s3headless] clips=5 decoded=1 indexed_bytes=100 decoded_bytes=20 verified_tracks=0\n"
@@ -234,13 +242,39 @@ class HeadlessTests(unittest.TestCase):
         data += "".join(f"RM_Dump: {key} : 0\n" for key in counters)
         return data
 
+    def test_linux_level_sequence_and_model_release(self):
+        def loaded(nodes):
+            return (f"[s3headless] cform faces={nodes + 1} nodes={nodes} direct=1 build_us=92 verified=0\n"
+                    "[s3headless] shared_blocks_bytes=64000\n")
+
+        freed = "[s3headless] unloaded_shared_bytes=12000 sweep_us=87\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for role in ("server.first", "server", "peer1", "peer1.first"):
+                (root / f"{role}.log").write_text(loaded(654))
+            self.assertNotIn("unloads", linux_level_loads(root, False))
+            (root / "bar.log").write_text(loaded(321))
+            player = root / "peer1.first.log"
+            trip = loaded(654) + freed + loaded(321) + freed + loaded(654)
+            player.write_text(trip)
+            self.assertEqual(len(linux_level_loads(root, True)["unloads"]), 2)
+            for bad in (trip.replace(freed, ""), trip.replace(loaded(321), loaded(654))):
+                player.write_text(bad)
+                with self.assertRaises(ValueError):
+                    linux_level_loads(root, True)
+            player.write_text(trip)
+            (root / "peer1.log").write_text(loaded(321))
+            with self.assertRaises(ValueError):
+                linux_level_loads(root, True)
+
     def test_only_export_complete_linux_restarts(self):
         data = dict(display=False, inventory=True, save=True, clean_exit=True, restored=True,
                     server_start_s=2.1, client_start_s=3.1, server_restart_s=2, client_restart_s=3,
                     private_path="unused")
         for prefix in ("", "restarted_"):
             data[prefix + "optional_modules"] = {"server": [], "peer1": []}
-            data[prefix + "processes"] = {r: dict(threads=1, rss_mib=2, peak_rss_mib=3, secret="unused")
+            data[prefix + "processes"] = {r: dict(threads=1, rss_mib=2, peak_rss_mib=3, file_descriptors=16,
+                                                 mapped_omf_files=0, secret="unused")
                                           for r in ("server", "peer1")}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -249,11 +283,22 @@ class HeadlessTests(unittest.TestCase):
                 (root / f"peer1{suffix}.log").write_text(self.null_log() + "leave confirmed=1\nDONE ok failures=0")
             (root / "server.wine.log").write_text("ODE Message 3: LCP internal error")
             record = root / "result.json"
+            data["cgroup"] = dict(anon_mib=2, max_events=18, pgmajfault=1, oom_kill_events=0, secret="unused")
             record.write_text(json.dumps(data))
             result = verified_linux(root)
+            self.assertEqual(result["cgroup"]["max_events"], 18)
+            self.assertEqual(result["cgroup"]["pgmajfault"], 1)
             self.assertNotIn("unused", json.dumps(result))
             self.assertEqual(result["ode_lcp_messages"], 1)
+            self.assertEqual(result["processes"]["peer1"]["file_descriptors"], 16)
+            self.assertEqual(result["restarted_processes"]["server"]["mapped_omf_files"], 0)
+            bad = data["processes"] | {"peer1": data["processes"]["peer1"] | {"file_descriptors": 1.5}}
+            record.write_text(json.dumps(data | {"processes": bad}))
+            with self.assertRaises(ValueError):
+                verified_linux(root)
             for invalid in (dict(display=True), dict(restored=False), dict(server_restart_s=-1),
+                            dict(cgroup={"oom_kill_events": 1}), dict(cgroup={"oom_events": 1}),
+                            dict(cgroup={"pgmajfault": 1.5}), dict(cgroup={"max_events": -1}),
                             dict(ode_lcp_messages=0), dict(round_trip=True, postgres_owner_checked=True),
                             dict(restarted_optional_modules={"server": [], "peer1": ["dxgi.dll"]})):
                 record.write_text(json.dumps(data | invalid))

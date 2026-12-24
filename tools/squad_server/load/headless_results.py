@@ -29,10 +29,25 @@ def module_counts(names):
             for group, prefixes in MODULES.items()}
 
 
+def wine_mappings(rows):
+    return {line.rsplit("/", 1)[-1].lower().removesuffix(" (deleted)") for line in rows if "/" in line}
+
+
+def wine_driver_counts(rows):
+    """Mapping a driver and successfully opening an output device are separate events."""
+    names = wine_mappings(rows)
+    return dict(display_drivers=len(names & {"winex11.drv", "winewayland.drv"}),
+                audio_drivers=len(names & {"winealsa.drv", "winepulse.drv", "wineoss.drv"}),
+                display_libraries=sum(bool(re.fullmatch(r"lib(?:x11|wayland-client)\.so(?:\.\d+)*", n))
+                                      for n in names),
+                audio_libraries=sum(bool(re.fullmatch(r"lib(?:asound|pulse|pipewire-0\.3)\.so(?:\.\d+)*", n))
+                                    for n in names))
+
+
 def wine_media_modules(rows):
     """Names only, from /proc/<wine-pid>/maps in the local diagnostic."""
     prefixes = ("wined3d",) + tuple(p for group in MODULES.values() for p in group)
-    names = {line.rsplit("/", 1)[-1].lower().removesuffix(" (deleted)") for line in rows if "/" in line}
+    names = wine_mappings(rows)
     return sorted(name for name in names if (name.startswith(prefixes) and name.endswith(".dll"))
                   or re.fullmatch(r"lib(?:gl|glx|egl|opengl|glesv[12]|vulkan|openal)\.so(?:\.\d+)*", name))
 
@@ -240,6 +255,27 @@ def compare_media(before, after):
     return {key: compare_data(original[key], stored[key]) for key in original}
 
 
+def linux_level_loads(root, round_trip):
+    """Recheck the physical map order independently of the QA client's reports."""
+    def log(role):
+        return (root / f"{role}.log").read_bytes()
+
+    client = log("peer1.first")
+    maps = ["server.first", "bar", "server.first"] if round_trip else ["server.first"]
+    first = cform_reports(client, len(maps))
+    server = {role: cform_reports(log(role), 1)[0] for role in dict.fromkeys(maps)}
+    for role, tree in zip(maps, first):
+        if tree["nodes"] != server[role]["nodes"]:
+            raise ValueError("client loaded different level geometry")
+    restart = {role: cform_reports(log(role), 1)[0] for role in ("server", "peer1")}
+    if any(tree["nodes"] != first[0]["nodes"] for tree in restart.values()):
+        raise ValueError("level geometry changed on restart")
+    result = dict(first=first, maps={k.split(".")[0]: v for k, v in server.items()}, restart=restart)
+    if round_trip:
+        result["unloads"] = unload_reports(client, 2)
+    return result
+
+
 def verified_linux(root):
     """Recheck a display-free --restart run. Never export names or log strings."""
     data = json.loads((root / "result.json").read_text(encoding="utf-8"))
@@ -284,6 +320,9 @@ def verified_linux(root):
         phases.extend(("bar_", "return_"))
         times.extend(("bar_start_s", "bar_request_to_answer_s", "return_request_to_answer_s"))
     result.update({k: number(data[k], True) for k in times})
+    # Older, archived builds predate the static tree and unload markers.
+    if b"[s3headless] cform faces=" in (root / "server.first.log").read_bytes():
+        result["level_loads"] = linux_level_loads(root, bool(data.get("round_trip")))
     for prefix in phases:
         roles = ("server", "peer1", "bar") if prefix in ("bar_", "return_") else ("server", "peer1")
         if data[prefix + "optional_modules"] != {role: [] for role in roles}:
@@ -293,6 +332,12 @@ def verified_linux(root):
         for role in roles:
             row = data[prefix + "processes"][role]
             rows[role] = {k: number(row[k], True) for k in ("rss_mib", "peak_rss_mib", "threads")}
+            for name in ("file_descriptors", "mapped_omf_files", "display_drivers", "audio_drivers",
+                         "display_libraries", "audio_libraries"):
+                if name in row:
+                    if type(row[name]) is not int:
+                        raise ValueError(f"invalid Linux count for {name}")
+                    rows[role][name] = number(row[name])
             for name in ("private_resident_mib", "pss_mib"):
                 if name in row:
                     rows[role][name] = number(row[name])
@@ -300,7 +345,12 @@ def verified_linux(root):
             group = data[prefix + "cgroup"]
             fields = ("current_mib", "max_mib", "peak_mib", "anon_mib", "file_mib", "shmem_mib",
                       "swap_current_mib", "swap_max_mib", "swap_peak_mib")
-            result[prefix + "cgroup"] = {k: number(group[k]) for k in fields if k in group}
+            usage = result[prefix + "cgroup"] = {k: number(group[k]) for k in fields if k in group}
+            for key in ("pgmajfault", "workingset_refault_file", "max_events", "oom_events", "oom_kill_events"):
+                if key in group:
+                    if type(group[key]) is not int or (key.startswith("oom") and group[key]):
+                        raise ValueError(f"invalid Linux memory event count for {key}")
+                    usage[key] = number(group[key])
     warnings = sum(p.read_bytes().count(b"ODE Message 3: LCP internal error") for p in root.glob("*.wine.log"))
     if data.get("ode_lcp_messages", warnings) != warnings:
         raise ValueError("inconsistent ODE warning count")

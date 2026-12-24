@@ -1,0 +1,10 @@
+# Optional two-map run, built from the small offline smoke image. No host files.
+FROM squad3-qa-wine:local
+USER root
+RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    export DEBIAN_FRONTEND=noninteractive && apt-get update && \
+    apt-get install -y --no-install-recommends postgresql-common && \
+    echo 'create_main_cluster = false' >> /etc/postgresql-common/createcluster.conf && \
+    apt-get install -y --no-install-recommends postgresql-17 && apt-get clean
+ENV PATH="/usr/lib/postgresql/17/bin:$PATH"
+USER tester
