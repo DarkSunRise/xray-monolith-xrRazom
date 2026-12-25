@@ -18,10 +18,11 @@ import sys
 import time
 
 from travel.common import insist, wait_for
+from travel.copies import Settings
 from travel.database import Database, DatabaseLost
 from travel.host import publish
-from travel.processes import DOCKER_CONTEXT
 from travel.online import FAULTS, World
+from travel.router import Doors
 
 
 REQUESTS = "stop.txt", "restart.txt", "emission.txt", "say.txt"
@@ -100,6 +101,11 @@ def serve(root, database, daily, asked):
     return again and not asked
 
 
+def ports(config):
+    """All that players come to: one of each map, then those of the dungeons."""
+    return range(config["port"], Settings(config).ports.stop)
+
+
 def run(root):
     config = json.loads((root / "world.json").read_text("utf-8"))
     for name in REQUESTS:
@@ -109,7 +115,8 @@ def run(root):
     for name in ("SIGINT", "SIGBREAK", "SIGTERM", "SIGHUP"):
         if hasattr(signal, name):  # each system has its own
             signal.signal(getattr(signal, name), lambda *_: asked.append(1))
-    database = Database(config["database"], config.get("docker_context", DOCKER_CONTEXT))
+    database = Database.of(config)
+    doors = Doors(ports(config)).start() if config.get("open_router") else None
     print("Opening the database", flush=True)
     database.open()
     while True:
@@ -128,6 +135,8 @@ def run(root):
         if asked:  # maps that still run are found by the next coordinator
             break
     database.close()
+    if doors:
+        doors.end()
     (root / "stop.txt").unlink(missing_ok=True)
 
 
