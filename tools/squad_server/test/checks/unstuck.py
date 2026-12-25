@@ -1,0 +1,59 @@
+"""Ways out: from under the map, by /unstuck, and from a camp where an enemy waits for whoever has died."""
+from stash import identity
+
+VILLAGE = -221.0, -19.9, -168.2
+WHERE = "(function() local p = db.actor:position() return p.x .. ' ' .. p.y .. ' ' .. p.z end)()"
+CHAT = "xrr_chat.ChatBox.Send({{ input = {{ GetText = function() return '{0}' end }}, Close = function() end }})"
+HEARD = """do if not rawget(_G, 's3_heard') then
+    rawset(_G, 's3_heard', {})
+    local tell = actor_menu.set_msg
+    actor_menu.set_msg = function(kind, text, ...) s3_heard[#s3_heard + 1] = text return tell(kind, text, ...) end
+end end"""
+
+
+def where(client):
+    return tuple(map(float, client.lua(WHERE).split()))
+
+
+def away(one, other):
+    return sum((a - b) ** 2 for a, b in zip(one, other)) ** 0.5
+
+
+lab.gather()
+walk = Walk(lab, first)
+walk.move(-221, -300, -168)
+wait_for(lambda: where(first)[1] > -60, "a way out from under the map", 30)
+camp = where(first)
+print("fell out of the map, came to", camp, flush=True)
+
+walk.move(-160.3, -29.8, -230.3)
+time.sleep(3)  # on its feet
+start = where(first)
+first.lua(CHAT.format("/unstuck"))
+time.sleep(5)
+require(away(where(first), start) < 3, "led away at once")
+wait_for(lambda: away(where(first), start) > 20, "/unstuck to work", 40)
+print("/unstuck led to", where(first), flush=True)
+walk.move(-160.3, -29.8, -230.3)
+time.sleep(3)
+start = where(first)
+first.lua(CHAT.format("/unstuck"))
+time.sleep(25)
+require(away(where(first), start) < 3, "/unstuck works again and again")
+
+# Somebody waits at the camp to which a death leads.
+lab.lua("""do
+    local place = vector():set(%f, %f, %f)
+    local one = alife():create('sim_default_bandit_2', place, level.vertex_id(place), db.actor:game_vertex_id())
+    rawset(_G, 's3_foe', one.id)
+end""" % camp)
+wait_for(lambda: lab.lua("level.object_by_id(s3_foe) ~= nil") == "true", "an enemy in the camp", 20)
+lab.lua("level.object_by_id(s3_foe):invulnerable(true)")
+protect(first, False)
+first.do("die")
+protect(first)
+wait_for(lambda: away(where(first), camp) > 45, "another camp than that of the enemy", 20)
+print("a camp without the enemy:", where(first), flush=True)
+lab.lua("alife_release_id(s3_foe)")
+protect(first, False)
+walk.move(*VILLAGE)

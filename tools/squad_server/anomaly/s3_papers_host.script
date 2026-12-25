@@ -1,0 +1,83 @@
+-- The papers of the laboratories, for which half of the storylines send their player. The map holds each of
+-- them once, and nobody can pass one on: they cannot be dropped, given or sold. So whoever comes second
+-- would find an empty place. Here another copy lies there for each squad that has not had one, and for
+-- each that needs it again, because it has given its own to somebody of another story.
+local NEAR = 40       -- m, before the place comes into sight in most of these rooms
+local AROUND = 8      -- m, a paper that lies so near to its place is still there
+local PERIOD = 2000
+local HAD = "s3_had_" -- a mark in the squad's story
+
+-- As they lie in all.spawn: map -> section -> position. X16 puts its own there by a script.
+local PLACES = {
+    l03u_agr_underground = { main_story_1_quest_case = { 45.37, 2.52, 80.73 } },
+    l04u_labx18 = { main_story_2_lab_x18_documents = { 21.22, -5.64, -18.31 } },
+    l08u_brainlab = { main_story_3_lab_x16_documents = "x16_ghost_deadway" },
+    l10u_bunker = { main_story_4_lab_x10_documents = { 8.23, -19.45, 24.21 } },
+    labx8 = { main_story_5_lab_x8_documents = { -58.76, -16.65, 100.17 } },
+    jupiter_underground = { main_story_6_jup_ug_documents = { 36.60, 12.13, 1.69 } },
+    l12u_control_monolith = { main_story_7_mon_con_documents = { -11.07, -31.60, 23.87 } },
+    pripyat = { decoder = { 101.67, 5.25, 126.58 }, pri_decoder_documents = { 99.41, 4.62, 123.06 } },
+}
+local here = {}       -- section -> position
+local next_look = 0
+
+local function lies(section, place)
+    local found = false
+    level.iterate_nearest(place, AROUND, function(object)
+        if object:section() == section and not object:parent() then found = true end
+    end)
+    return found
+end
+
+local asks = {}       -- task -> section -> whether its description names it
+local function is_asked_for(section)
+    for id in pairs(s3_journal_host.tasks_of(s3_player_host.squad())) do
+        asks[id] = asks[id] or {}
+        if asks[id][section] == nil then
+            local ini = task_manager.task_ini
+            asks[id][section] = false
+            for i = 0, ini:line_count(id) - 1 do
+                local _, _, value = ini:r_line_ex(id, i, "", "")
+                if (value or ""):find(section, 1, true) then asks[id][section] = true end
+            end
+        end
+        if asks[id][section] then return true end
+    end
+    return false
+end
+
+-- For a squad on this map.
+local function visit(squad)
+    for section, place in pairs(here) do
+        if XrrAlife():PartyItemCount(section) > 0 then
+            if not has_alife_info(HAD .. section) then give_info(HAD .. section) end
+        else
+            for _, avatar in ipairs(squad) do
+                if avatar:position():distance_to(place) < NEAR and not lies(section, place) and
+                   (not has_alife_info(HAD .. section) or is_asked_for(section)) then
+                    log("[s3server] another " .. section .. " for " .. s3_player_host.id())
+                    alife_create(section, place, level.vertex_id(place), avatar:game_vertex_id())
+                    return
+                end
+            end
+        end
+    end
+end
+
+local function look()
+    local now = time_global()
+    if now < next_look then return end
+    next_look = now + PERIOD
+    for _, squad in pairs(s3_player_host.present()) do s3_player_host.within(squad.player, visit, squad) end
+end
+
+function install()
+    for section, place in pairs(PLACES[level.name()] or {}) do
+        if type(place) == "table" then
+            here[section] = vector():set(place[1], place[2], place[3])
+        elseif level.patrol_path_exists(place) then
+            here[section] = patrol(place):point(0)
+        end
+    end
+    if next(here) then RegisterScriptCallback("actor_on_update", look) end
+end

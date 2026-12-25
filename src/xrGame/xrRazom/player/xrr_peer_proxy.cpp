@@ -2,6 +2,7 @@
 #include "pch_script.h"
 #include "xrr_peer_proxy.h"
 #include "../core/xrr_server_mode.h"
+#include "../server/xrr_server_hooks.h"
 #include "../net/xrr_net_manager.h"
 #include "../sync/xrr_alife_send.h"
 #include "../core/xrr_buf.h"
@@ -436,6 +437,7 @@ static void restore_peer_session_state(XrrHost& host, u64 peer_netid, u16 proxy_
 {
     // Nothing unregisters an avatar's RELATION_DATA; a reused id would inherit it.
     RELATION_REGISTRY().ClearRelations(proxy_id);
+    xrr_server_forget_relations(proxy_id);
 
     if (pd)
     {

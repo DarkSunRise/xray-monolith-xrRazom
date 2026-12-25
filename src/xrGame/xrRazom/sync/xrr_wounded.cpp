@@ -13,6 +13,7 @@
 #include "../player/xrr_prop.h"
 #include "../player/xrr_peer_avatar.h"
 #include "../ai/xrr_ai_flags.h"
+#include "../server/xrr_server_hooks.h"
 #include "xrr_mcm_sync.h"
 
 #include "Actor.h"
@@ -129,7 +130,8 @@ bool armed()
     if (s_debug) return true;
     if (!s_rule_rescue) return false;
     if (xrr_host()) return xrr_has_active_peers();
-    return xrr_peer() != nullptr;   // connected peer: host + me >= 2
+    if (!xrr_peer()) return false;  // connected peer: host + me >= 2
+    return s_wounded || xrr_somebody_may_help();
 }
 
 // Widen u8 codes to int at the call site: luabind pushes the type it is handed.

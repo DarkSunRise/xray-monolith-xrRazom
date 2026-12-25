@@ -1,0 +1,111 @@
+-- Things of a story that a player could lose for good, where a single player would load a save.
+--
+-- Some talks take a thing first and note it a phrase later. If the talk breaks off between the two, by a
+-- shot, a lost connection or the Esc key, the thing is gone and the story still asks for it. Here it comes back.
+--
+-- And what a story asks for stays with its owner when they die, like the papers that GAMMA itself lists.
+local args = " " .. command_line() .. " "
+local enabled = args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
+
+local TAKEN = "s3_taken"      -- variable of the character: "fact=thing fact=thing"
+local WAIT = 5000             -- ms after a talk
+
+-- Fact that closes the matter -> who takes, and what. A number is money.
+local TALKS = {
+    stalker_rogue_mortal_sin_contact_lost = { "xr_effects", "lttz_ms_take_contact_lost_pda", "contact_lost_pda" },
+    degtyarev_rally_point_pda = { "xr_effects", "lttz_ll_take_zat_b40_sarge_pda", "zat_b40_sarge_pda" },
+    degtyarev_further_cooperation_final = { "xr_effects", "lttz_oa_take_jupiter_documents", "jupiter_documents" },
+    document_agr_vip_kuznecov = { "dialogs_army", "transfer_agr_document_to_kuznec", "main_story_1_quest_case" },
+    document_x18_vip_kuznecov = { "dialogs_army", "transfer_x18_document_to_kuznec", "main_story_2_lab_x18_documents" },
+    document_x16_vip_kuznecov = { "dialogs_army", "transfer_x16_document_to_kuznec", "main_story_3_lab_x16_documents" },
+    document_x10_vip_kuznecov = { "dialogs_army", "transfer_x10_document_to_kuznec", "main_story_4_lab_x10_documents" },
+    document_x8_vip_kuznecov = { "dialogs_army", "transfer_x8_document_to_kuznec", "main_story_5_lab_x8_documents" },
+    document_jupugr_vip_kuznecov = { "dialogs_army", "transfer_jupugr_document_to_kuznec", "main_story_6_jup_ug_documents" },
+    document_contrbunker_vip_kuznecov = { "dialogs_army", "transfer_document_contrbunker_kuznec", "main_story_7_mon_con_documents" },
+    brodyaga_cs_story_dialog2_bil = { "operacia_monolith", "cs_task8_deshifrator", "cs_deshefrator" },
+    esc_military_docs_task_done = { "operacia_monolith", "relocate_esc_military_docs_to_wolf", "military_escape_docs" },
+    cs_task3_start_done = { "operacia_monolith", "give_money_20000", "20000" },
+}
+
+local KEPT = { zat_b40_sarge_pda = true, cs_deshefrator = true, cs_anom_pribor = true, cs_informer_pda = true,
+               bar_case = true, pda_dragun = true, pri_a25_explosive_charge_item = true, contact_lost_pda = true,
+               jupiter_documents = true, military_escape_docs = true }
+local quiet_since, next_look = 0, 0
+
+local function taken()
+    local all = {}
+    for fact, thing in (XrrPlayers():GetPeerVar(TAKEN) or ""):gmatch("([%w_]+)=([%w_]+)") do all[fact] = thing end
+    return all
+end
+
+local function keep(all)
+    local words = {}
+    for fact, thing in pairs(all) do words[#words + 1] = fact .. "=" .. thing end
+    XrrPlayers():SetPeerVar(TAKEN, table.concat(words, " "))
+end
+
+local function watch(fact, module, name, thing)
+    local space = _G[module]
+    local take = space and space[name]
+    if not take then return log("![s3] no talk " .. module .. "." .. name) end
+    space[name] = function(...)
+        local had = tonumber(thing) or db.actor:object(thing)
+        take(...)
+        if had and not has_alife_info(fact) then
+            local all = taken()
+            all[fact] = thing
+            keep(all)
+        end
+    end
+end
+
+local function look()
+    local now = time_global()
+    if now < next_look then return end
+    next_look = now + 1000
+    if db.actor:is_talking() or not db.actor:alive() then
+        quiet_since = now
+        return
+    end
+    if now - quiet_since < WAIT then return end
+    local all = taken()
+    if not next(all) then return end
+    for fact, thing in pairs(all) do
+        if not has_alife_info(fact) then
+            log("[s3] the talk about " .. fact .. " broke off: " .. thing .. " is back")
+            if tonumber(thing) then
+                db.actor:give_money(tonumber(thing))
+                news_manager.relocate_money(db.actor, "in", tonumber(thing))
+            elseif not db.actor:object(thing) then
+                alife_create_item(thing, db.actor)
+                news_manager.relocate_item(db.actor, "in", thing)
+            end
+        end
+    end
+    keep({})
+end
+
+local function begin()
+    quiet_since = time_global()
+    for fact, talk in pairs(TALKS) do watch(fact, unpack(talk)) end
+    for _, module in ipairs({ "zcc_casual_coop", "item_backpack" }) do
+        local list = xrr_patch_common.upvalue(_G[module].on_game_start, "keep_items")
+        setmetatable(list, { __index = function(_, section)
+            return KEPT[section] or type(section) == "string" and section:find("^af_ah_") and true or nil
+        end })
+    end
+    RegisterScriptCallback("actor_on_update", look)
+end
+
+-- Hidden Threat is for soldiers, and the first look of the game shuts it for everybody else for good. A new
+-- character has no faction yet at that moment. The server says who has it, so here nothing is decided.
+local function leave_hidden_threat()
+    rawset(hidden_threat, "has_alife_info", function(name)
+        return name == "hidden_threat_disabled" or has_alife_info(name)
+    end)
+end
+
+function on_game_start()
+    if enabled then leave_hidden_threat() end
+    if enabled then RegisterScriptCallback("actor_on_first_update", begin) end
+end

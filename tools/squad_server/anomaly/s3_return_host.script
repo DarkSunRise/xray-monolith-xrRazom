@@ -1,0 +1,170 @@
+-- Ways out of a place that a single player would leave by loading a save: out of the bottom of the map,
+-- out of a room that has closed, and away from a camp where whoever has just returned is shot again.
+--
+-- zcc_casual_coop brings a player who has died to the nearest friendly camp of the same map. It asks only
+-- which faction holds the camp. This module looks at who is there.
+local FACTIONS = { "stalker", "csky", "dolg", "freedom", "bandit", "army", "ecolog", "killer",
+                   "monolith", "renegade", "greh", "isg", "zombied" }
+local FOE, BEAST = 50, 25     -- m, too near to a camp
+local BELOW = 10              -- m under everything that the map has. The engine stops a body at 30
+local STILL = 20000           -- ms without a step or a wound before /unstuck works
+local AGAIN = 10 * 60 * 1000  -- ms between two of them
+local BACK_BY = 14000         -- ms in which a return has happened
+local LOOK = 500
+
+local waiting = {}   -- identity -> { position, health, at } of a player who has asked
+local used = {}      -- identity -> when that last worked
+local dead = {}      -- identity -> { position, by } of a player who will be at a camp soon
+local unsafe = {}    -- identity -> until when they may leave at once
+local falling = {}   -- identity -> since when
+local next_look, floor = 0
+
+local function say(player, key, number)
+    xrr_script_event.send("s3_say", player, "st_s3_" .. key .. " " .. (number or 0))
+end
+
+local function body_of(player)
+    local players = XrrPlayers()
+    for i = 1, players:GetPeerCount() do
+        if players:GetPeerNetidAt(i) == player then
+            return level.object_by_id(players:GetPeerLocalIdAt(i)), players:GetPeerNicknameAt(i)
+        end
+    end
+end
+
+-- Whether somebody there would shoot this player, or bite.
+local function is_unsafe(place, body, faction)
+    for _, st in pairs(db.storage) do
+        local one = st.object
+        if type(one) == "userdata" and one:id() ~= AC_ID and one:id() ~= body:id() then
+            local beast = IsMonster(one)
+            if (beast or IsStalker(one)) and one:alive() and
+               one:position():distance_to(place) < (beast and BEAST or FOE) and
+               (beast or one:relation(body) == game_object.enemy) then return true end
+        end
+    end
+    for id in pairs(SIMBOARD.squads) do
+        local squad = alife_object(id)
+        if squad and not squad.online and squad.position and simulation_objects.is_on_the_same_level(alife():actor(), squad) then
+            local beast = is_squad_monster[squad.player_id]
+            if squad.position:distance_to(place) < (beast and BEAST or FOE) and
+               (beast or game_relations.is_factions_enemies(faction, squad.player_id)) then return true end
+        end
+    end
+    return false
+end
+
+-- As zcc_casual_coop sees it: somebody holds it, and no enemy does.
+local function is_friendly(props, faction)
+    if not props or (tonumber(props.base) or 0) <= 0 then return false end
+    local held = false
+    for _, other in ipairs(FACTIONS) do
+        if (tonumber(props[other]) or 0) > 0 then
+            if game_relations.is_factions_enemies(faction, other) then return false end
+            held = true
+        end
+    end
+    return held
+end
+
+-- Friendly camps of this map without danger, the nearest first.
+local function camps_here(body, faction)
+    local list, from = {}, body:position()
+    local function add(place)
+        if not is_unsafe(place, body, faction) then
+            list[#list + 1] = { level = level.name(), x = place.x, y = place.y, z = place.z, away = place:distance_to(from) }
+        end
+    end
+    for _, smart in pairs(SIMBOARD.smarts_by_names) do
+        if simulation_objects.is_on_the_same_level(alife():actor(), smart) then
+            if not smart.props then simulation_objects.get_props(smart) end
+            if is_friendly(smart.props, faction) then add(level.vertex_position(smart.m_level_vertex_id)) end
+        end
+    end
+    for _, camp in ipairs(s3_start_host.camps(faction)) do
+        if camp.level == level.name() then add(vector():set(camp.x, camp.y, camp.z)) end
+    end
+    table.sort(list, function(a, b) return a.away < b.away end)
+    return list
+end
+
+-- To a camp of this map, or, if the player wants to go anyway, to one of their faction elsewhere.
+local function lead(player, body, nick, anywhere)
+    local faction = XrrPlayers():GetPeerFaction(nick)
+    local list = camps_here(body, faction)
+    if anywhere then
+        for _, camp in ipairs(s3_start_host.camps(faction)) do
+            if camp.level ~= level.name() then list[#list + 1] = camp end
+        end
+    end
+    if #list == 0 then return false end
+    log(string.format("[s3server] %s is led to %s", nick, list[1].level))
+    s3_start_host.lead(player, list, 1)
+    return true
+end
+
+local function ask(_, player)
+    local now, body = time_global(), body_of(player)
+    if not body or not body:alive() then return end
+    local free = (unsafe[player] or 0) > now
+    if not free and used[player] and now - used[player] < AGAIN then
+        return say(player, "unstuck_later", math.ceil((AGAIN - now + used[player]) / 60000))
+    end
+    waiting[player] = { position = vector():set(body:position()), health = body.health, at = now + (free and 0 or STILL) }
+    if not free then say(player, "unstuck_wait", STILL / 1000) end
+end
+
+local function step(player, body, nick, now)
+    local position = body:position()
+
+    if position.y < floor then
+        falling[player] = falling[player] or now
+        if now - falling[player] > 3000 then
+            falling[player] = now + 5000
+            lead(player, body, nick, true)
+        end
+        return
+    end
+    falling[player] = nil
+
+    local one = waiting[player]
+    if one and (not body:alive() or one.position:distance_to(position) > 1.5 or body.health < one.health - 0.02) then
+        waiting[player] = nil
+        say(player, "unstuck_moved")
+    elseif one and now >= one.at then
+        waiting[player], unsafe[player], used[player] = nil, nil, now
+        if not lead(player, body, nick, true) then say(player, "unstuck_nowhere") end
+    end
+
+    one = dead[player]
+    if one and not one.at and (one.position:distance_to(position) > 3 or now >= one.by) then
+        one.at = now + 2000  -- whoever is there has seen them
+    elseif one and one.at and now >= one.at then
+        dead[player] = nil
+        if is_unsafe(position, body, XrrPlayers():GetPeerFaction(nick)) and not lead(player, body, nick, false) then
+            unsafe[player] = now + 5 * 60 * 1000
+            say(player, "return_unsafe")
+        end
+    end
+end
+
+local function look()
+    local now = time_global()
+    if now < next_look then return end
+    next_look = now + LOOK
+    floor = floor or level.get_bounding_volume().min.y - BELOW
+    local players = XrrPlayers()
+    for i = 1, players:GetPeerCount() do
+        local body = level.object_by_id(players:GetPeerLocalIdAt(i))
+        if body then step(players:GetPeerNetidAt(i), body, players:GetPeerNicknameAt(i), now) end
+    end
+end
+
+function start()
+    xrr_script_event.register("s3_unstuck", ask)
+    xrr_script_event.register("s3_died", function(_, player)
+        local body = body_of(player)
+        if body then dead[player] = { position = vector():set(body:position()), by = time_global() + BACK_BY } end
+    end)
+    RegisterScriptCallback("actor_on_update", look)
+end

@@ -82,6 +82,50 @@ local function bodies()
     end
 end
 
+-- The game takes the bodies that its player has seen away when they go to another map. A map that nobody
+-- loads again would keep those that were left behind for ever. So they go when it starts, before anybody
+-- is there. What the game itself lets go is in its list, which it does not save.
+local KEY = "s3_bodies"
+local function keep_list()
+    local manager = release_body_manager.Crelease_body
+    local add = manager.add_corpse
+    function manager:add_corpse(object)
+        local added = add(self, object)
+        if added then
+            local data = alife_storage_manager.get_state()
+            data[KEY] = data[KEY] or {}
+            data[KEY][object:id()] = true
+        end
+        return added
+    end
+end
+
+function ready()
+    local data, holds, gone = alife_storage_manager.get_state(), {}, 0
+    local seen = data[KEY] or {}
+    data[KEY] = {}
+    if next(seen) then
+        for id = 1, 65534 do
+            local one = alife_object(id)
+            if one and seen[one.parent_id] and ini_sys:r_bool_ex(one:section_name(), "quest_item", false) then
+                holds[one.parent_id] = true
+            end
+        end
+    end
+    for id in pairs(seen) do
+        local body = alife_object(id)
+        if body and (IsStalker(nil, body:clsid()) or IsMonster(nil, body:clsid())) and not body:alive() then
+            if holds[id] or se_load_var(id, body:name(), "dont_release") then
+                data[KEY][id] = true
+            else
+                safe_release_manager.release(body)
+                gone = gone + 1
+            end
+        end
+    end
+    log("[s3server] bodies taken away: " .. gone)
+end
+
 -- NPCs leave alone what lies next to a player.
 local function loot()
     local function beside(object)
@@ -114,6 +158,7 @@ function start()
     level_environment.is_actor_immune = function() return true end
     -- The engine's own actor is not one of the players.
     xrr_patch_common.alive_players = xrr_patch_common.alive_proxies
+    keep_list()
     RegisterScriptCallback("actor_on_update", look)
     RegisterScriptCallback("actor_on_first_update", install)
 end

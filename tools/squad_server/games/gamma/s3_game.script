@@ -36,6 +36,16 @@ local function cache_setting_paths()
     end
 end
 
+-- New artefacts come after a pause that gets longer each time, and starts anew when the player changes the
+-- map. This map never changes, so each arrival begins it again, but not more than once an hour.
+local artefacts_at = 0
+local function begin_artefacts()
+    local now = os.time()
+    if not grok_artefacts_random_spawner or now - artefacts_at < 3600 then return end
+    artefacts_at = now
+    grok_artefacts_random_spawner.delay1, grok_artefacts_random_spawner.delay2 = 30250, 77520  -- as set_delay() there
+end
+
 -- On the first update of a map, after every patch of the co-op. Whoever wraps a name later is
 -- asked first, so the order matters.
 local function install()
@@ -51,11 +61,16 @@ local function install()
     s3_zones_host.install()
     s3_people_host.install()
     s3_quest_host.install()
+    s3_papers_host.install()
+    s3_stories_host.install()
+    s3_arena_host.install()
     s3_rules_mcm.install()
     local from, to = s3_rules_mcm.get("loot_back_from"), s3_rules_mcm.get("loot_back_to")
     local days = s3_rules_mcm.get("stash_days")
     s3_loot_host.install(from >= 0 and { from * 60, to * 60 }, s3_rules_mcm.get("stash_hours") * 3600,
                          days >= 0 and days * 24 * 3600)
+    s3_bags_host.install()
+    begin_artefacts()
     -- It keeps 40 NPCs in one player's sight and deletes others at random. Here
     -- everybody's surroundings are on one map.
     grok_dynamic_despawner.enabled = false
@@ -69,6 +84,7 @@ function start(options)
     if options.online then
         s3_clock_host.start(options)
         s3_start_host.start(s3_start_host.camps, s3_start_host.begin_story)
+        s3_return_host.start()
     end
     s3_journal_host.start(BY_TASK)
     s3_items_host.start()
@@ -77,11 +93,13 @@ function start(options)
     s3_companions_host.start()
     s3_zones_host.start()
     s3_world_host.start()
+    s3_stories_host.start()
     RegisterScriptCallback("actor_on_first_update", install)
 end
 
 -- The map has loaded, and nobody can enter yet.
 function ready()
+    s3_world_host.ready()
     s3_journal_host.ready()
     s3_story_squads_host.ready()
     s3_companions_host.ready()
@@ -100,6 +118,7 @@ end
 
 -- The engine calls it while a player enters, before the player gets the journal.
 function arrive(player, nick)
+    begin_artefacts()
     s3_companions_host.arrive(player, nick)
     s3_task_travel_host.arrive(player, nick)
 end

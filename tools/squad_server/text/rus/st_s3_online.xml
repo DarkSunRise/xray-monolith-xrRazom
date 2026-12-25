@@ -54,4 +54,19 @@
 	<string id="ui_mcm_s3_rules_armour_repair">
 		<text>Ремонт брони</text>
 	</string>
+	<string id="st_s3_unstuck_wait">
+		<text>Постойте на месте %d с, и вас выведут в лагерь.</text>
+	</string>
+	<string id="st_s3_unstuck_later">
+		<text>Вас недавно уже выводили. Подождите ещё %d мин.</text>
+	</string>
+	<string id="st_s3_unstuck_moved">
+		<text>Вы сдвинулись или получили рану. Повторите /unstuck, когда станет тихо.</text>
+	</string>
+	<string id="st_s3_unstuck_nowhere">
+		<text>Сейчас для вас нет безопасного лагеря. Попробуйте позже.</text>
+	</string>
+	<string id="st_s3_return_unsafe">
+		<text>Здесь опасно. Напишите в чат /unstuck, и вас отведут в другой лагерь.</text>
+	</string>
 </string_table>

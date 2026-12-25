@@ -20,7 +20,7 @@ function camps(faction)
     return here
 end
 
-local function lead(id, list, index)
+function lead(id, list, index)
     local camp, conn = list[index], XrrTravel():Connection(id)
     if not camp or conn == "" then return end
     if camp.level == level.name() then
@@ -46,13 +46,18 @@ local STORY = {
     isg = { "isg_entered_the_zone", "faction_limited_playthrough", "faction_limited_playthrough_cf" },
 }
 
-function begin_story(faction)
-    if has_alife_info("story_mode_disabled") then return end
+-- The leader of this faction has work, and no other one.
+function offer_work(faction)
     local first = axr_task_manager.drx_sl_main_honcho_table
     for _, leader in pairs(first) do
         if leader ~= first[faction] then disable_info("drx_sl_start_game_" .. leader) end
     end
     if first[faction] then give_info("drx_sl_start_game_" .. first[faction]) end
+end
+
+function begin_story(faction)
+    if has_alife_info("story_mode_disabled") then return end
+    offer_work(faction)
     for _, info in ipairs(STORY[faction] or {}) do give_info(info) end
 end
 

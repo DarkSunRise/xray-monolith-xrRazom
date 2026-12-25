@@ -1,0 +1,207 @@
+-- The new arena of the Bar. In GAMMA its eight fights come once each, one after the other, for one player,
+-- and whoever dies there loads a save. Here a squad fights at a time, the others wait for their turn, and
+-- a lost fight can be asked for again. s3_arena.script leads the loser out, with their own things.
+--
+-- The logic of the place works for that squad: what they have won is nobody else's victory.
+local PERIOD = 1000
+local AROUND = 60             -- m, a squadmate who is farther away does not fight
+local OVER = 90000            -- ms for the speech after a victory. Then they are let out without it
+local FIGHTS = 8
+local ENEMIES = "^bar_arena_stalker"
+local STATE = { "bar_arena_fight", "bar_arena_fight_begin", "bar_arena_public_death", "totaliz_begin_over_dialog" }
+
+local trigger                 -- the zone that leads a fight
+local voices = {}             -- object id -> scheme of who comments on it, fight after fight
+local ours = {}               -- object id -> true, everything whose logic is about a fight
+local bout                    -- { player, number, fighters = { player -> avatar's id }, audience, over }
+local result                  -- of the last fight, for the checks
+local next_look = 0
+local known = {}              -- object id -> its storage, already looked at
+local turn = 1                -- the fight that the voices are ready for
+
+local function name_of(number) return "bar_arena_fight_" .. number end
+
+local function release_enemies()
+    for id = 1, 65534 do
+        local one = alife_object(id)
+        if one and one:section_name():find(ENEMIES) then safe_release_manager.release(one) end
+    end
+end
+
+local function forget_state(number)
+    for _, info in ipairs(STATE) do disable_info(info) end
+    for enemy = 1, 6 do disable_info(name_of(number) .. "_stalker_" .. enemy .. "_die") end
+end
+
+local function switch(id, section)
+    local st = db.storage[id]
+    if st and st.object and st.ini:section_exist(section) and st.active_section ~= section then
+        xr_logic.switch_to_section(st.object, st.ini, section)
+    end
+end
+
+local function rewind(number)
+    turn = number
+    switch(trigger, "sr_idle@idle")
+    for id, scheme in pairs(voices) do switch(id, scheme .. "@" .. number) end
+end
+
+function last() return result end
+
+local function finish(won)
+    local number = bout.number
+    result = won and "won" or "lost"
+    log(string.format("[s3server] arena: fight %d of %s is %s", number, bout.player, won and "won" or "lost"))
+    s3_player_host.within(bout.player, function()
+        forget_state(number)
+        disable_info(name_of(number))
+    end)
+    for id in pairs(ours) do
+        local st = db.storage[id]
+        if st then st.xrr_audience, st.xrr_scene = nil, false end
+    end
+    bout = nil
+    rewind(won and math.min(number + 1, FIGHTS) or number)
+    release_enemies()
+end
+
+local function begin(squad, number)
+    local fighters, audience, place = {}, {}, db.storage[trigger].object:position()
+    for _, avatar in ipairs(squad) do
+        if avatar:position():distance_to(place) < AROUND then
+            fighters[XrrPlayers():PlayerDummyPeerNetid(avatar:id())] = avatar:id()
+            audience[avatar:id()] = true
+        end
+    end
+    if not next(fighters) then return end
+    log(string.format("[s3server] arena: fight %d for %s", number, squad.player))
+    release_enemies()
+    forget_state(number)
+    rewind(number)
+    bout = { player = squad.player, number = number, fighters = fighters, audience = audience }
+    for id in pairs(ours) do
+        local st = db.storage[id]
+        -- Those who fight, wherever they stand, and nobody who walks by.
+        if st then st.xrr_audience, st.xrr_scene = audience, true end
+    end
+end
+
+-- What this object's logic says about a fight.
+local function mentions(ini)
+    local fight, scheme, leads = false, nil, false
+    ini:section_for_each(function(section)
+        if section == "sr_idle@wait_finish" then leads = true end
+        scheme = scheme or section:match("^(%w+_idle)@sound1$")
+        for i = 0, ini:line_count(section) - 1 do
+            local _, _, value = ini:r_line_ex(section, i, "", "")
+            if value:find("bar_arena_fight_%d") then fight = true end
+        end
+    end)
+    return fight, scheme, leads
+end
+
+-- Zones and voices of the place, once each of them is there.
+local function meet()
+    for id, st in pairs(db.storage) do
+        local one = st.object
+        if known[id] ~= st and type(one) == "userdata" and st.ini and st.active_section then
+            known[id] = st
+            ours[id], voices[id] = nil, nil
+            if not IsStalker(one) and (one:name():find("^bar_arena") or st.ini:section_exist("ph_idle@sound1_end1")) then
+                local fight, scheme, leads = mentions(st.ini)
+                if fight then
+                    ours[id], voices[id] = true, scheme
+                    if bout then st.xrr_audience, st.xrr_scene = bout.audience, true end
+                    if scheme then switch(id, scheme .. "@" .. turn) end
+                end
+                if leads then
+                    trigger = id
+                    log("[s3server] arena: ready")
+                    switch(id, "sr_idle@idle")
+                end
+            end
+        end
+    end
+end
+
+-- Things in the box of a squad that a stopped server has taken out of its fight, see s3_arena.script.
+local function has_deposit(squad)
+    for _, avatar in ipairs(squad) do
+        local nick = XrrPlayers():PeerNickByNetid(XrrPlayers():PlayerDummyPeerNetid(avatar:id()))
+        if (XrrPlayers():GetPeerVarOf(nick, "arena_deposit") or "") ~= "" then return true end
+    end
+end
+
+local function next_fight()
+    for _, squad in pairs(s3_player_host.present()) do
+        s3_player_host.within(squad.player, function()
+            for number = 1, FIGHTS do
+                if not bout and has_alife_info(name_of(number)) then
+                    if has_deposit(squad) then
+                        forget_state(number)
+                        disable_info(name_of(number))
+                    else
+                        begin(squad, number)
+                    end
+                end
+            end
+        end)
+        if bout then return end
+    end
+end
+
+local function look()
+    local now = time_global()
+    if now < next_look then return end
+    next_look = now + PERIOD
+    meet()
+    if not trigger then return end
+    if not bout then return next_fight() end
+
+    for player, id in pairs(bout.fighters) do
+        local avatar = level.object_by_id(id)
+        if not avatar or not avatar:alive() or XrrPlayers():PlayerDummyPeerNetid(id) ~= player then
+            bout.fighters[player], bout.audience[id] = nil, nil
+        end
+    end
+    local open = s3_player_host.within(bout.player, has_alife_info, name_of(bout.number))
+    local won = s3_player_host.within(bout.player, has_alife_info, name_of(bout.number) .. "_done")
+    if won and open then
+        bout.over = bout.over or now + OVER
+        if now >= bout.over then
+            for id in pairs(bout.audience) do
+                local nick = XrrPlayers():PeerNickByNetid(XrrPlayers():PlayerDummyPeerNetid(id))
+                xrr_script_event.send("s3_arena", XrrPlayers():PlayerDummyPeerNetid(id), "out")
+                log("![s3server] arena: " .. nick .. " is let out without a speech")
+            end
+            return finish(true)
+        end
+    end
+    if not open or not next(bout.fighters) then finish(won) end
+end
+
+function install()
+    if level.name() ~= "l05_bar" then return end
+    local pick = xr_logic.pick_section_from_condlist
+    xr_logic.pick_section_from_condlist = function(actor, npc, condlist)
+        -- Squads and camps ask too, and their id is a number.
+        if bout and npc and type(npc.id) == "function" and (ours[npc:id()] or npc:section():find(ENEMIES)) then
+            return s3_player_host.within(bout.player, pick, actor, npc, condlist)
+        end
+        return pick(actor, npc, condlist)
+    end
+    -- Done to those who fight. The co-op would also do it to the server's own actor.
+    for _, name in ipairs({ "bar_arena_teleport", "bar_arena_teleport_2", "bar_arena_weapon_slot" }) do
+        xr_effects[name] = function(_, npc, params)
+            xrr_patch_restrictor_logic.deliver(name, npc, params)
+            if name == "bar_arena_teleport_2" then xr_zones.purge_arena_items("bar_arena") end
+        end
+    end
+    release_enemies()
+    xrr_script_event.register("s3_arena_lost", function(_, player)
+        if bout and bout.fighters[player] then
+            bout.audience[bout.fighters[player]], bout.fighters[player] = nil, nil
+        end
+    end)
+    RegisterScriptCallback("actor_on_update", look)
+end

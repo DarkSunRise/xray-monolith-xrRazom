@@ -174,7 +174,8 @@ void xrr_handle_peer_npc_hit(XrrUp& up)
     if (host_invuln && !proxy_is_enemy && !stalker_target)
         return;
 
-    const bool bypass_gate = host_invuln && proxy_is_enemy;
+    // In a lasting world the flag does not mean the host's own relation: it keeps somebody alive for all stories.
+    const bool bypass_gate = host_invuln && proxy_is_enemy && !xrr_server_ingame();
 
     if (bypass_gate)
         mon_target->set_invulnerable_direct(false);

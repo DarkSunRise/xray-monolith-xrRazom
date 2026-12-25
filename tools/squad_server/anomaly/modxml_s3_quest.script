@@ -63,8 +63,21 @@ local function leave_last(module, name)
     end
 end
 
+-- A death in a story is a step for whoever the server says. Here it would be one for everybody who sees it.
+local function leave_deaths()
+    local class = _G.xr_death.action_process_death
+    local note = class.death_callback
+    function class:death_callback(...)
+        local info, more = self.st.info, self.st.info2
+        self.st.info, self.st.info2 = nil, nil
+        note(self, ...)
+        self.st.info, self.st.info2 = info, more
+    end
+end
+
 function on_game_start()
     if not enabled then return end
+    leave_deaths()
     xrr_script_event.register("s3_quest", answer)
     leave_last(dialogs_lostzone, "end_conversation")
     leave_last(dialogs, "break_dialog")

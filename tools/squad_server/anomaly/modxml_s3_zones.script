@@ -49,11 +49,39 @@ local function hear_countdown()
     RegisterScriptCallback("actor_on_update", show)
 end
 
+-- A camera that flies over a place takes the player there. The server says whose scene it is, and nobody else
+-- goes along.
+local scenes = {}  -- zone id -> { section = its scene, invited = by the server }
+
+local function wait_for_scenes()
+    local apply = _G.xrr_apply_logic_section
+    _G.xrr_apply_logic_section = function(id, section)
+        if not (section or ""):find("^sr_cutscene") then
+            scenes[id] = nil
+            return apply(id, section)
+        end
+        if scenes[id] and scenes[id].invited then
+            scenes[id] = nil
+            return apply(id, section)
+        end
+        scenes[id] = { section = section }
+    end
+    xrr_script_event.register("s3_scene", function(text, sender)
+        local id = tonumber(text)
+        if sender ~= "host" or not id then return end
+        local scene = scenes[id]
+        scenes[id] = nil
+        if scene and scene.section then return apply(id, scene.section) end
+        scenes[id] = { invited = true }
+    end)
+end
+
 -- For the checks.
 function countdown() return shown and shown.start + shown.sign * shown.passed end
 
 function on_game_start()
     if not enabled then return end
+    wait_for_scenes()
     -- It decides which zones these are, so it has to be asked first.
     local apply = xrr_patch_restrictor_logic.apply
     xrr_patch_restrictor_logic.apply = function(...)

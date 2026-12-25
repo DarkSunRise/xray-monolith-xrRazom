@@ -77,13 +77,11 @@ local function adopt(zone)
     if not kind or kind == "zone" and st.xrr_local ~= false or not is_story(zone, st.ini) then return end
     zones[zone:id()] = { sections = {}, timers = {}, active = xr_logic.cfg_get_condlist(st.ini, "logic", "active", zone).condlist }
     if kind == "zone" and not st.active_scheme then
-        -- An older save has used it up for everybody.
-        for _, name in ipairs({ "sr_idle@wait", "sr_idle" }) do
-            if st.ini:section_exist(name) then
-                xr_logic.activate_by_section(zone, st.ini, name, "", true)
-                break
-            end
-        end
+        -- An older save has used it up for everybody, or it was never for the server's own actor. Ends of sounds
+        -- and cameras reach only a zone that is awake.
+        local idle
+        st.ini:section_for_each(function(name) idle = idle or name:find("^sr_idle") and name end)
+        if idle then xr_logic.activate_by_section(zone, st.ini, idle, "", true) end
     end
 end
 
@@ -203,24 +201,10 @@ local function work(squad, step, only)
     party, _G.xrr_remote_info = nil, remote
 end
 
--- Living players of this map by squad.
-local function present()
-    local players, squads = XrrPlayers(), {}
-    for i = 1, players:GetPeerCount() do
-        local id, avatar = players:GetPeerNetidAt(i), level.object_by_id(players:GetPeerLocalIdAt(i))
-        if avatar and avatar:alive() then
-            local key = s3_player_host.squad_of(id)
-            squads[key] = squads[key] or { player = id }
-            table.insert(squads[key], avatar)
-        end
-    end
-    return squads
-end
-
 local function look()
     if time_global() < next_look or not next(zones) then return end
     next_look = time_global() + PERIOD
-    for _, squad in pairs(present()) do s3_player_host.within(squad.player, work, squad, step) end
+    for _, squad in pairs(s3_player_host.present()) do s3_player_host.within(squad.player, work, squad, step) end
     for id in pairs(zones) do
         local st = db.storage[id]
         local scheme = st and st[st.active_scheme]
@@ -230,7 +214,7 @@ end
 
 -- The engine works for the player who pressed it.
 local function press(id)
-    local squad = present()[s3_player_host.squad()]
+    local squad = s3_player_host.present()[s3_player_host.squad()]
     if squad then work(squad, pressed, { [id] = true }) end
 end
 
@@ -286,11 +270,30 @@ local function scope_conditions()
     end
 end
 
+-- Whoever is in a scene is taken to it, see modxml_s3_zones.script.
+local function invite_to_scenes()
+    local class = sr_cutscene.action_cutscene
+    local enter = class.zone_enter
+    function class:zone_enter()
+        enter(self)
+        local id = self.object:id()
+        local audience = db.storage[id] and db.storage[id].xrr_audience
+        for _, squad in pairs(s3_player_host.present()) do
+            for _, avatar in ipairs(squad) do
+                if not audience or not next(audience) or audience[avatar:id()] then
+                    xrr_script_event.send("s3_scene", XrrPlayers():PlayerDummyPeerNetid(avatar:id()), tostring(id))
+                end
+            end
+        end
+    end
+end
+
 function ready()
     memory = alife_storage_manager.get_state()[KEY] or {}
 end
 
 function install()
+    invite_to_scenes()
     scope_conditions()
     scope_effects()
     local press_for_all = _G.OnPlayerSwitchButton

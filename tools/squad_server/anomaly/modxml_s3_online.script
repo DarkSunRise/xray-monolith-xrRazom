@@ -49,6 +49,21 @@ local function client()
             db.actor:set_actor_position(vector():set(tonumber(x), tonumber(y), tonumber(z)))
         end
     end)
+    -- What the server cannot see: a death that ends in a camp, see s3_return_host.script.
+    local died = -60000
+    RegisterScriptCallback("actor_on_before_death", function()
+        local now = time_global()
+        if now - died < 13000 then return end  -- blows that still fall while the player is being taken away
+        died = now
+        xrr_script_event.send("s3_died", "host", "")
+    end)
+    local chat = xrr_chat.ChatBox
+    local send = chat.Send
+    chat.Send = function(self)
+        if not self.input:GetText():match("^/unstuck%s*$") then return send(self) end
+        self:Close()
+        xrr_script_event.send("s3_unstuck", "host", "")
+    end
 end
 
 function on_game_start()

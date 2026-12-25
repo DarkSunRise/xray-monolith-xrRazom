@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -20,6 +21,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import lua_check
+from travel.processes import HIDDEN
 
 BUILD = HERE.parents[3] / "build"
 # Neighbours leave the players where the next one needs them. The first world saves every
@@ -27,11 +29,14 @@ BUILD = HERE.parents[3] / "build"
 # the road that "underground" wants to be unknown. "trust" is the last: it asks whether the server has
 # refused an honest player in any check before it.
 WORLDS = {
-    "lab-online": ["errand", "same_step", "story", "news", "news_crash", "scopes", "magazine", "unlocks", "owner", "menu",
-                   "daily", "care", "loot", "share", "leftover", "parting", "hired", "close_up", "trust"],
-    "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "zones"],
+    "lab-online": ["errand", "same_step", "story", "news", "news_crash", "scopes", "calls", "magazine", "unlocks", "owner", "menu",
+                   "daily", "care", "loot", "bag", "share", "leftover", "parting", "hired", "close_up", "unstuck", "cancel",
+                   "broken_talk", "own_stories", "trust"],
+    "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "papers", "zones", "scene",
+                 "arena"],
 }
-BAD = re.compile(r"LUA error|FATAL ERROR|^! \[[\d:.]+\] +\[s3|stack trace")
+# Three scripts of this GAMMA want modules that are not in it. Windows only names them.
+BAD = re.compile(r"LUA error|FATAL ERROR|^! \[[\d:.]+\] +\[s3(?!native\] Lua error: \S*scripts\\(?!s3_))|stack trace")
 
 
 def live(*args, out):
@@ -40,12 +45,22 @@ def live(*args, out):
                               stdout=text, stderr=subprocess.STDOUT).returncode == 0
 
 
+def is_open(root):
+    """A world whose process was killed leaves its address behind."""
+    try:
+        socket.create_connection(("127.0.0.1", json.loads((root / "live.json").read_text())[0]), 5).close()
+        return True
+    except (OSError, ValueError):
+        (root / "live.json").unlink(missing_ok=True)
+        return False
+
+
 def open_world(root, out, plan):
-    if (root / "live.json").exists():
+    if is_open(root):
         return live("reload", root, "--new", "--clients", "--plan", plan, out=out)
     with (root / "live.out").open("w", encoding="utf-8") as text:
         world = subprocess.Popen([sys.executable, "-B", "-u", HERE / "live.py", "start", root, "--plan", plan],
-                                 stdout=text, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+                                 stdout=text, stderr=subprocess.STDOUT, **HIDDEN)
     while world.poll() is None:
         if (root / "live.json").exists():
             return True
@@ -56,7 +71,7 @@ def open_world(root, out, plan):
 
 def run(world, names, keep, cold, labs=BUILD):
     root, out, table = labs / world, labs / world / "checks.out", []
-    was_open = (root / "live.json").exists()
+    was_open = is_open(root)
     out.write_text("", "utf-8")
     began = time.monotonic()
     good = open_world(root, out, "" if cold else " ".join(names))
@@ -68,7 +83,8 @@ def run(world, names, keep, cold, labs=BUILD):
         print(f"{table[-1][1]:7}{name} {table[-1][2]:.0f} s", flush=True)
         if not good:
             break  # the players may be anywhere now
-    bad = {line.split("] ", 1)[-1].strip()[:200] for log in root.glob("maps/*/appdata/logs/xray_*.log")
+    bad = {line.split("] ", 1)[-1].strip()[:200] for name in ("xray_*.log", "s3-crash.txt")
+           for log in root.glob("maps/*/appdata/logs/" + name)
            for line in log.read_text("cp1251", "replace").splitlines() if BAD.search(line)}
     if "trust" in names:  # it forges messages, and has looked at the earlier refusals itself
         bad = {line for line in bad if "[s3server] refused" not in line}

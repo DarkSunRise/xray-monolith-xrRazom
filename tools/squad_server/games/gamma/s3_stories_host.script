@@ -1,0 +1,216 @@
+-- Storylines that the scripts of GAMMA lead for db.actor. Here that is the engine's own actor, a loner whom
+-- nobody plays: he would switch Hidden Threat off for everybody, and take each step of Clear Sky once for
+-- the whole world. Here those scripts work for each squad on its own.
+local PERIOD = 5000
+local next_look = 0
+local upvalue
+
+local function set_upvalue(fn, name, value)
+    local _, i = upvalue(fn, name)
+    assert(i, "no " .. name)
+    debug.setupvalue(fn, i, value)
+end
+
+local function faction()
+    return XrrPlayers():GetPeerFaction(s3_player_host.nick())
+end
+
+local function in_scope() return s3_player_host.id() ~= s3_player_host.NOBODY end
+
+-- Hidden Threat, for soldiers with some experience.
+local RANK = 1000
+
+local function hidden_threat_begins(squad)
+    if has_alife_info("hidden_threat_start") or has_alife_info("hidden_threat_complete") then return end
+    for _, avatar in ipairs(squad) do
+        local nick = XrrPlayers():PeerNickByNetid(XrrPlayers():PlayerDummyPeerNetid(avatar:id()))
+        if XrrPlayers():GetPeerFaction(nick) == "army" and avatar:character_rank() >= RANK then
+            -- Of a time when this character was not a soldier.
+            if has_alife_info("hidden_threat_disabled") then disable_info("hidden_threat_disabled") end
+            xrr_with_news_broadcast(utils_slht.HTCreateNews, "kuznetsov", "st_sl_hidden_threat_msg_start", 0, true, true)
+            give_info("hidden_threat_start")
+            return
+        end
+    end
+end
+
+-- Between two tasks somebody waits for hours of the game. One queue holds that, by the name of the step.
+-- Here the name also says for whom. Whoever has left this map meanwhile hears of it when they are back.
+local function waits()
+    local queue = "queue_time_event"
+    local create, update = utils_slht.HTCreateTimeEvent, upvalue(utils_slht.on_game_start, "on_game_load")
+    update = upvalue(update, "HTTimeEventUpdate")
+    local events = upvalue(create, queue)
+    local function here(player) return (XrrPlayers():PeerNickByNetid(player) or "") ~= "" end
+    utils_slht.HTCreateTimeEvent = function(name, value, fn, ...)
+        if not in_scope() then return create(name, value, fn, ...) end
+        -- A save keeps these, and a function only by its name. The game's own are all in two modules.
+        local where, what
+        for _, space in ipairs({ "hidden_threat", "utils_slht" }) do
+            for key, one in pairs(_G[space]) do
+                if one == fn then where, what = space, key end
+            end
+        end
+        if not what then return create(name, value, fn, ...) end
+        local made = create(name .. "@" .. s3_player_host.squad(), value, fn, ...)
+        local event = made and events[name .. "@" .. s3_player_host.squad()]
+        if event then event.EFunc, event.s3 = false, { where, what, s3_player_host.id() } end
+        return made
+    end
+    -- The game's own update runs what is due. Give it functions that find the player again.
+    RemoveTimeEvent("cycle", "slht_update_time_event")
+    CreateTimeEvent("cycle", "slht_update_time_event", 5, function()
+        events = upvalue(create, queue)
+        local away = {}
+        for name, event in pairs(events) do
+            if event.s3 then
+                local where, what, player = unpack(event.s3)
+                local who = here(player) and player or s3_squad_host.somebody(s3_squad_host.journal_key(player))
+                if who and here(who) then
+                    event.EFunc = function(...)
+                        s3_player_host.within(who, xrr_with_news_broadcast, _G[where][what], ...)
+                    end
+                else
+                    away[name], events[name] = event, nil
+                end
+            end
+        end
+        local ok, why = pcall(update)
+        for name, event in pairs(away) do events[name] = event end
+        for _, event in pairs(events) do
+            if event.s3 then event.EFunc = false end
+        end
+        ResetTimeEvent("cycle", "slht_update_time_event", 5)
+        if not ok then log("![s3server] Hidden Threat: " .. tostring(why)) end
+        return false
+    end)
+end
+
+-- What the scripts below create belongs to the place, which may be on another map.
+local function make(section, position, lvid, gvid, ...)
+    if s3_errand_host.is_here(gvid) then return alife():create(section, position, lvid, gvid, ...) end
+    local params = { section, position.x, position.y, position.z, lvid, gvid, "alive" }
+    local player = s3_player_host.id()
+    CreateTimeEvent("s3_stories", section .. gvid, 0, function()  -- the script may still say that it is a body
+        s3_player_host.within(player, xr_effects.s3_create, nil, nil, params)
+        return true
+    end)
+    return { on_death = function() params[7] = "dead" end }
+end
+
+local function send_things(space)
+    if not space then return end
+    rawset(space, "alife", function()
+        return setmetatable({ create = function(_, ...) return make(...) end }, { __index = function(_, name)
+            return function(_, ...) return alife()[name](alife(), ...) end
+        end })
+    end)
+end
+
+-- Clear Sky. Deaths that the world knows of count only for whoever fights in that story.
+local function clear_sky()
+    local story = operacia_monolith
+    local scan = story.actor_on_update
+    UnregisterScriptCallback("actor_on_update", scan)
+    rawset(story, "has_alife_info", function(name)
+        if name:find("^monolith_defense_squad") or name:find("^mil_smart_terrain_7_7_freedom_leader") then
+            return has_alife_info("come_to_aes_vidan") and has_alife_info(name)
+        end
+        return has_alife_info(name)
+    end)
+    return function()
+        set_upvalue(scan, "tg", 0)
+        xrr_with_news_broadcast(scan)
+    end
+end
+
+-- The DRX line counts its tasks and names its next leader in variables of the actor. They go with the
+-- character. Without them a player would be sent to the Wish Granter after one task, or after everybody's.
+local function drx_counters()
+    local load, save = _G.load_var, _G.save_var
+    local function is_ours(object, name)
+        return in_scope() and type(name) == "string" and name:sub(1, 7) == "drx_sl_" and object and object:id() == AC_ID
+            and s3_player_host.nick() ~= ""
+    end
+    local function load_ours(object, name, default)
+        if not is_ours(object, name) then return load(object, name, default) end
+        local value = XrrPlayers():GetPeerVarOf(s3_player_host.nick(), "s3_" .. name) or ""
+        if value == "" and name == "drx_sl_total_task_number" then
+            value = tostring(math.random(8, 12))
+            XrrPlayers():SetPeerVarOf(s3_player_host.nick(), "s3_" .. name, value)
+        end
+        if value == "" then return default end
+        return tonumber(value) or value
+    end
+    local function save_ours(object, name, value)
+        if not is_ours(object, name) then return save(object, name, value) end
+        XrrPlayers():SetPeerVarOf(s3_player_host.nick(), "s3_" .. name, value == nil and "" or tostring(value))
+    end
+    _G.load_var, _G.save_var = load_ours, save_ours
+    -- The next leader is one whose people are no enemies of this player, and not of the server's loner.
+    rawset(xr_effects, "relation_registry", setmetatable({ community_relation = function(from, to)
+        local own = in_scope() and faction() or ""
+        if own ~= "" and to == alife():actor():community() then to = "actor_" .. own end
+        return relation_registry.community_relation(from, to)
+    end }, { __index = relation_registry }))
+end
+
+-- Three wishes change the world for everybody. Only whoever has wished has them.
+local WISHES = { actor_made_wish = true, actor_made_wish_for_control = true, actor_made_wish_for_peace = true,
+                 actor_made_wish_for_riches = true }
+local function wishes()
+    local has = _G.has_alife_info
+    _G.has_alife_info = function(name) return not (WISHES[name] and not in_scope()) and has(name) end
+end
+
+-- A player who has gone over to another faction goes on with that one's stories. The game does this in
+-- set_actor_true_community, which the co-op leaves out when the server changes the faction.
+local function follow_faction()
+    local nick, now = s3_player_host.nick(), faction()
+    local before = XrrPlayers():GetPeerVarOf(nick, "s3_faction") or ""
+    if now == "" or now == before then return end
+    XrrPlayers():SetPeerVarOf(nick, "s3_faction", now)
+    if before == "" then return end
+    log(string.format("[s3server] %s has left %s for %s", nick, before, now))
+    -- Bandits and others have no such story. Then the old one waits for a return.
+    local stories = upvalue(dialogs_lostzone.update_lttz_faction_info, "lttz_faction_infos")
+    if stories and stories[now] and stories[now].info then dialogs_lostzone.update_lttz_faction_info(before, now) end
+    s3_start_host.offer_work(now)
+end
+
+function install()
+    upvalue = xrr_patch_common.upvalue
+    wishes()
+    drx_counters()
+    -- Of an older save, where the server's own actor has ended the story for everybody.
+    if has_alife_info("hidden_threat_disabled") then disable_info("hidden_threat_disabled") end
+    waits()
+    send_things(ah_dialogs)
+    send_things(operacia_monolith)
+    local clear_sky_goes_on, first = clear_sky(), true
+    RegisterScriptCallback("actor_on_update", function()
+        local now = time_global()
+        if now < next_look then return end
+        next_look = now + PERIOD
+        if first then RemoveTimeEvent("cycle", "stht_update") end  -- of the server's own actor
+        first = false
+        for _, squad in pairs(s3_player_host.present()) do
+            s3_player_host.within(squad.player, function()
+                hidden_threat_begins(squad)
+                clear_sky_goes_on()
+            end)
+            for _, avatar in ipairs(squad) do
+                s3_player_host.within(XrrPlayers():PlayerDummyPeerNetid(avatar:id()), follow_faction)
+            end
+        end
+    end)
+end
+
+function start()
+    -- Asked for the server's own actor when the world begins.
+    local is_soldier = utils_slht.valid_faction_actor
+    function utils_slht.valid_faction_actor()
+        if in_scope() then return faction() == "army" end
+        return true
+    end
+end

@@ -6,6 +6,7 @@
 --   id(), nick(), squad()    who that is now
 --   near(position, fn, ...)  work for whoever is nearest: db.actor is that player
 --   distance(position)       how far the nearest player is
+--   present()                who is here, by squad: { player = id, avatar, avatar... }
 --
 -- The engine opens the same scope for a player's requests, see xrr_squad_journal.cpp.
 NOBODY = "0"
@@ -55,6 +56,20 @@ end
 function within(player, fn, ...)
     if player == current.id then return fn(...) end
     return serve(player, nil, fn, ...)
+end
+
+-- Living players of this map by squad.
+function present()
+    local players, squads = XrrPlayers(), {}
+    for i = 1, players:GetPeerCount() do
+        local id, avatar = players:GetPeerNetidAt(i), level.object_by_id(players:GetPeerLocalIdAt(i))
+        if avatar and avatar:alive() then
+            local key = squad_of(id)
+            squads[key] = squads[key] or { player = id }
+            table.insert(squads[key], avatar)
+        end
+    end
+    return squads
 end
 
 function distance(position)

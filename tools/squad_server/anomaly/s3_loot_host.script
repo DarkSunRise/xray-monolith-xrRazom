@@ -76,9 +76,10 @@ local function look()
     end
 end
 
--- For a check: what is missing comes now.
+-- For a check: what is missing comes now. The game deals its things over all maps at once, so a map may
+-- have begun with more than its share. Then nothing would be missing.
 function hurry()
-    due, next_look = {}, 0
+    due, next_look, wanted = {}, 0, math.max(wanted, count() + 1)
 end
 
 local function things()
@@ -157,7 +158,7 @@ local function in_need(share)
     return squad and s3_journal_host.tasks_of(squad)[share.task] and squad
 end
 
-local function may_open(share, player)
+function may_open(share, player)
     local squad = in_need(share)
     if squad then return s3_player_host.squad_of(player) == squad end
     if next(share.who) == nil or share.who[player] then return true end

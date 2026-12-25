@@ -1,0 +1,44 @@
+-- Client half of the arena. Whoever dies in a fight has lost it: they stand in front of its owner again,
+-- with their own things, which a load of a save would bring back in GAMMA. The same after a lost connection.
+local args = " " .. command_line() .. " "
+local enabled = args:find("%s%-s3_ingame%s") and not args:find("%s%-s3_server%s")
+
+local function is_fighting()
+    return level.name() == "l05_bar" and (XrrPlayers():GetPeerVar("arena_deposit") or "") ~= ""
+end
+
+local function leave(lost)
+    xr_effects.bar_arena_teleport_2(db.actor, nil, nil)
+    level.enable_input()
+    show_indicators(true)
+    if lost then news_manager.send_tip(db.actor, "bar_arena_fight_lose", nil, "arena") end
+end
+
+local function begin()
+    -- The co-op's own answer to a death would leave the arena's things in a bag there.
+    local upvalue = xrr_patch_common.upvalue
+    local die = upvalue(zcc_casual_coop.on_game_start, "actor_on_before_death")
+    local restore = upvalue(die, "restore_vitals")
+    UnregisterScriptCallback("actor_on_before_death", die)
+    RegisterScriptCallback("actor_on_before_death", function(who, flags)
+        if not is_fighting() then return die(who, flags) end
+        flags.ret_value = false
+        restore()
+        xrr_script_event.send("s3_arena_lost", "host", "")
+        leave(true)
+    end)
+    if is_fighting() then
+        CreateTimeEvent("s3_arena", "leave", 3, function()
+            if is_fighting() then leave(true) end
+            return true
+        end)
+    end
+end
+
+function on_game_start()
+    if not enabled then return end
+    xrr_script_event.register("s3_arena", function(text, sender)
+        if sender == "host" and text == "out" and is_fighting() then leave(false) end
+    end)
+    RegisterScriptCallback("actor_on_first_update", begin)
+end

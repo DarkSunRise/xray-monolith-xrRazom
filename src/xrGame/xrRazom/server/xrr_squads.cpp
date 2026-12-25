@@ -15,9 +15,14 @@
 #include "../sync/xrr_map_mark_sync.h"
 #include "../sync/xrr_relation_sync.h"
 #include "GameTaskManager.h"
+#include "Actor.h"
 #include "Level.h"
 #include "map_location.h"
 #include "map_manager.h"
+#include "ai_space.h"
+#include "alife_simulator.h"
+#include "alife_registry_container.h"
+#include "relation_registry.h"
 #include <set>
 #include <sstream>
 #include <string>
@@ -221,6 +226,28 @@ static bool has_point(pcstr netid, u8 kind)
 }
 static bool squad_shows_ping(XrrSquadFacade*, pcstr netid) { return has_point(netid, CPointMapLocation::ePing); }
 static bool squad_shows_target(XrrSquadFacade*, pcstr netid) { return has_point(netid, CPointMapLocation::eFocus); }
+
+void xrr_server_forget_relations(u16 avatar)
+{
+    if (!xrr_server_ingame()) return;
+    auto& registry = ai().alife().registry(static_cast<CRelationRegistry*>(nullptr));
+    for (const auto& it : registry.objects())
+        registry.object(it.first)->personal.erase(avatar);
+}
+
+bool xrr_somebody_may_help()
+{
+    if (!xrr_client_ingame()) return true;
+    constexpr float REACH = 100.f;  // m, somebody runs that far while the wounded one bleeds
+    XrrNetManager* mgr = XrrNetManager::get();
+    if (!mgr || !g_actor) return false;
+    for (const auto& it : mgr->dummies().netid_to_id())
+    {
+        const CEntityAlive* other = smart_cast<CEntityAlive*>(Level().Objects.net_Find(it.second));
+        if (other && other->g_Alive() && other->Position().distance_to_sqr(g_actor->Position()) < _sqr(REACH)) return true;
+    }
+    return false;
+}
 
 void xrr_squad_script_register(lua_State* L)
 {

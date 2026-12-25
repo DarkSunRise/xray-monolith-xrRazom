@@ -2,7 +2,7 @@
 import time
 
 from market import close, window
-from run_travel import wait_for
+from run_travel import require, wait_for
 
 MARK = "level.map_has_object_spot({0}, 'treasure') + level.map_has_object_spot({0}, 'treasure_searched') > 0"
 CACHE = "tostring(treasure_manager.caches[{0}])"
@@ -30,6 +30,14 @@ TAKE = """s3_player_host.within('{0}', function()
     task_manager.get_task_manager():give_task('{1}', get_story_se_object('esc_2_12_stalker_wolf').id)
 end)"""
 
+MOVED = """s3_player_host.within('{0}', function()
+    local one = task_manager.get_task_manager().task_info['%s']
+    if one and one.forced_status then
+        one.current_target, one.check_time = nil, nil
+        one:check_task(task_manager.get_task_manager())
+    end
+end)""" % TASK
+
 
 def identity(lab, nick):
     return lab.lua(f"""(function() for i = 1, XrrPlayers():GetPeerCount() do
@@ -56,9 +64,16 @@ def take(lab, player_id):
 
 def turn_in(lab, player, player_id):
     """What the talk with the giver asks of the server. The giver has the task again after hours, here at once."""
+    ended = lambda: player.lua(STAGE) in ("nil", "255")
     lab.lua(f"s3_player_host.within('{player_id}', OnForcedTaskState, '{player_id}', '{TASK}', 2)")
-    wait_for(lambda: player.lua(STAGE) in ("nil", "255"), "the task to end", 15)
+    # Its next look finds that the goal has moved. The clients have ended the task and must not have it again.
+    lab.lua(MOVED.format(player_id))
+    wait_for(ended, "the task to end", 15)
+    # The clients hear of it at once, while the server still fetches the thing from whoever has it.
+    wait_for(lambda: lab.lua(f"s3_player_host.within('{player_id}', function() return {STAGE} end)") in ("nil", "255"),
+             "the server to take the thing", 15)
     time.sleep(1)
+    require(ended(), "an ended task has come back")
     again(lab, player, player_id)
 
 
@@ -72,7 +87,9 @@ def look_into(lab, walk, box):
     """-> what the server has in the box once this player has opened it"""
     player = walk.client
     walk.move(*lab.lua(PLACE.format(box)).split())
-    wait_for(lambda: player.lua(f"level.object_by_id({box}) ~= nil") == "true", "the box", 20)
+    # A walker comes near a box long before opening it. After a jump the server needs a moment to have it too.
+    for game in (player, lab):
+        wait_for(lambda: game.lua(f"level.object_by_id({box}) ~= nil") == "true", "the box", 20)
     player.lua(f"level.object_by_id({box}):use(db.actor)")
     window(player, "loot")
     time.sleep(3)

@@ -33,6 +33,12 @@ void xrr_server_on_level_request(XrrUp& up, u16 gvid, const Fvector& pos);
 // Somebody starts a talk by themselves. True when the server has asked a player to answer.
 bool xrr_server_invites_to_talk(u16 npc, bool may_leave);
 
+// What everybody thinks of the avatar that had this id before.
+void xrr_server_forget_relations(u16 avatar);
+
+// Client: lies down wounded only when another player is near. In a lasting world most are alone when they die.
+bool xrr_somebody_may_help();
+
 // Client, after the session has ended. True when the server only sent it to another map.
 bool xrr_client_on_lost(pcstr reason);
 

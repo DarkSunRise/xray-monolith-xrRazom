@@ -110,12 +110,67 @@ local PLACES = {
     spawn_strelok_notes = at_vertex(3630), spawn_x8_documents = at_vertex(5077),
     spawn_monolith_shard = at_vertex(4055), spawn_stitch_decoder = at_vertex(5248),
     spawn_contact_lost_pda = at_vertex(2458), spawn_jupiter_documents = at_vertex(4517),
+    s3_create = function(params) return level_of(tonumber(params[6])) end,
 }
+
+-- A thing on the ground is for whoever wants it, and a stranger may be first. Then another one lies there.
+local THINGS, LOOK, AGAIN = "s3_errand_things", 2000, 5
+local things = {}  -- id -> { section, player whose task it is for, effect, params, how often it may come again }
+local next_look = 0
+
+local function put(name, player, params, again)
+    local create = _G.alife_create
+    _G.alife_create = function(section, ...)
+        local one = create(section, ...)
+        if one and player ~= s3_player_host.NOBODY and ini_sys:line_exist(section, "inv_weight") then
+            things[one.id] = { section = section, player = player, name = name, params = params, again = again }
+        end
+        return one
+    end
+    local ok, result = pcall(original[name], db.actor, db.actor, params)
+    _G.alife_create = create
+    if not ok then error(result, 0) end
+    return result
+end
+
+local function squad_with(holder)
+    local player = XrrPlayers():IsPlayerDummy(holder) and XrrPlayers():PlayerDummyPeerNetid(holder)
+    return player and s3_squad_host.journal_key(player)
+end
+
+local function look()
+    local now = time_global()
+    if now < next_look then return end
+    next_look = now + LOOK
+    local missing = {}
+    for id, thing in pairs(things) do
+        local one = alife_object(id)
+        if not one or one:section_name() ~= thing.section then
+            things[id] = nil
+        elseif one.parent_id ~= 65535 then
+            things[id] = nil
+            local holder = squad_with(one.parent_id)
+            if holder ~= s3_squad_host.journal_key(thing.player) then missing[thing] = holder or "" end
+        end
+    end
+    for thing, holder in pairs(missing) do
+        local swapped = false
+        for _, other in pairs(things) do  -- the holder has left their own
+            if not swapped and other.section == thing.section and s3_squad_host.journal_key(other.player) == holder then
+                other.player, swapped = thing.player, true
+            end
+        end
+        if not swapped and thing.again > 0 then
+            log("[s3server] another " .. thing.section .. " for " .. thing.player)
+            put(thing.name, thing.player, thing.params, thing.again - 1)
+        end
+    end
+end
 
 local function act(name, player, params)
     if name == "create_squad" then return s3_story_squads_host.create(player, params, original[name]) end
     if name == "remove_squad" then return s3_story_squads_host.remove(player, params, original[name]) end
-    return original[name](db.actor, db.actor, params)
+    return put(name, player, params, AGAIN)
 end
 
 local function note(effect, params)
@@ -124,8 +179,18 @@ local function note(effect, params)
     if name then remember(name, params[2]) end
 end
 
+function is_here(vertex) return level_of(vertex) == level.name() end
+
+-- Section, position, both vertices, and "dead" for a body. For scripts that create without an effect.
+local function create(_, _, params)
+    local x, y, z, lvid, gvid = unpack(params, 2, 6)
+    local one = alife_create(params[1], vector():set(tonumber(x), tonumber(y), tonumber(z)), tonumber(lvid), tonumber(gvid))
+    if one and params[7] == "dead" then one:on_death() end
+end
+
 function install()
     here = level.name()
+    xr_effects.s3_create = create
     find_stories()
     show_places()
     for name, place in pairs(PLACES) do
@@ -142,6 +207,7 @@ end
 -- Asks for what has not been done in this save, and says what has.
 function ready()
     done = alife_storage_manager.get_state()[KEY] or 0
+    things = alife_storage_manager.get_state()[THINGS] or {}
     s3_news_host.send(here, "want " .. done)
 end
 
@@ -157,5 +223,6 @@ end
 
 function start()
     s3_news_host.on_errand(hear)
-    RegisterScriptCallback("save_state", function(m_data) m_data[KEY] = done end)
+    RegisterScriptCallback("save_state", function(m_data) m_data[KEY], m_data[THINGS] = done, things end)
+    RegisterScriptCallback("actor_on_update", look)
 end

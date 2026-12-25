@@ -50,3 +50,28 @@ for level, names in PLACES.items():
         one:hit(bullet)
     end""", level)
     require(lab.lua(f"get_story_object('{foe}'):alive()", level) == "true", foe + " died")
+    # A client of an enemy faction says that it has hit them, as when a player shoots.
+    first.lua(f"""do
+        local one, bullet = get_story_object('{foe}'), hit()
+        bullet.draftsman, bullet.type, bullet.power, bullet.impulse = db.actor, hit.fire_wound, 100, 1
+        bullet.direction = vector():set(0, 0, 1)
+        bullet:bone('bip01_head')
+        one:set_relation(game_object.enemy, db.actor)
+        one:hit(bullet)
+    end""")
+    lab.lua(f"""do
+        local one, p = get_story_object('{foe}'), XrrPlayers()
+        for i = 1, p:GetPeerCount() do
+            local avatar = level.object_by_id(p:GetPeerLocalIdAt(i))
+            if avatar then one:set_relation(game_object.enemy, avatar) end
+        end
+    end""", level)
+    first.lua(f"""do
+        local bullet = hit()
+        bullet.draftsman, bullet.type, bullet.power, bullet.impulse = db.actor, hit.fire_wound, 100, 1
+        bullet.direction = vector():set(0, 0, 1)
+        bullet:bone('bip01_head')
+        get_story_object('{foe}'):hit(bullet)
+    end""")
+    time.sleep(3)
+    require(lab.lua(f"get_story_object('{foe}'):alive()", level) == "true", foe + " was shot by a player")

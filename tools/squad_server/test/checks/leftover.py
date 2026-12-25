@@ -86,7 +86,8 @@ require(collect(second, box) == 1, "nothing for the squad")
 for player in (first, second):
     stage(player, "1")
 turn_in(lab, first, ids[first])
-wait_for(lambda: second.lua(HAS) == "0" and second.lua(STAGE) in ("nil", "255"), "the thing to be handed in", 15)
+wait_for(lambda: second.lua(HAS) == "0", "the thing to be handed in", 15)
+wait_for(lambda: second.lua(STAGE) in ("nil", "255"), "the task to end for the mate", 15)
 again(lab, second, ids[second])
 print("a mate brings it", flush=True)
 

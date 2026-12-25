@@ -6,7 +6,7 @@ This is a prototype. Read [Limits](#limits) before inviting strangers.
 
 ## Run it
 
-The owner needs Windows with a logged-in session, Docker Desktop with the local image `postgres:17-alpine`, Python 3.12+, an installed Squad3 MT and [our build](README.md). By default a map process runs without a window or graphics device. A map with one QA player on Cordon used about 1.14 GiB of private commit and 1.22 GiB of resident memory on Windows. Leave room for larger maps, joining players, the coordinator, PostgreSQL and the OS. See [measurements and limitations](HEADLESS.md#windows-measurements).
+The owner needs Windows with a logged-in session, or [Linux](#on-linux). On Windows that is Docker Desktop with the local image `postgres:17-alpine`, Python 3.12+, an installed Squad3 MT and [our build](README.md). By default a map process runs without a window or graphics device. A map with one QA player on Cordon used about 1.14 GiB of private commit and 1.22 GiB of resident memory on Windows. Leave room for larger maps, joining players, the coordinator, PostgreSQL and the OS. See [measurements and limitations](HEADLESS.md#windows-measurements).
 
 ```powershell
 # From the repository. The world has to be on the disk of the donor game, in a path without spaces.
@@ -41,8 +41,30 @@ The first start creates the initial checkpoints one map at a time. Players can e
 | `maps_at_once` | How many may run together. An empty map makes room for a needed one. |
 | `idle_seconds` | Empty map timeout in seconds. A value inside a map entry overrides the world policy for that map. |
 | `adaptive_idle` | New template enables it. A first visit keeps a surface map warm for 240 s and an underground for 75 s. Each return before shutdown adds one period, up to four periods or the world timeout. |
-| `reserve_mib` | Below this amount of available Windows RAM, retire one unused map at a time through the ordinary save path. New template sets 3072. Zero disables this. |
+| `reserve_mib` | Below this amount of available RAM (on Linux also of what a limit leaves to the service), retire one unused map at a time through the ordinary save path. New template sets 3072. Zero disables this. |
 | `autosave_seconds` | What a crash of a map can cost its players |
+
+### On Linux
+
+The same commands, settings and database. It needs an x86-64 CPU with AVX, Python 3.12+, Docker with the image `postgres:17-alpine`, and the libraries `libtbb12 libvorbisfile3 libprotobuf32t64 libssl3t64` (names of Ubuntu 24.04). [Build the engine](native/README.md), or let `lab.py build` do it, and put the result into `build/native-linux/portable` next to the checkout.
+
+A map on Linux never draws, so its files come from a [packed simulation donor](HEADLESS.md#compact-installations), 9 GiB for all 33 maps together. The donor and the world have to be on one disk.
+
+```sh
+python3 -B tools/squad_server/provision.py /srv/squad3/donor /srv/squad3/world --role online --headless-only
+python3 -B tools/squad_server/online.py run /srv/squad3/world
+```
+
+[squad3-online.service](squad3-online.service) runs it as a service. Open the UDP ports of the maps in the firewall of the server and of its provider. When a map crashes, its stack is kept in `appdata/logs-old` of that map next to the log. `addr2line -Cfe s3_sim OFFSET` gives the lines.
+
+The whole of `checks.py` also runs on Linux, in a container on a Windows computer:
+
+```powershell
+python -B tools\squad_server\test\linux\lab.py build
+python -B tools\squad_server\test\linux\lab.py install E:\path\to\packed-donor
+python -B tools\squad_server\test\linux\lab.py checks
+python -B tools\squad_server\test\linux\lab.py crowd --players 60 --walk
+```
 
 ### Rules
 
@@ -77,7 +99,10 @@ A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in 
 - A new character chooses a faction and begins in a camp of it. The server prefers a camp on the first map, then the list of GAMMA in its order. If that camp is on another map, the player is led there.
 - Exits and guides lead to other maps. If the other map has to start first, the player waits at the exit for up to three minutes.
 - Roads to other maps are learnt as in GAMMA: a faction knows some from the start, guides sell others and tasks show them. They belong to the character on every map. The squad learns them together, also from other maps.
-- Death returns the player to a camp without the backpack, as in the co-op.
+- Death returns the player to a camp without the backpack, as in the co-op. The bag is for the player and their squad for `stash_hours`, then for everybody, and is gone after `stash_days`. Things of a story stay with the player. If enemies hold the camp, the player is led to another one.
+- Whoever is hit to death with another player within 100 m lies wounded first and can be helped. Alone they die at once.
+- `/unstuck` in the chat leads a player to a friendly camp. It takes 20 seconds without a step or a wound and works once in 10 minutes. Whoever falls out of the map is led back at once.
+- The fights in the arena of the Bar are for one squad at a time. A lost one can be asked for again.
 - Everybody sleeps, waits and travels alone. The clock goes on for all maps together, and so do emissions and psi storms.
 - Squads, tasks, story and marks work as in [the architecture](ARCHITECTURE.md#two-independent-squads). Voice and chat reach players on the same map.
 
@@ -90,9 +115,10 @@ A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in 
 | The database | The coordinator waits for it, then settles each character's owner again |
 | A move that stops halfway | The character stays with whoever the database names |
 | A save that was interrupted | Never loaded. The one before is used. |
+| A world that crashes its map while loading | After two failed starts in a row the third takes the world from about a day ago, with the characters as they are now |
 | A map that starts slowly, or not at first | The player waits at the door for three minutes, then the client tries again by itself, up to 30 times. The coordinator stops trying after three failures in ten minutes. |
 
-`ROOT\backups` receives a dump of the characters every day and keeps 14. The maps' own saves are in `maps\LEVEL\appdata\checkpoint`. A backup of the whole world is a copy of `ROOT` without `gamedata`, made while it is stopped.
+`ROOT\backups` receives a dump of the characters every day and keeps 14. The maps' own saves are in `maps\LEVEL\appdata\checkpoint`, and one of about a day ago next to it in `checkpoint-old`. A backup of the whole world is a copy of `ROOT` without `gamedata`, made while it is stopped.
 
 ## Limits
 
@@ -171,11 +197,19 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `daily` | Trade, looting, food, a stash of one's own, a repaired gun, and a mate who lifts the wounded. All through the windows of the game |
 | `loot` | A stash opens for whoever has learned of it, from a PDA or a body, and for everybody when it is old. The box is used again. What was taken from the map comes back away from the players |
 | `care` | A bandage, a medkit and a stimulant mend a leg for good, a painkiller does not. A mechanic mends a suit and a helmet with their parts, for money. One player turns both off, and then the server decides for everybody |
+| `bag` | The bag of a dead player opens for them and their squad, is for everybody when it is old, and goes away. A restarted map does not count bodies that it no longer has |
+| `unstuck` | Whoever falls out of the map or asks for help comes to a camp, and that camp has no enemies |
+| `cancel` | A cancelled task takes its notes along, for its owner only |
+| `papers` | Two strangers find the same papers of a laboratory, each their own, and no third copy |
+| `arena` | A lost fight in the arena, the same one again, and the first fight of the next squad. Nobody else is taken along or wins with them |
+| `broken_talk` | What a talk has taken comes back when it breaks off |
+| `own_stories` | Hidden Threat, the count of the DRX line and the stories of a new faction are each player's own |
 | `share` | Two strangers have the same task with one box. Each finds only their own, and keeps the mark until then. An old share is for everybody, a new one next to it is not. After its days a stash is gone, and what a task needs is not |
 | `leftover` | Two strangers look into one box at the same time, and nobody takes what belongs to the other one. A forgotten thing of a task waits. A mate brings it for the squad. When they part, the task stays with whoever has taken it, and the other one takes it anew |
 | `parting` | Whoever joins may use a stash that the squad knew before, only until they part. What both have learned is for whoever comes first. Of two same tasks one is left, with the stashes of both |
 | `hired` | A hired companion goes along to the next map with the same things and contract, and does not listen to strangers |
 | `menu` | A player leaves to the main menu, stays there, and comes back with the multiplayer button |
+| `calls` | Scripts take calls out of the engine's queue while it runs: their own, earlier and later ones, 300 rounds |
 | `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves, an unloaded gun, and two guns of a kind on the road |
 | `unlocks`, `news`, `news_crash`, `story` | What the squad learns together, across maps, and across a crash |
 | `switches` | Two strangers press the switches of the Brain Scorcher and of X16, each for their own story. The countdown in the bunker is each player's own too |
@@ -183,10 +217,11 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `story_task`, `errand` | A story task that leads to another map, and what a task creates there |
 | `far_task` | Ordinary tasks with a fixed place on another map go there, do not fail away from their giver, and are handed in at home. Reputation that GAMMA returns with a cancelled task reaches the player |
 | `same_step` | Two who have come to one step apart become a squad: one does it, both have the step and the pay, also after they part |
-| `people` | Whoever gives work is there when a player arrives next to them, and nothing can kill them |
+| `people` | Whoever gives work is there when a player arrives next to them, and nothing can kill them, also not the shot of a player whom they hate |
 | `story_squads` | Whose step a killed squad is, and that nobody can kill the one whom two stories need |
 | `companions` | Somebody of a story follows the player who called them to the next map, and stays for a stranger on the same step |
-| `zones` | Two strangers get the next task from the same zone of the story, each their own |
+| `zones` | Two strangers get the next task from the same zone of the story, each their own. If the first takes the papers of both, another copy lies there for the second |
+| `scene` | A scene of Hidden Threat goes on when its camera has landed, for the prisoner alone |
 | `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
 | `close_up` | The camera of a player who walks into a stalker, another player or a mutant does not jump |
 | `underground` | A learnt road, a door down and one up |

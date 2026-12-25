@@ -18,6 +18,7 @@ local PERIOD = 500   -- ms between two looks of one person at the story
 local owners = {}    -- squad id -> { section, players = { identity -> true } }
 local named = {}     -- name -> { squad id -> true }
 local people = {}    -- id of somebody in such a squad -> squad id
+local fallen = {}    -- id of somebody who has just died -> players whose squad that was
 local creating       -- the player whose task is creating a squad right now
 
 local function record(squad)
@@ -158,13 +159,28 @@ local function follow_story()
     end
 end
 
+-- What the logic of somebody notes at their death is a step for the same players.
+local function follow_deaths()
+    local class = _G.xr_death.action_process_death
+    local note = class.death_callback
+    function class:death_callback(victim, who)
+        local players = fallen[victim:id()] or players_with(victim)
+        fallen[victim:id()] = nil
+        if not players then return note(self, victim, who) end
+        for player in pairs(players) do s3_player_host.within(player, note, self, victim, who) end
+    end
+end
+
 function install()
     share_names()
+    follow_deaths()
     follow_story()
     local class = sim_squad_scripted.sim_squad_scripted
     local remove_npc = class.remove_npc
     function class:remove_npc(id, ...)
-        local one = self:npc_count() == 1 and record(self)
+        local one = record(self)
+        fallen[id] = one and one.players or nil  -- the squad may be gone when the death is told
+        one = self:npc_count() == 1 and one
         if one then
             owners[self.id] = nil
             local credit = self.death_condlist

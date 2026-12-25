@@ -63,7 +63,9 @@ A module that has to hear of something in a lower layer registers itself there: 
 | [Companions of a story](anomaly/s3_companions_host.script) | Who has called whom, and who is on the way | Whom a player has hired |
 | [People who speak first](anomaly/s3_talk_host.script) | Which player they talk to | When they want to, which is their logic |
 | [Hired companions](anomaly/s3_hired_host.script) | Whose each of them is, and who is on the way | How they fight and walk, which is GAMMA |
-| Zones of a story, [host half](anomaly/s3_zones_host.script) and [client half](anomaly/modxml_s3_zones.script) | How far each squad is in every zone that moves a story on | Lights, particles and cutscenes of zones |
+| Zones of a story, [host half](anomaly/s3_zones_host.script) and [client half](anomaly/modxml_s3_zones.script) | How far each squad is in every zone that moves a story on | Lights and particles of zones |
+| Returns, [host half](anomaly/s3_return_host.script) and [client half](anomaly/modxml_s3_online.script) | Whoever has fallen out of the map, is stuck, or has come back from death into a hostile camp | How a player dies |
+| [Papers of the laboratories](anomaly/s3_papers_host.script) | That each squad finds its own copy of what the map holds once | Who wants them |
 | [Routes](anomaly/s3_routes.script) | Exits of the current map, read from `txr_routes` | Everything else |
 
 ### GAMMA
@@ -74,6 +76,11 @@ A module that has to hear of something in a lower layer registers itself there: 
 | [Rules of the world](games/gamma/s3_rules_mcm.script) | What the owner has chosen in `world.json`, what each player has chosen in the menu, and which of them counts | What a rule changes |
 | [Wounds and armour](games/gamma/s3_care.script), only in a client | That medicine mends limbs for good, and mechanics mend armour | Who has chosen it |
 | [Placed tasks](games/gamma/s3_placed_tasks_host.script) | Which tasks of GAMMA wait for the player at a fixed place | How a task travels |
+
+| [Stories that scripts lead](games/gamma/s3_stories_host.script) | That Hidden Threat, Clear Sky and the DRX line go on for each squad, and follow a player into another faction | The steps of these stories |
+| The arena, [host half](games/gamma/s3_arena_host.script) and [client half](games/gamma/s3_arena.script) | Whose fight it is, and that a lost one can be fought again | What a fight consists of |
+| [Bags of the dead](games/gamma/s3_bags_host.script) | Whose the bag is that a dead player leaves, and when it is gone | What goes into it |
+| [Things of a story](games/gamma/s3_story_things.script), only in a client | That a talk which breaks off gives back what it took, and that such things stay with a dead player | What the talk is about |
 
 ### Raid into Darkness
 
@@ -101,6 +108,7 @@ A shelter and maps that a squad visits for half an hour. It has no story and no 
 | [Online world](travel/online.py) | Which maps run, login, reconciliation, autosave and backups | The rules of one crossing |
 | [Map retention](travel/capacity.py) | How long to keep an empty map, free memory observations and eviction order | Whether a map is safe to stop |
 | [Map process](travel/mapserver.py) | Start, stop, checkpoint and restore of one map | Players |
+| [Processes](travel/processes.py) | Everything that Windows and Linux do differently: start, find and end a process, its CPU and memory, free memory | Maps |
 | [World clock](travel/worldclock.py) | One time, one next emission and psi storm for all maps | Everything else |
 
 The split between a map process, the coordinator and the store is sound: adding a map means attaching another `Host`. The tests replace either side with a fake. [ONLINE.md](ONLINE.md) describes the lasting world built from these parts.
@@ -180,6 +188,9 @@ Places where the server does not do what the game means, and what would replace 
 | Companions of a story travel without their health and things | They come as new | The whole creature in the record, as with characters |
 | A deadline of a story task (`set_impending_doom_timer`) stays on the client and never reaches the server | Six timed tasks of the Living Legend and Mortal Sin cannot be failed by waiting | A deadline that only counts while somebody of the squad plays. The clock of the world goes on at night, and a day of it is four hours |
 | Any player may take things from the companion of another, as in the co-op | A stranger can rob them | The name of the player who takes, in the question that the engine asks |
+| Two of the wishes at the Wish Granter do what GAMMA does with them: one ends the game with an error, one turns the player into a zombie | Whoever makes them has no save to go back to | An ending that a character survives |
+| The Bar has one arena | Other squads wait until a fight is over, up to 90 seconds after a victory | Fine for one place |
+| Two squads in two scenes with a camera on one map at the same moment | The game keeps one scene in mind, so the first may wait for ever | The scene in the callback |
 | A zone that is also a light, a particle or a cutscene belongs to the world, about 20 of those that move progress | The first squad uses it up for everybody | A state of these schemes for each squad |
 | What the story tells each faction at its start is copied from `on_game_load` of `ui_mm_faction_select.script`, where it is local | A faction that GAMMA adds or changes there has to be copied again | The same lists where other scripts can read them |
 | What the world itself asks of the story, such as how many mutants a smart terrain gets once the Brain Scorcher is off, is true as soon as one player known on that map has done it, or began as Monolith, Sin or a zombie | The south changes for everybody after the first of them | A choice: the world as its most advanced player left it, or as most of them did |
@@ -325,6 +336,30 @@ In GAMMA whoever loses the wrong person loads a save. Nobody can do that here, a
 - A death that completes a task is allowed, as Eidolon's is. Bounties only pick people without a name.
 
 GAMMA also lets no squad appear within a short distance of the player, so that nobody pops up in view. In its own world everybody near is already there when the map has loaded. A player of the server comes into a world that runs, and whoever was offline next to them would stay away until they left. So for 15 seconds after somebody arrives, people around them may appear. Monsters may not.
+
+### Where a player would load a save
+
+GAMMA lets a story break, because its player has a save from before. Here nobody has one, and the world has gone on for the others. These are the places where that mattered, and what happens instead.
+
+| What went wrong | What happens now | Checked |
+|---|---|---|
+| Falling out of the map, a closed room, a camp of enemies after death | The server leads the player to a friendly camp without danger. `/unstuck` in the chat does the same for whoever stands still for 20 seconds, every 10 minutes | Yes |
+| Papers of a laboratory are there once, and a stranger has taken them | A copy lies there for each squad | One of the 9 places |
+| A story task put its thing on the ground, and a stranger took it, or both copies | Another one lies there for whoever has the task, up to 5 times | Yes |
+| A camera flies over a place, and the story goes on when it has landed. The server never moved its camera, so it never landed | The server moves the effects of its own actor's camera like a game does, so the flight ends. Only those in the scene are taken along | In the arena and in the prison of Hidden Threat |
+| A death that the logic of a person notes for the story was noted by every client that saw it | The server notes it, for whose story it is | In the arena |
+| The arena: a lost fight could not be fought again, and the second player found it used up | One squad fights at a time, the next one begins with its first fight. A loser gets their things back and may try again | Yes |
+| A task handed in at the moment when its goal moved came back into the journal, already paid and never to end | The server sends nothing about a task whose end is decided | Yes, the moment is forced |
+| A cancelled task kept its notes, and its giver never offered it again | The notes go with the task | Yes |
+| A talk that broke off after a thing was handed over, before the story noted it | The thing or the money comes back | Yes, with one of 13 talks |
+| Hidden Threat was switched off for the world by the server's own actor, and by each client for a character without a faction yet | It begins for each soldier by their own rank, and waits for each on its own | The first steps |
+| The DRX line counted the tasks of all players together, and Clear Sky took each step once | They belong to the character and the squad | The counter only |
+| A player who changed sides got no story of the new one | The new faction offers its first work | Yes |
+| The bag of a dead player was open to everybody and stayed for ever | It is theirs and their squad's for `stash_hours`, and gone after `stash_days` | Yes |
+| A thing of the story was in that bag | It stays with its owner | No |
+| A save that a map cannot load any more | The third start in a row takes the world of a day ago, with the newest characters | In a unit test |
+
+A player who hits somebody of a friendly camp by accident is their enemy on that map. The next map, or a new visit after a restart, knows nothing of it.
 
 ### Companions of a story
 

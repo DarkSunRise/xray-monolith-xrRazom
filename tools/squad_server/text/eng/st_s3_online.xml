@@ -54,4 +54,19 @@
 	<string id="ui_mcm_s3_rules_armour_repair">
 		<text>Armour repair</text>
 	</string>
+	<string id="st_s3_unstuck_wait">
+		<text>Stand still for %d s, and you will be led to a camp.</text>
+	</string>
+	<string id="st_s3_unstuck_later">
+		<text>You have been led out not long ago. Wait another %d min.</text>
+	</string>
+	<string id="st_s3_unstuck_moved">
+		<text>You have moved or were wounded. Type /unstuck once more when it is quiet.</text>
+	</string>
+	<string id="st_s3_unstuck_nowhere">
+		<text>There is no safe camp for you in this world now. Try again later.</text>
+	</string>
+	<string id="st_s3_return_unsafe">
+		<text>It is not safe here. Type /unstuck in the chat to be led to another camp.</text>
+	</string>
 </string_table>

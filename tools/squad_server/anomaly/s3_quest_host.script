@@ -8,31 +8,22 @@ local function tell(player, id, what)
     xrr_script_event.send("s3_quest", player, what .. " " .. id)
 end
 
--- After the journal, which looks into the same function.
-function install()
-    local manager = task_manager.CRandomTask
-    local give = manager.give_task
-    -- Named before the journal announces the task.
-    function manager:give_task(id, giver)
-        if not self.task_info[id] then journal.set_owner(id) end
-        return give(self, id, giver)
-    end
-end
-
 -- What the game notes when a task begins, and takes back when it fails: "-name" among its effects. Whoever
 -- has such a note is not offered the task.
 local notes = {}
+local LEFT_OUT = "greh_flame_init"  -- of five tasks, whose failure forgets it
 local function notes_of(id)
     if not notes[id] then
         notes[id] = {}
         for effects in (task_manager.task_ini:r_string_ex(id, "on_fail") or ""):gmatch("%%(.-)%%") do
             for name in effects:gsub("%b()", ""):gmatch("%-([%a_][%w_]*)") do notes[id][name] = true end
         end
+        if (task_manager.task_ini:r_string_ex(id, "on_init") or ""):find(LEFT_OUT, 1, true) then notes[id][LEFT_OUT] = true end
     end
     return notes[id]
 end
 
--- The task has stayed with a squad that the player has left, or left the squad with its owner.
+-- The task has stayed with a squad that the player has left, or left the squad with its owner, or was cancelled.
 -- The player can take it again.
 local function forget(player, lost, kept)
     local names = {}
@@ -46,6 +37,38 @@ local function forget(player, lost, kept)
     s3_player_host.within(player, function()
         for name in pairs(names) do db.actor:disable_info_portion(name) end
     end)
+end
+
+-- After the journal, which looks into the same function.
+function install()
+    local manager = task_manager.CRandomTask
+    local give = manager.give_task
+    -- Named before the journal announces the task.
+    function manager:give_task(id, giver)
+        if not self.task_info[id] then journal.set_owner(id) end
+        return give(self, id, giver)
+    end
+    -- The clients end a task as soon as they hear of it, and the server a moment later, when it has the things
+    -- for it. An update in between would bring the task back in their journals, for good.
+    local check = task_objects.CGeneralTask.check_task
+    function task_objects.CGeneralTask:check_task(...)
+        if not self.forced_status then return check(self, ...) end
+    end
+    -- A cancelled task fails without its on_fail, so nothing would take the notes back.
+    local force = _G.OnForcedTaskState
+    _G.OnForcedTaskState = function(player, id, state)
+        local own = state == 3 and task_manager.get_task_manager().task_info[id]
+        force(player, id, state)
+        if not own then return end
+        local tries = 0
+        CreateTimeEvent("s3_quest_cancel", player .. id, 1, function()
+            local kept = journal.tasks_of(s3_player_host.squad_of(player))
+            if not kept[id] then forget(player, { id }, kept) end
+            tries = tries + 1
+            ResetTimeEvent("s3_quest_cancel", player .. id, 1)
+            return not kept[id] or tries > 10
+        end)
+    end
 end
 
 -- Call it before the squads change, and what it returns after that. A task that only goes to another map
