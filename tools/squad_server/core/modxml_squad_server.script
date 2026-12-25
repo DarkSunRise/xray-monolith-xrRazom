@@ -243,7 +243,11 @@ end
 function on_xml_read()
     if not enabled then return end
     -- Settings lie in the installation, and two copies writing them at one moment crash.
-    if copy then ini_file_ex.save = function() end end
+    -- The object of the game is made before _g_patches.script replaces its class, so it needs that by itself.
+    if copy then
+        ini_file_ex.save = function() end
+        axr_main.config.save = ini_file_ex.save
+    end
     -- StartGame closes the current dialog. Wait until ReloadUI has shown it.
     local cls = ui_main_menu.main_menu
     local update = cls.Update
