@@ -207,6 +207,13 @@ static void squad_hear_info(XrrSquadFacade*, pcstr netid, pcstr info, bool known
     if (xrr_server_ingame() && host && netid && info) xrr_squad_hear_info(*host, xrr_str_to_u64(netid), info, known);
 }
 
+// Server: see xrr_squad_know_spots.
+static void squad_know_spots(XrrSquadFacade*, pcstr netid, u32 id, bool known)
+{
+    XrrHost* host = xrr_host();
+    if (xrr_server_ingame() && host && netid) xrr_squad_know_spots(*host, xrr_str_to_u64(netid), id, known);
+}
+
 // Client: is another player's ping or followed target on this player's map.
 static bool has_point(pcstr netid, u8 kind)
 {
@@ -229,6 +236,7 @@ void xrr_squad_script_register(lua_State* L)
             .def("LoadProgress", &squad_load_progress)
             .def("ChangeGoodwill", &squad_change_goodwill)
             .def("HearInfo",     &squad_hear_info)
+            .def("KnowSpots",    &squad_know_spots)
             .def("ShowsPing",    &squad_shows_ping)
             .def("ShowsTarget",  &squad_shows_target),
         def("XrrSquad", &lua_XrrSquad)

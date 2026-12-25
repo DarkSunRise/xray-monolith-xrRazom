@@ -12,7 +12,8 @@
     "healing": "player",
     "armour_repair": "player",
     "loot_back_minutes": [30, 60],
-    "stash_hours": 48
+    "stash_hours": 48,
+    "stash_days": 7
   },
   "adaptive_idle": true,
   "reserve_mib": 3072,

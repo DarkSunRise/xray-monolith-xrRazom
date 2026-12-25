@@ -12,6 +12,7 @@ local rules = {
     loot_back_from = 30,       -- minutes until something else lies on the map instead of what was taken,
     loot_back_to = 60,         -- or -1 for never
     stash_hours = 48,          -- a stash is only for whoever has learned of it. 0 is for everybody at once
+    stash_days = 7,            -- then a stash that nobody has opened is gone, or -1 for never
 }
 local args = " " .. command_line() .. " "
 local ingame = args:find("%s%-s3_ingame%s") ~= nil

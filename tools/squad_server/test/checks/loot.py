@@ -1,18 +1,8 @@
 """What was taken from the map comes back on that map, away from the players. The contents of a stash
 wait for the squad that has learned of it, and the box is used again after that."""
-from market import close, window
+from market import close
+from stash import MARK, PLACE, empty, gets, identity, leave, look_into
 
-MARK = "level.map_has_object_spot({0}, 'treasure') + level.map_has_object_spot({0}, 'treasure_searched') > 0"
-CACHE = "tostring(treasure_manager.caches[{0}])"
-INSIDE = "(function() local n = 0 level.object_by_id({0}):iterate_inventory_box(function() n = n + 1 end) return n end)()"
-PLACE = "(function() local p = alife_object({0}).position return p.x .. ' ' .. p.y .. ' ' .. p.z end)()"
-# A box that holds something for a player, other than these
-LEARNED = """(function()
-    for id, one in pairs(alife_storage_manager.get_state().s3_stashes or {{}}) do
-        if one.who['{0}'] and not (' {1} '):find(' ' .. id .. ' ', 1, true) then return id end
-    end
-    return 0
-end)()"""
 # Things of game_setup on this map: how many, and those around the village
 THINGS = """(function()
     local n, near = 0, {}
@@ -28,39 +18,15 @@ THINGS = """(function()
     return n .. ' ' .. table.concat(near, ' ')
 end)()"""
 walks = {first: Walk(lab, first), second: Walk(lab, second)}
-ids = {player: lab.lua(f"""(function() for i = 1, XrrPlayers():GetPeerCount() do
-    if XrrPlayers():GetPeerNicknameAt(i) == '{nick}' then return XrrPlayers():GetPeerNetidAt(i) end end end)()""")
-    for player, nick in ((first, TRAVELLER), (second, PARTNER))}
-seen = []
+ids = {player: identity(lab, nick) for player, nick in ((first, TRAVELLER), (second, PARTNER))}
 
 
 def learn(player):
     """Coordinates from a PDA. The client asks for a box that is none of this map."""
-    player.lua("XrrPda():SendPdaStashReveal(65000, '')")
-    box = wait_for(lambda: (lambda one: one != "0" and one)(lab.lua(LEARNED.format(ids[player], " ".join(seen)))),
-                   "a stash on this map", 10)
-    seen.append(box)
+    box = gets(lab, ids[player], lambda: player.lua("XrrPda():SendPdaStashReveal(65000, '')"))
     require(lab.lua(f"treasure_manager.box_in_same_map({box})") == "true", "a stash on another map")
     wait_for(lambda: player.lua(MARK.format(box)) == "true", "the mark", 10)
     return box
-
-
-def look_into(player, box):
-    """-> what the server has in the box once this player has opened it"""
-    walks[player].move(*lab.lua(PLACE.format(box)).split())
-    wait_for(lambda: player.lua(f"level.object_by_id({box}) ~= nil") == "true", "the box", 20)
-    player.lua(f"level.object_by_id({box}):use(db.actor)")
-    window(player, "loot")
-    time.sleep(3)
-    return int(lab.lua(INSIDE.format(box)))
-
-
-def empty(player, box):
-    player.lua("ui_inventory.GUI:LMode_TakeAll()")
-    wait_for(lambda: lab.lua(INSIDE.format(box)) == "0", "the box to be empty", 10)
-    close(player)
-    wait_for(lambda: lab.lua(CACHE.format(box)) == "false", "the box to be free again", 10)
-    wait_for(lambda: player.lua(MARK.format(box)) == "false", "the mark to go", 10)
 
 
 lab.gather()
@@ -69,16 +35,16 @@ for player in (first, second):
 
 box = learn(first)
 require(second.lua(MARK.format(box)) == "false", "a stranger sees the mark")
-require(look_into(second, box) == 0, "a stranger has got the contents")
+require(look_into(lab, walks[second], box) == 0, "a stranger has got the contents")
 close(second)
-held = look_into(first, box)
+held = look_into(lab, walks[first], box)
 require(held > 0, "nothing in the stash")
-empty(first, box)
+empty(lab, first, box)
 print("a stash of one's own", box, held, flush=True)
 
 box = learn(first)
-lab.lua(f"do alife_storage_manager.get_state().s3_stashes[{box}].at = 0 end")
-require(look_into(second, box) > 0, "an old stash is still closed")
+lab.lua(f"do alife_storage_manager.get_state().s3_stashes[{box}][1].at = 0 end")
+require(look_into(lab, walks[second], box) > 0, "an old stash is still closed")
 close(second)
 print("an old stash is for everybody", flush=True)
 
@@ -92,9 +58,7 @@ end)()""")
 wait_for(lambda: first.lua(f"level.object_by_id({body}) ~= nil") == "true", "somebody", 20)
 lab.lua(f"level.object_by_id({body}):kill(level.object_by_id({body}))")
 wait_for(lambda: first.lua(f"level.object_by_id({body}):alive()") == "false", "the body", 10)
-first.lua(f"grok_stashes_on_corpses.npc_on_use(level.object_by_id({body}))")
-box = wait_for(lambda: (lambda one: one != "0" and one)(lab.lua(LEARNED.format(ids[first], " ".join(seen)))),
-               "a stash of the dead", 10)
+box = gets(lab, ids[first], lambda: first.lua(f"grok_stashes_on_corpses.npc_on_use(level.object_by_id({body}))"))
 lab.lua("do grok_stashes_on_corpses.math = nil end")
 wait_for(lambda: first.lua(MARK.format(box)) == "true", "the mark", 10)
 require(second.lua(MARK.format(box)) == "false", "a stranger sees what the body told")
@@ -135,3 +99,4 @@ print("came back", before, new, flush=True)
 lab.lua("do s3_loot_host.WAIT = { 1800, 3600 } end")
 for player in (first, second):
     protect(player, False)
+leave(walks.values())

@@ -28,7 +28,7 @@ BUILD = HERE.parents[3] / "build"
 # refused an honest player in any check before it.
 WORLDS = {
     "lab-online": ["errand", "same_step", "story", "news", "news_crash", "scopes", "magazine", "unlocks", "owner", "menu",
-                   "daily", "care", "loot", "hired", "close_up", "trust"],
+                   "daily", "care", "loot", "share", "hired", "close_up", "trust"],
     "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "zones"],
 }
 BAD = re.compile(r"LUA error|FATAL ERROR|^! \[[\d:.]+\] +\[s3|stack trace")

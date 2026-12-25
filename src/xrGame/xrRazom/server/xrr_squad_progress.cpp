@@ -229,6 +229,21 @@ bool xrr_squad_add_spot(u32 id, pcstr spot, bool exists)
     return true;
 }
 
+void xrr_squad_know_spots(XrrHost& host, u64 netid, u32 id, bool known)
+{
+    const XrrSquadSeen before = xrr_squad_seen(host);
+    const std::string prefix = spot_name(id, "");
+    for (auto& it : s_progress->spots)
+    {
+        if (it.first.compare(0, prefix.size(), prefix)) continue;
+        if (known)
+            learn(it.second, netid, true);
+        else
+            it.second.players.erase(netid);
+    }
+    xrr_squad_send_changes(host, before);
+}
+
 XrrSquadSeen xrr_squad_seen(XrrHost& host)
 {
     XrrSquadSeen result;

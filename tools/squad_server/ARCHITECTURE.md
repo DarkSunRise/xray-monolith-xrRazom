@@ -52,7 +52,7 @@ A module that has to hear of something in a lower layer registers itself there: 
 | [Items](anomaly/s3_items_host.script) | What the server's own actor was given, and whose it is | Tasks |
 | [The world's own life](anomaly/s3_world_host.script) | That spawns, corpses, loot and emissions look at the players, not at the server's own actor, and that a camp is there for whoever arrives in it | Squads, tasks |
 | [People who live](anomaly/s3_people_host.script) | Who cannot be killed, because the stories and the work of everybody need them | Whose story it is |
-| [What can be found](anomaly/s3_loot_host.script) | That a thing taken from the map comes back on that map, and who may open a stash | What an NPC carries, and quests |
+| [What can be found](anomaly/s3_loot_host.script) | That a thing taken from the map comes back on that map, whose share of a stash is whose, and when it is over | What an NPC carries, and the steps of quests |
 | Quests, [host half](anomaly/s3_quest_host.script) and [client half](anomaly/modxml_s3_quest.script) | News to the players about their tasks | Everything else |
 | [Start of a character](anomaly/s3_start_host.script) | In which camp of the faction a new character appears, and what the story tells that faction at its start | How the story goes on |
 | [Roads](anomaly/s3_roads.script) | Which roads a character knows, in a variable of its profile. A new one reaches the squad | Exits, other maps |
@@ -166,7 +166,8 @@ Places where the server does not do what the game means, and what would replace 
 | `grok_dynamic_despawner` is off | A crowded place keeps all of its NPCs | A limit that counts from every player |
 | Limbs heal for good, and mechanics mend armour. GAMMA wants a second medicine, and repair kits | Medicine and kits are worth less. The owner of the world can turn it off, and so can a player | None, it is a choice of the owner |
 | A thing taken from the map comes back after 30 to 60 minutes, 150 m or more from every player. GAMMA puts it on another map at once | The numbers are a guess. After a restart the time counts anew | Numbers from a game with people |
-| A stash opens for everybody 48 hours after somebody has learned of it | The owner may come too late | Fine for a world that goes on: a box that nobody empties is lost for the next stash |
+| A stash opens for everybody 48 hours after somebody has learned of it | The owner may come too late | Fine for a world that goes on. The owner of the world sets the hours |
+| A stash that nobody has opened is gone after 7 days, unless a task needs it. GAMMA keeps it for ever | Whoever has been away for a week finds nothing | Fine as it is: the boxes of a map are few, and each would be taken some day |
 | Coordinates always lead to a stash on the map where they were found | GAMMA also takes the maps around | Marks and contents that another map keeps |
 | The goodwill of the server's actor is the sum of what all players earned | Radio packages of the factions come as if for one very popular player, and anybody may find them | Packages by the goodwill of each player |
 | Traders stock by the goodwill of the server's actor | The same goods for everybody | Stock by the player who trades |
@@ -223,7 +224,7 @@ Places where the server does not do what the game means, and what would replace 
 | Shared now | Should be |
 |---|---|
 | What the world itself tells, such as the death of a quest NPC, and tasks that it gives | Fine. World facts are the same for everybody. |
-| What is left in a stash after its owner has opened it | Fine for a common world. Until then the contents wait for the squad that has learned of it, and others find an empty box |
+| What is left in a stash after its owner has opened it | Fine for a common world. Until then each squad has a share of its own in the box, and finds only that |
 | Chat | A squad channel besides the common one |
 | Party-wide level change of ordinary co-op | Already replaced by individual travel under `-s3_ingame`. A map refuses to change its level from the moment it is open (`xrr_keep_level`) |
 | Time and surges | One world clock that every map of an online world follows. In the travel lab they are still separate. |

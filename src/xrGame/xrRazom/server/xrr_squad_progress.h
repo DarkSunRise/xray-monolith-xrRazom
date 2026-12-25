@@ -19,6 +19,8 @@ void xrr_squad_leave(XrrHost& host, u64 netid);
 
 // What the squad learned on another map, or finished with, while this player was not there.
 void xrr_squad_hear_info(XrrHost& host, u64 netid, pcstr info, bool known);
+// The marks that an object has on the map now: a squad learns of them, or one player is done with them.
+void xrr_squad_know_spots(XrrHost& host, u64 netid, u32 id, bool known);
 
 // For the world's save.
 std::string xrr_squad_save_progress();

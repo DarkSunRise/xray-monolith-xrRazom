@@ -135,10 +135,11 @@ class OnlineTests(unittest.TestCase):
 
     def test_rules_of_the_world_reach_a_map(self):
         self.assertEqual(self.world.maps[CORDON].server.rules, b"")
-        self.configure(rules={"healing": False, "armour_repair": "player", "loot_back_minutes": [5, 10], "stash_hours": 0})
-        self.assertEqual(self.world.maps[CORDON].server.rules, b"healing false\narmour_repair player\nloot_back_from 5\nloot_back_to 10\nstash_hours 0\n")
+        self.configure(rules={"healing": False, "armour_repair": "player", "loot_back_minutes": [5, 10], "stash_hours": 0,
+                              "stash_days": False})
+        self.assertEqual(self.world.maps[CORDON].server.rules, b"healing false\narmour_repair player\nloot_back_from 5\nloot_back_to 10\nstash_hours 0\nstash_days -1\n")
         boots = FakeServer.boots
-        for wrong in ({"healing": 1}, {"loot_back_minutes": [10, 5]}, {"loot_back_minutes": True}, {"stash_hours": "48"},
+        for wrong in ({"healing": 1}, {"loot_back_minutes": [10, 5]}, {"loot_back_minutes": True}, {"stash_hours": "48"}, {"stash_days": 0},
                       {"heeling": True}, ["healing"]):
             with self.assertRaises((ValueError, RuntimeError)):
                 self.configure(rules=wrong)

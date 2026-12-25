@@ -54,6 +54,9 @@ The first start creates the initial checkpoints one map at a time. Players can e
 | `armour_repair` | `"player"` | Mechanics mend suits and helmets with all their parts, for the price that GAMMA has for it. In GAMMA only repair kits do |
 | `loot_back_minutes` | `[30, 60]` | How long until something else lies on the map instead of a thing that was taken. `false`: nothing comes back |
 | `stash_hours` | `48` | How long a stash waits for the squad that has learned of it. `0`: everybody may open it at once |
+| `stash_days` | `7` | When a stash that nobody has opened is gone with its mark, and the box is free for another. `false`: never |
+
+What a task has put into a stash waits for its squad as long as the squad has the task.
 
 `true` and `false` in the first two are for everybody. With `"player"` each player chooses in the menu of mod settings, under Squad3 Online. It is on until the player turns it off, and works at once. If the server has decided, the page of that rule shows the value and is locked.
 
@@ -168,6 +171,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `daily` | Trade, looting, food, a stash of one's own, a repaired gun, and a mate who lifts the wounded. All through the windows of the game |
 | `loot` | A stash opens for whoever has learned of it, from a PDA or a body, and for everybody when it is old. The box is used again. What was taken from the map comes back away from the players |
 | `care` | A bandage, a medkit and a stimulant mend a leg for good, a painkiller does not. A mechanic mends a suit and a helmet with their parts, for money. One player turns both off, and then the server decides for everybody |
+| `share` | Two strangers have the same task with one box. Each finds only their own, and keeps the mark until then. An old share is for everybody, a new one next to it is not. After its days a stash is gone, and what a task needs is not |
 | `hired` | A hired companion goes along to the next map with the same things and contract, and does not listen to strangers |
 | `menu` | A player leaves to the main menu, stays there, and comes back with the multiplayer button |
 | `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves, an unloaded gun, and two guns of a kind on the road |

@@ -11,6 +11,10 @@ def is_number(value):
     return type(value) in (int, float) and 0 <= value <= 100000
 
 
+def is_term(value):
+    return value is False or is_number(value) and value > 0
+
+
 def is_span(value):
     return value is False or isinstance(value, list) and len(value) == 2 and all(map(is_number, value)) and value[0] <= value[1]
 
@@ -20,6 +24,7 @@ RULES = {
     "armour_repair": (is_choice, 'true, false or "player"'),
     "loot_back_minutes": (is_span, "false or two numbers, like [30, 60]"),
     "stash_hours": (is_number, "a number of hours"),
+    "stash_days": (is_term, "false or a number of days"),
 }
 
 
@@ -35,6 +40,8 @@ def for_map(config):
         if name == "loot_back_minutes":
             first, last = value or (-1, -1)
             lines += f"loot_back_from {first}", f"loot_back_to {last}"
+        elif name == "stash_days":
+            lines.append(f"stash_days {value or -1}")
         else:
             lines.append(f"{name} {str(value).lower()}")
     return "".join(line + "\n" for line in lines).encode("ascii")

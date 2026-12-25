@@ -13,6 +13,7 @@
 #include "../server/xrr_server_hooks.h"
 #include "../core/xrr_buf.h"
 #include "../core/xrr_lifetime.h"
+#include "../core/xrr_lua_call.h"
 #include "xrr_pstor_serialize.h"
 #include "Level.h"
 #include "map_manager.h"
@@ -300,6 +301,9 @@ void host_peer_emptied_stash(XrrHost& host, u32 host_id, pcstr spot, u64 sender_
             if (section && *section) bp_section = section;
         }
     }
+
+    // Something in it still waits for another squad, which keeps its mark.
+    if (xrr_server_ingame() && xrr_lua_call_bool(ai().script_engine().lua(), "s3_stash_waits", uid)) return;
 
     if (Level().MapManager().HasMapLocation(spot_ss, uid))
     {
