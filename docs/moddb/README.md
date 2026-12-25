@@ -60,7 +60,7 @@ It cannot check translation *accuracy*, only that the structure matches.
 
 ## Slim vs Full Bundle
 
-Slim ships co-op, the two networking DLLs and the xAGNA animations. Full adds
+Slim ships co-op, the two networking DLLs, the xAGNA animations and the optional GAMMA grass fix. Full adds
 MCM, FDDA and the UA translation + voices. Same binaries in both — Slim is a
 smaller download, not a different build.
 
