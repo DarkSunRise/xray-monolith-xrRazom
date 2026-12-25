@@ -315,6 +315,7 @@ int get_size(lua_State *L)
 int get_random(lua_State *L)
 {
     int i = C_get_size(L);
+    if (i < 1) return 0;  // xrRazom: a range from 1 to 0 has no number, and libstdc++ looks for one until the stack ends
     int j = gen_random_in_range(1, i);
     i = 0;
     luaL_checktype(L, 1, LUA_TTABLE);

@@ -62,7 +62,7 @@ inline void BLK_NODE::insert(void* pv, int NU)
 {
 	MEM_BLK* p = (MEM_BLK*)pv;
 	link(p);
-	p->Stamp = ~0UL;
+	p->Stamp = ~0U;
 	p->NU = NU;
 	Stamp++;
 }
@@ -129,7 +129,7 @@ static void GlueFreeBlocks()
 		{
 			p = (MEM_BLK*)BList[i].remove();
 			if (!p->NU) continue;
-			while ((p1 = p + p->NU)->Stamp == ~0UL)
+			while ((p1 = p + p->NU)->Stamp == ~0U)
 			{
 				p->NU += p1->NU;
 				p1->NU = 0;
@@ -251,7 +251,7 @@ inline void SpecialFreeUnit(void* ptr)
 	if ((BYTE*)ptr != UnitsStart) BList->insert(ptr, 1);
 	else
 	{
-		*(DWORD*)ptr = ~0UL;
+		*(DWORD*)ptr = ~0U;
 		UnitsStart += UNIT_SIZE;
 	}
 }
@@ -274,7 +274,7 @@ static inline void ExpandTextArea()
 	BLK_NODE* p;
 	UINT Count[N_INDEXES];
 	memset(Count, 0, sizeof(Count));
-	while ((p = (BLK_NODE*)UnitsStart)->Stamp == ~0UL)
+	while ((p = (BLK_NODE*)UnitsStart)->Stamp == ~0U)
 	{
 		MEM_BLK* pm = (MEM_BLK*)p;
 		UnitsStart = (BYTE*)(pm + pm->NU);

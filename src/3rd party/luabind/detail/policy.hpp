@@ -1125,7 +1125,10 @@ namespace luabind { namespace detail
 		template<typename T>
 		void apply(lua_State* L, T val)
 		{
-			if constexpr (std::is_enum_v<T>)
+			// xrRazom: an enum with u32(-1) in it is unsigned for Clang, and Lua has to get -1 on both systems.
+			if constexpr (std::is_enum_v<T> && std::is_convertible_v<T, int> && sizeof(T) == sizeof(int))
+				lua_pushnumber(L, static_cast<lua_Number>(static_cast<int>(val)));
+			else if constexpr (std::is_enum_v<T>)
 				lua_pushnumber(L, static_cast<lua_Number>(static_cast<std::underlying_type_t<T>>(val)));
 			else
 				lua_pushnumber(L, static_cast<lua_Number>(val));

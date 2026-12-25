@@ -725,6 +725,11 @@ void stalker_movement_manager_base::update(u32 time_delta)
 
 	m_current = m_target;
 	update(m_current);
+
+	// xrRazom: a script may calm down somebody who still crouches. There are no animations for that, and the
+	// first of the empty set was read from address zero. Until they stand up they stay alert, as mirrors do.
+	if (m_current.m_mental_state == eMentalStateFree && m_current.m_body_state == eBodyStateCrouch)
+		m_current.m_mental_state = eMentalStateDanger;
 }
 
 void stalker_movement_manager_base::update(stalker_movement_params& movement_params)

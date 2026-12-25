@@ -158,7 +158,9 @@ void xrr_force_clear_override_animation(CBaseMonster* bm)
 void CControlAnimationBase::set_override_animation(EMotionAnim anim, u32 index)
 {
 	if (m_override_animation == anim) return;
-	if (!m_anim_storage[anim]) return;
+	// xrRazom: without arguments this clears the override, and eAnimUndefined is no place in the storage.
+	// MSVC reads the eight bytes before it and mostly gets away with that. Clang reads 32 GB behind it.
+	if (anim != eAnimUndefined && !m_anim_storage[anim]) return;
 
 	m_override_animation = anim;
 	m_override_animation_index = index;
@@ -168,7 +170,7 @@ void CControlAnimationBase::set_override_animation_script(EMotionAnim anim, u32 
 {
 	if (m_override_animation == anim) return;
 
-	if (!m_anim_storage[anim])
+	if (size_t(anim) >= m_anim_storage.size() || !m_anim_storage[anim])
 	{
 		Msg("![CControlAnimationBase] wrong animation id.");
 		return;

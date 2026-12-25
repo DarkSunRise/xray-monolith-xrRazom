@@ -32,8 +32,25 @@ static u32 relaxed_idle_index(u16 id, u32 count)
 	{
 	case 1:  return 0;
 	case 2:  return count ? (id % count) : 0;
-	default: return 1;
+	default: return count > 1 ? 1 : 0;
 	}
+}
+
+// xrRazom: whether an NPC can hold this at all. A model has sets for eleven kinds of items, and not every set is
+// full, while configs give items of the player numbers of their own: 13 for the binoculars and knives of GAMMA.
+static bool holds(const xr_vector<CStalkerAnimationState>& states, u32 body_state, u32 slot, const CAI_Stalker& stalker)
+{
+	const auto& sets = states[body_state].m_torso.A;
+	if (slot < sets.size() && !sets[slot].A[6].A.empty() && (body_state != MonsterSpace::eBodyStateStand || !sets[slot].A[9].A.empty()))
+		return true;
+	static xr_unordered_flat_set<u32> told;
+	if (told.insert(body_state << 16 | slot).second)
+	{
+		CInventoryItem* item = stalker.inventory().ActiveItem();
+		Msg("! [%s] has no animations to hold [%s]: slot %u, body state %u", stalker.cName().c_str(),
+			item ? item->object().cNameSect().c_str() : "", slot, body_state);
+	}
+	return false;
 }
 
 MotionID CStalkerAnimationManager::aim_animation(const u32& slot, const xr_vector<CAniVector>& animation,
@@ -400,6 +417,8 @@ MotionID CStalkerAnimationManager::assign_torso_animation()
 		return (no_object_animation(body_state));
 
 	fill_object_info();
+	if (!holds(m_data_storage->m_part_animations.A, body_state, object_slot(), object()))
+		return (no_object_animation(body_state));
 
 	if (m_weapon)
 	{
