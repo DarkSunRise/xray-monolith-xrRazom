@@ -59,7 +59,8 @@ held = look_into(lab, walks[second], box)
 require(held > 0 and lab.lua(WANTED.format(box)) == "1", f"the second one sees {lab.lua(WANTED.format(box))} things of the task")
 first.lua(TAKE_ALL)  # their window is still open
 time.sleep(2)
-require(lab.lua(INSIDE.format(box)) == str(held) and first.lua(HAS) == "0", "taken from under the nose")
+inside, stolen = lab.lua(INSIDE.format(box)), first.lua(HAS)
+require(inside == str(held) and stolen == "0", f"taken from under the nose: {held} things became {inside}, {stolen} of the task")
 print("two at one box", held, flush=True)
 
 # The second one takes a trifle and forgets the thing of the task

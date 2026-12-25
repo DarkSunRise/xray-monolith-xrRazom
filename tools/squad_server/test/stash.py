@@ -7,6 +7,18 @@ from run_travel import require, wait_for
 MARK = "level.map_has_object_spot({0}, 'treasure') + level.map_has_object_spot({0}, 'treasure_searched') > 0"
 CACHE = "tostring(treasure_manager.caches[{0}])"
 INSIDE = "(function() local n = 0 level.object_by_id({0}):iterate_inventory_box(function() n = n + 1 end) return n end)()"
+# Releases what lies in the box and is in nobody's share. -> how many. No player may be near the box yet
+CLEAN = """(function()
+    local theirs, n = {{}}, 0
+    for _, share in ipairs(alife_storage_manager.get_state().s3_stashes[{0}] or {{}}) do
+        for id in pairs(share.items or {{}}) do theirs[id] = true end
+    end
+    for id = 1, 65534 do
+        local one = alife_object(id)
+        if one and one.parent_id == {0} and not theirs[id] then alife_release(one) n = n + 1 end
+    end
+    return n
+end)()"""
 PLACE = "(function() local p = alife_object({0}).position return p.x .. ' ' .. p.y .. ' ' .. p.z end)()"
 # A box that holds something for a player, other than these
 LEARNED = """(function()
@@ -45,7 +57,8 @@ def identity(lab, nick):
 
 
 def gets(lab, player_id, how):
-    """-> the box that holds something new for the player after how(), whatever earlier checks have left"""
+    """-> the box that holds something new for the player after how(), whatever earlier checks have left.
+    What they have left in this box is for everybody and would spoil the count, so it goes."""
     known = []
 
     def new():
@@ -54,7 +67,9 @@ def gets(lab, player_id, how):
     while box := new():
         known.append(box)
     how()
-    return wait_for(new, "a stash", 20)
+    box = wait_for(new, "a stash", 20)
+    wait_for(lambda: lab.lua(CLEAN.format(box)) == "0", "the box to be clean", 10)
+    return box
 
 
 def take(lab, player_id):
