@@ -1146,6 +1146,8 @@ void CActor::UpdateCL()
 	if (xrr_server_mode() && this == g_actor)
 	{
 		inherited::UpdateCL();
+		// Stories wait for the end of a camera's flight, also where nobody looks through it.
+		Cameras().Update(Position(), XFORM().k, XFORM().j, g_fov, 1.f, 1.f, CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid);
 		return;
 	}
 	if (g_Alive() && Level().CurrentViewEntity() == this)
