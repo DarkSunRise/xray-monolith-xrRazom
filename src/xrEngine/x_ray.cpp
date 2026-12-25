@@ -1070,8 +1070,12 @@ int APIENTRY WinMain_impl(HINSTANCE hInstance,
 	// Normalize
 	xr_strlwr(exePath);
 
-	// Create hash
-	u32 pathHash = path_crc32(exePath, xr_strlen(exePath));
+	// Create hash. xrRazom: another -fsltx has other saves and logs, so it is another instance.
+	string1024 instance = {}, fsltx = {};
+	if (const char* option = strstr(GetCommandLine(), "-fsltx "))
+		sscanf(option + xr_strlen("-fsltx "), "%255s", fsltx);
+	xr_sprintf(instance, "%s%s", exePath, xr_strlwr(fsltx));
+	u32 pathHash = path_crc32(instance, xr_strlen(instance));
 
 	// Create unique mutex name  
 	string256 mutexName = {};
