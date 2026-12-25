@@ -126,6 +126,7 @@ Correct with no co-op at all; each is portable to upstream as-is.
 | X51 | An NPC could be asked for a set of animations that no model has, and the first of an empty set was read from address zero. A script calms down somebody who still crouches, or gives them an item with a slot of the player, 13 for the binoculars and knives of GAMMA. They stay alert until they stand, and hold nothing | `CStalkerMovementManagerBase` (`xrGame/stalker_movement_manager_base.cpp`), `holds` (`xrGame/stalker_animation_torso.cpp`) |
 | X52 | Three places where Clang and MSVC, or the two C++ libraries, disagree: an enum with `u32(-1)` in it reached Lua as 4294967295, `table.random` of an empty table never returned, and the stamps of PPMd are 32 bits while `~0UL` is 64 | `policy.hpp` (luabind), `script_additional_libs.cpp`, `xrCore/SubAlloc.hpp` |
 | X53 | A server left `CActor::UpdateCL` before the camera effects moved, so no effect of its own actor ever ended, and a story that waits for the end of a camera's flight waited forever | `CActor::UpdateCL` (`xrGame/Actor.cpp`), only for the server's actor |
+| X54 | A script that `level.add_call` runs could take that same call or an earlier one out of the queue. The queue then went on with freed memory or past its end: a map crashed in `CPHCommander::update`. What is taken out during a round now leaves an empty place and is freed after the round | `CPHCommander` (`xrGame/PHCommander.cpp`, `PHCommander.h`) |
 
 ## Owed
 

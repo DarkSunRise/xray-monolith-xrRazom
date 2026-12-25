@@ -80,6 +80,12 @@ class CPHCommander :
 	PHCALL_STORAGE m_calls;
 	PHCALL_STORAGE m_calls_as_add_buffer;
 	PHCALL_STORAGE m_calls_as_remove_buffer;
+	// xrRazom: a call may remove itself and others while it runs. Until the round is over their places stay
+	// empty, and they stay in memory.
+	bool m_updating = false;
+	PHCALL_STORAGE m_dropped;
+	void drop(CPHCall*& call);
+	template <class Pred> void drop_if(PHCALL_STORAGE& cs, Pred pred);
 public:
 	~CPHCommander();
 

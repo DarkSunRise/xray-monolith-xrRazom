@@ -61,9 +61,30 @@ CPHCommander::~CPHCommander()
 	clear();
 }
 
+void CPHCommander::drop(CPHCall*& call)
+{
+	if (!call) return;
+	if (m_updating) m_dropped.push_back(call);
+	else delete_call(call);
+	call = nullptr;
+}
+
+template <class Pred>
+void CPHCommander::drop_if(PHCALL_STORAGE& cs, Pred pred)
+{
+	for (u32 i = 0; i < cs.size(); i++)
+		if (cs[i] && pred(cs[i])) drop(cs[i]);
+	if (!m_updating) cs.erase(std::remove(cs.begin(), cs.end(), nullptr), cs.end());
+}
+
 void CPHCommander::clear()
 {
 	xrCriticalSectionGuard guard(&lock);
+	if (m_updating)
+	{
+		drop_if(m_calls, [](CPHCall*) { return true; });
+		return;
+	}
 	while (m_calls.size())
 	{
 		remove_call(m_calls.end() - 1);
@@ -82,27 +103,29 @@ void CPHCommander::update()
 {
 	xrCriticalSectionGuard guard(&lock);
 	PROF_EVENT("CPHCommander::update", PROF_CAT(Physics));
+	if (m_updating) return;
+	m_updating = true;
 	for (u32 i = 0; i < m_calls.size(); i++)
 	{
+		CPHCall* call = m_calls[i];
+		if (!call) continue;
 		try
 		{
-			m_calls[i]->check();
+			call->check();
 		}
 		catch (...)
 		{
 			Msg("! [PHCommander level.add_call] fatal error in callback, removing");
-			remove_call(m_calls.begin() + i);
-			i--;
+			drop(m_calls[i]);
 			continue;
 		}
 
-		if (m_calls[i]->obsolete())
-		{
-			remove_call(m_calls.begin() + i);
-			i--;
-			continue;
-		}
+		if (m_calls[i] && call->obsolete()) drop(m_calls[i]);
 	}
+	m_updating = false;
+	m_calls.erase(std::remove(m_calls.begin(), m_calls.end(), nullptr), m_calls.end());
+	for (u32 i = 0; i < m_dropped.size(); i++) delete_call(m_dropped[i]);
+	m_dropped.clear();
 }
 
 
@@ -134,8 +157,8 @@ void CPHCommander::remove_call(PHCALL_I i, PHCALL_STORAGE& cs)
 		//Msg(" const force removed: force: %f,  remove step: %d  world step: %d ,dir(%f,%f,%f) ", m, esc->step(), (u32)physics_world()->StepsNum(), f.x, f.y , f.z ); 
 	}
 #endif
-	delete_call(*i);
-	cs.erase(i);
+	drop(*i);
+	if (!m_updating) cs.erase(i);
 }
 
 void CPHCommander::remove_call(PHCALL_I i)
@@ -156,28 +179,7 @@ struct SFEqualPred
 
 	bool operator()(CPHCall* call)
 	{
-		return call->equal(cmp_condition, cmp_action);
-	}
-};
-
-struct SFRemovePred2
-{
-	CPHReqComparerV *cmp_condition, *cmp_action;
-
-	SFRemovePred2(CPHReqComparerV* cmp_c, CPHReqComparerV* cmp_a)
-	{
-		cmp_condition = cmp_c;
-		cmp_action = cmp_a;
-	}
-
-	bool operator()(CPHCall* call)
-	{
-		if (call->equal(cmp_condition, cmp_action))
-		{
-			delete_call(call);
-			return true;
-		}
-		return false;
+		return call && call->equal(cmp_condition, cmp_action);
 	}
 };
 
@@ -200,17 +202,7 @@ bool CPHCommander::has_call(CPHReqComparerV* cmp_condition, CPHReqComparerV* cmp
 void CPHCommander::remove_call(CPHReqComparerV* cmp_condition, CPHReqComparerV* cmp_action, PHCALL_STORAGE& cs)
 {
 	xrCriticalSectionGuard guard(&lock);
-	cs.erase(
-		std::remove_if(
-			cs.begin(),
-			cs.end(),
-			SFRemovePred2(
-				cmp_condition,
-				cmp_action
-			)
-		),
-		cs.end()
-	);
+	drop_if(cs, SFEqualPred(cmp_condition, cmp_action));
 }
 
 void CPHCommander::remove_call(CPHReqComparerV* cmp_condition, CPHReqComparerV* cmp_action)
@@ -246,27 +238,14 @@ struct SRemoveRped
 
 	bool operator()(CPHCall* call)
 	{
-		if (call->is_any(cmp_object))
-		{
-			delete_call(call);
-			return true;
-		}
-		else
-			return false;
+		return call->is_any(cmp_object);
 	}
 };
 
 void CPHCommander::remove_calls(CPHReqComparerV* cmp_object, PHCALL_STORAGE& cs)
 {
 	xrCriticalSectionGuard guard(&lock);
-	cs.erase(
-		std::remove_if(
-			cs.begin(),
-			cs.end(),
-			SRemoveRped(cmp_object)
-		),
-		cs.end()
-	);
+	drop_if(cs, SRemoveRped(cmp_object));
 }
 
 
