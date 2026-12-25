@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-$server=(Get-Content -LiteralPath "$PSScriptRoot\server.txt" -TotalCount 1).Trim()
+$server="$(Get-Content -LiteralPath "$PSScriptRoot\server.txt" -TotalCount 1 -ErrorAction SilentlyContinue)".Trim()
 if ($server -notmatch '^([A-Za-z0-9.-]+?)(?::(\d+))?$') {throw 'Write the address of the server into server.txt: ADDRESS or ADDRESS:PORT'}
 $name,$port=$Matches[1],$Matches[2]
 if (!$port) {$port=28780}
