@@ -20,6 +20,7 @@ import time
 from travel.common import insist, wait_for
 from travel.database import Database, DatabaseLost
 from travel.host import publish
+from travel.processes import DOCKER_CONTEXT
 from travel.online import FAULTS, World
 
 
@@ -105,9 +106,10 @@ def run(root):
         (root / name).unlink(missing_ok=True)
     sys.stdout = Log(root / "world.log")
     asked = []
-    for name in ("SIGINT", "SIGBREAK", "SIGTERM"):
-        signal.signal(getattr(signal, name), lambda *_: asked.append(1))
-    database = Database(config["database"], config.get("docker_context", "desktop-linux"))
+    for name in ("SIGINT", "SIGBREAK", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):  # each system has its own
+            signal.signal(getattr(signal, name), lambda *_: asked.append(1))
+    database = Database(config["database"], config.get("docker_context", DOCKER_CONTEXT))
     print("Opening the database", flush=True)
     database.open()
     while True:

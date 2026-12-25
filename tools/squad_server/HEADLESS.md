@@ -256,6 +256,23 @@ An allocation sample on Cordon still showed costs for the six extra views of eve
 * Once the initial spawn is processed, [the network queue](../../src/xrGame/xrRazom/server/xrr_spawn_packets.h) keeps 32 idle packets. It never removes unread packets. The three Cordon trials released 1,076 server packets (16.82 MiB) and 1,000 client packets (15.64 MiB) each. The Bar server released 852 (13.32 MiB). These are the sizes of buffers returned to the allocator. Windows may reuse or retain some of those pages.
 * A transfer used to leave readers and directory listings opened by mods, and animators owned by HUD movement layers. [The file bindings](../../src/xrGame/xrRazom/server/xrr_script_files.h) give Lua ownership of readers it opens. Explicit close takes that ownership back before freeing the reader. Debugging file activity keeps the old explicit ownership. `--check-files` tests live references across garbage collection on the server and client, including repeated list cleanup. The animator now lives exactly as long as its movement or script layer.
 
+### What maps have in common
+
+**25 December 2026.** Every map is a process of its own, so the question was whether 33 of them could share memory. A page by page comparison of four running processes of one build (two maps, two clients, Windows) says that there is little to share as it is:
+
+* Two different maps have 21 MiB of equal pages that are not empty, a map and a client on it about 100 MiB. Files and code are shared by the system already, 270 to 290 MiB of mapped archives and models per process count once.
+* The rest is the same data at other addresses: configs, strings and Lua full of pointers. Sharing it needs one process that loads and copies itself (Windows has no such call) or a config storage without pointers, which every script and class would have to go through.
+* The collision data of a level is 177 MiB on average and equal only for processes on the same map. A real server runs one per map and gains nothing.
+
+A closer look at the private memory found waste instead, in every process of both systems. An opened config kept eight emptied tables ([X49](../../docs/engine/upstream-divergence.md)), and every string reference carried a second pointer (X50). Removing both changed no data. Private commit on Windows, the same world and moment, Cordon with two full clients:
+
+| | Before, MiB | After, MiB |
+|---|---:|---:|
+| Map | 1180 | 998 |
+| Client | 1065, 1068 | 908, 912 |
+
+That is 182 MiB for every open map, about 6 GiB with all 33 of them, and 157 MiB for every headless client. The Linux processes hold about 890 to 900 MiB of private pages on the same map and about 710 MiB in a client that has just entered. What is left and can go later: the parsed character descriptions (59 MiB, read again only when a new kind of character appears) and the empty pages of Lua after the start (up to 66 MiB).
+
 ### LuaJIT reservation
 
 The Windows allocator in [xr_alloc.c](../../src/3rd%20party/luajit-2/src/xr_alloc.c) needs an early contiguous range below the 2 GiB boundary. Keep all 512 MiB of **address space**. In stage 6 Windows commits only the runs that LuaJIT requests and decommits them when LuaJIT returns a range. A failed commit leaves the run unallocated. The same lock protects finding, committing and releasing runs. Full graphical clients and the reference stages retain their original eager commit. `--eager-lua-pool` is the comparison switch. In one Cordon sample the server had committed 164.88 MiB and the client 125.38 MiB in that reservation. This primarily reduces private commit. It does not imply a matching drop in physical RAM.
@@ -681,7 +698,11 @@ The [offline driver](native/README.md#offline-game-tests) checks the real execut
 
 **24 December 2026.** A complete Windows DX11 peer joined native Cordon, travelled to Bar and back, saved, cleanly exited and rejoined after both processes restarted. Inventory, marker, cash, ammunition, condition, health and database ownership survived. Cordon started in 13.638 s with server PSS 1,254 MiB. The graphical peer answered in 24.561 s. Travel took 14.136 and 14.244 s from request to answer. The server and peer restarted in 12.833 and 24.515 s. These are individual timings on one host. The bridge and graphics configuration affect them.
 
-**Scope.** The [regular map launcher](travel/mapserver.py) still depends on Windows process handles. This exercise uses temporary PostgreSQL, local files and direct-IP QA traffic. It leaves service supervision, durable restart after a crash, optional lighting parity, a 33-map native sweep and a 60-participant native load run for follow-up. The 60-participant measurements in this document were made on Windows.
+**Scope of that exercise.** It started two maps directly, with a temporary PostgreSQL, local files and direct-IP QA traffic. The 60-participant measurements in this document were made on Windows.
+
+**60 participants on Linux, 25 December 2026.** Four maps in one container on the owner's computer, 120 seconds. [60 network clients that run around](load/results/crowd-linux.json): 40 ticks per second on every map, 0.85 to 0.92 cores and 0.8 to 0.9 GiB of private memory for each. [56 of them with four full clients](load/results/hybrid-linux.json), which traded ten times, fought, delivered a task and went to Bar and back four times: 39.8 to 40 ticks per second, 0.89 to 0.99 cores, the same memory. The longest tick around a save was 72 ms in the median and 107 ms at most. The first attempt lost Agroprom twice: the QA world still had a build from before X51. Both drivers now install the current build first, as `checks.py` always did.
+
+**25 December 2026.** The ordinary coordinator runs on Linux with its lasting database, and so do [the same checks](ONLINE.md#on-linux) as on Windows. The first full run found what a short trip had not: a map fell whenever a boar or a snork was stopped in the middle of an attack on the run (X48). The next one was an NPC who was calmed down while crouching (X51).
 
 **OpenXRay.** [OpenXRay](https://github.com/OpenXRay/xray-16) has a working Linux platform layer and a modular CMake build. Its [Anomaly support issue](https://github.com/OpenXRay/xray-16/issues/1373) was still open at review. We used its separation of filesystem mappings, threading and backend selection as design references. Keeping the current Monolith and xrRazom code also retains the GAMMA script and save compatibility exercised here.
 

@@ -1,4 +1,7 @@
-"""Provision isolated Squad3 instances on the same NTFS volume as a clean MT installation."""
+"""Provision isolated Squad3 instances on the same volume as a clean MT installation.
+
+On Linux only --role online with --headless-only, from a packed simulation donor. The engine there is build/native-linux/portable.
+"""
 import argparse
 import importlib
 import json
@@ -9,9 +12,11 @@ import shutil
 import sys
 import tempfile
 
+from travel.processes import CLIENT, LOAD, SERVER, WINDOWS
+
 tools = Path(__file__).resolve().parent
 repo = tools.parents[1]
-output = repo/'_build/_game/bin_dbg/AnomalyDX11AVX.exe'
+output = repo/'_build/_game/bin_dbg/AnomalyDX11AVX.exe' if WINDOWS else repo.parent/'build/native-linux/portable/s3_sim'
 # Installed per role below, never inherited from the donor.
 own_scripts = {'modxml_xrr_test.script', *(path.name for path in tools.rglob('*.script'))}
 immutable = {'.dds', '.ogf', '.omf', '.ogg', '.wav', '.thm', '.geom', '.geomx', '.cform', '.avi', '.ogm'}
@@ -67,8 +72,17 @@ def deploy_scripts(game, server, qa, interactive=False):
 def deploy(game, server, qa, interactive=False):
     """The files that change during development: executable and own scripts."""
     deploy_scripts(game, server, qa, interactive)
-    exe = 'Squad3Server.exe' if server else 'AnomalyDX11AVX.exe'
-    shutil.copyfile(output,game/'bin'/exe)
+    exe = game/'bin'/(SERVER if server else CLIENT)
+    if WINDOWS:
+        shutil.copyfile(output,exe)
+    else:
+        exe.unlink(missing_ok=True)  # a server that still runs keeps its own
+        for path in output.parent.glob('*.so*'):
+            (exe.parent/path.name).unlink(missing_ok=True)
+            shutil.copyfile(path,exe.parent/path.name)
+        shutil.copy(output,exe)
+        if server and (output.parent/LOAD).is_file():
+            shutil.copy(output.parent/LOAD,exe.parent/LOAD)
     if server and not (game/'s3-headless-only.txt').exists():
         # Stock reference runs still use OpenAL. GAMMA asks for periods of 20 samples, and
         # OpenAL's mixer without a sound card then never sleeps.
@@ -128,6 +142,11 @@ def refresh(base, game, server, port, nick, max_players, interactive):
     print('Refreshed', game, flush=True)
 
 
+def own_name(folder, name):
+    """Windows does not tell a.ltx from A.ltx. On Linux every name is in small letters, so that ours replace the game's."""
+    return folder/(name if WINDOWS else str(name).lower())
+
+
 def install(base, dest, role, qa, port, nick, max_players, interactive=False, headless_only=False):
     if headless_only:
         from headless_assets import keep
@@ -140,7 +159,7 @@ def install(base, dest, role, qa, port, nick, max_players, interactive=False, he
         for sub in ('bin','db','gamedata'):
             for folder, dirs, filenames in os.walk(base/sub):
                 here = Path(folder)
-                out = game/here.relative_to(base)
+                out = own_name(game, here.relative_to(base))
                 out.mkdir(exist_ok=True,parents=True)
                 for name in filenames:
                     src = here/name
@@ -148,12 +167,12 @@ def install(base, dest, role, qa, port, nick, max_players, interactive=False, he
                         continue
                     if name in own_scripts or name == 'xrrazom_lan_id.bin':
                         continue
-                    if sub == 'bin' and src.suffix.lower() not in ('.dll','.ini','.txt'):
+                    if sub == 'bin' and src.suffix.lower() not in (('.dll','.ini','.txt') if WINDOWS else ('.txt',)):
                         continue
                     if sub == 'db' or src.suffix.lower() in immutable:
-                        os.link(src,out/name)
+                        os.link(src,own_name(out, name))
                     else:
-                        shutil.copyfile(src,out/name)
+                        shutil.copyfile(src,own_name(out, name))
         for name in (('fsgame.ltx',) if headless_only else ('fsgame.ltx','default-44100.mhr','default-48000.mhr')):
             shutil.copyfile(base/name,game/name)
         if headless_only:
@@ -165,7 +184,7 @@ def install(base, dest, role, qa, port, nick, max_players, interactive=False, he
             (app/sub).mkdir(parents=True)
         for src in (base/'appdata').glob('*.ltx'):
             if src.name.lower().startswith(('grading_', 'atmos_')):
-                shutil.copyfile(src,app/src.name)
+                shutil.copyfile(src,own_name(app, src.name))
         write_settings(base, app, server, qa, port, nick, max_players, interactive)
         deploy(game, server, qa, interactive)
         (game/'s3-instance.txt').write_text(role+'\n'+('qa' if qa else 'normal')+'\n','ascii')
@@ -247,7 +266,7 @@ def prepare_world(base, root, config, clients, headless_only=False):
         if game.exists():
             if game.is_junction() or (game/'s3-instance.txt').read_text('ascii').split() != [role, 'online']:
                 raise SystemExit(f'{game} is not a part of this world')
-            with (game/'bin'/('Squad3Server.exe' if server else 'AnomalyDX11AVX.exe')).open('r+b'):
+            with (game/'bin'/(SERVER if server else CLIENT)).open('r+b'):
                 pass  # fails while that game runs
             deploy(game, server, True, interactive=server)
             write_settings(base, game/'appdata', server, True, port, nick, world['players'], False)
@@ -316,7 +335,9 @@ if __name__ == '__main__':
         parser.error('Use the Game folder of an installed Squad3 MT beta 2')
     if (base/'s3-packed-source.txt').is_file() and not a.headless_only:
         parser.error('A packed simulation donor requires --headless-only')
-    if not 1024 <= a.port <= 65535 or not re.fullmatch(r'[A-Za-z]:[\\/][A-Za-z0-9._\\/,-]+',str(root)):
+    if not WINDOWS and not (a.role == 'online' and a.headless_only):
+        parser.error('Linux runs only --role online --headless-only')
+    if not 1024 <= a.port <= 65535 or not re.fullmatch(r'([A-Za-z]:[\\/]|/)[A-Za-z0-9._\\/,-]+',str(root)):
         parser.error('Use a short absolute destination without spaces and a valid port')
     if base.drive != root.drive or root.is_relative_to(base) or base.is_relative_to(root):
         parser.error('Use a separate directory on the same volume')

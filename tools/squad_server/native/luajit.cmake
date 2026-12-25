@@ -48,3 +48,7 @@ add_library(s3_luajit STATIC ${lua_gen} ${inputs} ${lua_libs} "${lua_vm}/lib_aux
 target_compile_options(s3_luajit PRIVATE $<$<COMPILE_LANGUAGE:C>:-fno-strict-aliasing;-funwind-tables>)
 target_include_directories(s3_luajit PUBLIC "${lua_vm}")
 target_link_libraries(s3_luajit PUBLIC m ${CMAKE_DL_LIBS})
+# For lua_check.py
+add_executable(s3_lua "${lua_root}/src/luajit.c")
+target_link_libraries(s3_lua PRIVATE s3_luajit)
+target_link_options(s3_lua PRIVATE -rdynamic)

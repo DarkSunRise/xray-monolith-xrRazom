@@ -1,56 +1,20 @@
 """One map of an online world: its installation, process and confirmed saves."""
-import ctypes
-from ctypes import wintypes
 import json
-import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import time
 
+from . import processes
 from .common import insist, require
 from .host import WORLD, Host, HostFailed, publish
 from .roster import parse_roster
 
 SAVE = [WORLD + extension for extension in (".scop", ".scoc", ".xrr_peers")]
-EXE = "Squad3Server.exe"
+DAY = 24 * 3600
+TRIES = 2  # starts of a save in a row that may fail before an older world takes its place
 MAIL = "s3-login-*.txt", "s3-exit-*.txt", "s3-squad-*.txt", "s3-squads.txt", "s3-news*.txt"
-
-
-class RunningProcess:
-    """A map server that an earlier coordinator started."""
-    def __init__(self, handle, pid):
-        self.handle, self.pid = handle, pid
-
-    @classmethod
-    def find(cls, pid, exe: Path):
-        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel.OpenProcess.restype = wintypes.HANDLE
-        # Query, terminate and synchronize.
-        handle = kernel.OpenProcess(0x101001, False, pid)
-        if not handle:
-            return None
-        cls.kernel, handle = kernel, wintypes.HANDLE(handle)
-        name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
-        kernel.QueryFullProcessImageNameW(handle, 0, name, ctypes.byref(size))
-        found = cls(handle, pid)
-        # Windows reuses process numbers.
-        same = name.value and os.path.normcase(name.value) == os.path.normcase(str(exe))
-        return found if same and found.poll() is None else None
-
-    def poll(self):
-        code = wintypes.DWORD()
-        self.kernel.GetExitCodeProcess(self.handle, ctypes.byref(code))
-        return None if self.kernel.WaitForSingleObject(self.handle, 0) else code.value
-
-    def wait(self, timeout):
-        if self.kernel.WaitForSingleObject(self.handle, int(timeout * 1000)):
-            raise subprocess.TimeoutExpired(EXE, timeout)
-        return self.poll()
-
-    def kill(self):
-        self.kernel.TerminateProcess(self.handle, 1)
 
 
 class MapServer(Host):
@@ -58,6 +22,9 @@ class MapServer(Host):
 
     The engine overwrites its save in place. Only a copy of a confirmed save is
     ever loaded, so a crash while saving costs the time since the one before.
+
+    A save can be confirmed and still not load, and nobody here can choose another one. So
+    there is also a world of a day ago. It gets the characters of the newest save.
     """
     def __init__(self, folder: Path, level: str, port: int, process=None, boot=None):
         super().__init__(folder / "appdata", process, level, port)
@@ -86,6 +53,11 @@ class MapServer(Host):
         new, old = self.app / "checkpoint-new", self.app / "checkpoint"
 
         def replace():
+            aged = self.app / "checkpoint-old"
+            if self._complete(old) and (not self._complete(aged) or
+                                        time.time() - (aged / "complete").stat().st_mtime >= DAY):
+                shutil.rmtree(aged, ignore_errors=True)
+                old.rename(aged)
             shutil.rmtree(old, ignore_errors=True)
             new.rename(old)
 
@@ -118,7 +90,7 @@ class MapServer(Host):
             state = json.loads((folder / "appdata/s3-process.json").read_text("ascii"))
         except (OSError, ValueError):
             return None
-        process = RunningProcess.find(state["pid"], folder / "bin" / EXE)
+        process = processes.find(state["pid"], folder / "bin" / processes.SERVER)
         return process and cls(folder, level, port, process, state["boot"])
 
     def launch(self, start: str, extra=(), rules=b""):
@@ -137,25 +109,27 @@ class MapServer(Host):
         publish(self.app / "s3-command.txt", b"")
         publish(self.app / "s3-rules.txt", rules)
         source = self._checkpoint()
+        tries, aged = self.app / "s3-tries.txt", self.app / "checkpoint-old"
+        failed = len(tries.read_bytes()) if tries.exists() else 0
+        with tries.open("ab") as file:
+            file.write(b".")
+        older = source and failed >= TRIES and self._complete(aged)
+        if older:
+            print(self.level, "does not load, so it continues from an older world", flush=True)
         if source:
             for name in SAVE:
-                if (source / name).exists():
-                    shutil.copyfile(source / name, self.saves / name)
+                chosen = aged if older and name != SAVE[2] else source
+                if (chosen / name).exists():
+                    shutil.copyfile(chosen / name, self.saves / name)
         world = ["-s3_load", WORLD] if source else ["-s3_new", "-s3_start", start]
-        startup = subprocess.STARTUPINFO()
-        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = subprocess.SW_HIDE
-        exe = self.folder / "bin" / EXE
         # Send solver diagnostics to the coordinator's private QA output only on request.
         trace = "-s3_qa_stderr" in extra and "-s3_loopback" in extra
         # By default the engine pins itself to the fastest cores. Every map would crowd onto the same few.
-        # A group of its own: Ctrl+C in the console is for the coordinator, which saves first.
-        self.process = subprocess.Popen(
-            [str(exe), "-nointro", "-no_focus", "-silent_error_mode", "-no_cpu_affinity", "-s3_server", "-s3_online",
-             *world, *extra],
-            cwd=exe.parent, env=dict(os.environ, ALSOFT_DRIVERS="null"), startupinfo=startup,
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=None if trace else subprocess.DEVNULL,
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+        # On Windows a crash writes its stack into the engine's own log, on Linux into S3_CRASH.
+        self.process = processes.start(
+            self.folder / "bin" / processes.SERVER, ["-no_cpu_affinity", "-s3_server", "-s3_online", *world, *extra],
+            settings=dict(S3_CRASH=str(self.app / "logs/s3-crash.txt")), stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=None if trace else subprocess.DEVNULL, **processes.APART)
         (self.app / "s3-process.json").write_text(json.dumps({"pid": self.process.pid, "boot": self.boot}), "ascii")
         return bool(source)
 
@@ -164,7 +138,11 @@ class MapServer(Host):
         old = self.app / "logs-old"
         old.mkdir(exist_ok=True)
         for log in (self.app / "logs").glob("xray*.log"):
-            log.replace(old / f"{time.strftime('%Y%m%d-%H%M%S', time.localtime(log.stat().st_mtime))}.log")
+            name = time.strftime("%Y%m%d-%H%M%S", time.localtime(log.stat().st_mtime))
+            log.replace(old / (name + ".log"))
+            crash = self.app / "logs/s3-crash.txt"
+            if crash.exists() and crash.stat().st_size:
+                crash.replace(old / (name + "-crash.log"))
         for log in sorted(old.glob("*.log"))[:-keep]:
             log.unlink()
 
@@ -173,7 +151,10 @@ class MapServer(Host):
         lines = self.events()
         if any(line.startswith("error ") for line in lines):
             raise HostFailed(self, self.level + " could not load its world")
-        return "travel level " + self.level in lines and "connected 0" in lines
+        ready = "travel level " + self.level in lines and "connected 0" in lines
+        if ready:
+            (self.app / "s3-tries.txt").unlink(missing_ok=True)
+        return ready
 
     def clock_report(self):
         """The latest one that nobody has read, see WorldClock."""

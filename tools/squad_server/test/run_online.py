@@ -17,7 +17,8 @@ from run_travel import (CORDON, GARBAGE, HERE, PARTNER, TRAVELLER, Client, Lab, 
 from headless_assets import check_maps
 from travel.database import Database
 from travel.host import publish
-from travel.mapserver import RunningProcess
+from travel import processes
+import provision
 
 
 def check_client_mode(root, gpu):
@@ -90,14 +91,14 @@ class OnlineLab(Lab):
     def server(self, level):
         path = self.root / "maps" / level / "appdata/s3-process.json"
         if path.exists():
-            return RunningProcess.find(json.loads(path.read_text())["pid"], path.parents[1] / "bin/Squad3Server.exe")
+            return processes.find(json.loads(path.read_text())["pid"], path.parents[1] / "bin" / processes.SERVER)
 
     def serve(self):
         self.outputs += 1
         with (self.sync / f"world-{self.outputs}.out").open("wb") as out:
             self.service = subprocess.Popen([sys.executable, "-B", "-u", str(HERE.parent / "online.py"), "run",
                                              str(self.root)], stdout=out, stderr=subprocess.STDOUT,
-                                            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+                                            **processes.APART)
 
     def lines(self):
         path = self.root / "world.log"
@@ -125,7 +126,7 @@ class OnlineLab(Lab):
         # A shortcut gives every launch its own -s3_run. Here all of them share one.
         (self.root / role / "appdata/s3-travel-local.txt").unlink(missing_ok=True)
         old = self.clients.get(role)
-        self.clients[role] = Client(self, role, self.launch(role, "AnomalyDX11AVX.exe", flags),
+        self.clients[role] = Client(self, role, self.launch(role, processes.CLIENT, flags),
                                     old.number + 1 if old else 0)
         return self.clients[role]
 
@@ -374,6 +375,7 @@ if __name__ == "__main__":
     a = parser.parse_args()
     check_client_mode(a.root, a.gpu)
     lab = OnlineLab(a.root.resolve(strict=True))
+    provision.redeploy(lab.root, True)  # or it would check the build of another day
     if a.gpu:
         lab.client_flags = []
     try:

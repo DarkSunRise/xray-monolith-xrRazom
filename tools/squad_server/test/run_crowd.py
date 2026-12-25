@@ -7,7 +7,6 @@ clients. They stand in the camp, send their poses, shoot and place marks. With
 full games inside --players and additionally validates gameplay during HOLD.
 """
 import argparse
-import ctypes
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
@@ -16,36 +15,17 @@ import statistics
 import subprocess
 import time
 
-from run_online import OnlineLab
+from run_online import OnlineLab, processes
 from run_travel import log_for, require, wait_for
 from hybrid import Activities, HybridLab
 from load_profile import summary, timed
+from travel.processes import usage
+import provision
 
 # Faction, map, camp of new_game_start_locations.ltx.
 GROUPS = (("stalker", "l01_escape", "rookie_village"), ("dolg", "l05_bar", "makeshift_barracks"),
           ("ecolog", "l03_agroprom", "research_institute"), ("freedom", "l07_military", "military_base"))
 TICKS = re.compile(r"render world_ticks=(\d+)")
-
-
-class Memory(ctypes.Structure):
-    _fields_ = [("size", ctypes.c_ulong), ("faults", ctypes.c_ulong)] + \
-        [(name, ctypes.c_size_t) for name in ("peak_working", "working", "peak_paged", "paged", "peak_nonpaged",
-                                              "nonpaged", "pagefile", "peak_pagefile", "private")]
-
-
-def usage(pid):
-    """CPU seconds since the start, and private GiB."""
-    kernel, psapi = ctypes.WinDLL("kernel32"), ctypes.WinDLL("psapi")
-    kernel.OpenProcess.restype = ctypes.c_void_p
-    handle = ctypes.c_void_p(kernel.OpenProcess(0x1000, False, pid))
-    require(handle.value, "process ended")
-    try:
-        times, memory = [ctypes.c_ulonglong() for _ in range(4)], Memory(ctypes.sizeof(Memory))
-        kernel.GetProcessTimes(handle, *map(ctypes.byref, times))
-        psapi.GetProcessMemoryInfo(handle, ctypes.byref(memory), memory.size)
-        return (times[2].value + times[3].value) / 1e7, memory.private / 2**30
-    finally:
-        kernel.CloseHandle(handle)
 
 
 def camp(game, name):
@@ -154,8 +134,8 @@ def crowd(lab, players, seconds, maps, walk, hybrid=False):
         if walk:
             flags += ["--walk", lab.root / "maps" / level / "appdata/s3-places.txt"]
         with (lab.sync / f"crowd-{level}.log").open("wb") as out:
-            process = subprocess.Popen([str(first / "bin/S3Load.exe"), *map(str, flags)], cwd=first / "bin", stdout=out,
-                                       stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+            process = subprocess.Popen([str(first / "bin" / processes.LOAD), *map(str, flags)], cwd=first / "bin", stdout=out,
+                                       stderr=subprocess.STDOUT, **processes.HIDDEN)
         lab.processes.append(process)
         bots.append((level, count, lab.sync / f"crowd-{level}.log", process))
 
@@ -242,9 +222,10 @@ if __name__ == "__main__":
     if a.hybrid and ("l05_bar" not in {one["level"] for one in config["maps"]} or
                      config["maps"][0]["level"] != "l01_escape"):
         parser.error("hybrid needs Cordon as entry and Bar")
-    if not (root / "maps" / config["maps"][0]["level"] / "bin/S3Load.exe").is_file():
+    if not (root / "maps" / config["maps"][0]["level"] / "bin" / processes.LOAD).is_file():
         parser.error("build the QA load driver first")
     lab = (HybridLab if a.hybrid else OnlineLab)(root)
+    provision.redeploy(root, True)  # or it would measure the build of another day
     try:
         lab.prepare(a.new)
         if a.net:

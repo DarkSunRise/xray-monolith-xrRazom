@@ -759,6 +759,11 @@ void CConsole::ExecuteCommand(LPCSTR cmd_str, bool record_cmd)
 	}
 	else
 	{
+#ifdef S3_NATIVE
+		// xrRazom: there is no renderer in this build, and scripts set its rain on the visor in every frame.
+		static xr_set<xr_string> told;
+		if (told.emplace(first).second)
+#endif
 		Msg("! Unknown command: %s", first);
 	}
 

@@ -4,8 +4,8 @@
 
 Syntax, a local function used above its definition (Lua then asks for a global of that
 name and gets nil), and names that no script of the game knows. Without names also whether
-a layer of the server names a script of a layer above it, see "Layers" in ARCHITECTURE.md. Needs build/dscombat-check.exe,
-a LuaJIT of the version in the game, in the folder above this repository.
+a layer of the server names a script of a layer above it, see "Layers" in ARCHITECTURE.md. Needs a LuaJIT of
+the version in the game in the folder above this repository: build/dscombat-check.exe, on Linux lab.py build makes it.
 """
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -16,7 +16,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-LUA = REPO.parent / "build/dscombat-check.exe"
+LUA = REPO.parent / ("build/dscombat-check.exe" if os.name == "nt" else "build/native-linux/portable/s3_lua")
 # Where the scripts of a game lie. Names in the adapter of one that is not on this computer go unchecked.
 GAME = {"gamma": REPO.parent / "GAMMA-MT/Game/gamedata/scripts",
         "raid": REPO.parent / "build/grim-raid/game-flat/gamedata/scripts"}

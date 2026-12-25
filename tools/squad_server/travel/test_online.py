@@ -1,5 +1,6 @@
 """Decisions of an online world against fake maps and a fake database."""
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -8,7 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import online as program
-from travel import online as module
+from travel import mapserver, online as module
 from travel.database import DatabaseLost
 from travel.host import Departure, HostFailed, Login
 from travel.mapserver import SAVE, MapServer
@@ -522,6 +523,31 @@ class SaveTests(unittest.TestCase):
         self.write(3)
         self.server.commit()
         self.assertEqual(self.cash(), 3)
+
+    def test_world_that_does_not_load_goes_back_a_day(self):
+        def worlds():
+            return [(self.server.saves / name).read_bytes() for name in SAVE]
+        aged = self.server.app / "checkpoint-old/complete"
+        for cash in (1, 2, 3):
+            self.write(cash)
+            self.server.commit()
+        made = aged.stat().st_mtime
+        os.utime(self.server.app / "checkpoint/complete", (made + 5, made + 5))
+        old = [roster(record(cash=1))] * 2 + [roster(record(cash=3))]
+        (self.server.app / "logs").mkdir()
+        with mock.patch.object(mapserver.processes, "start", return_value=mock.Mock(pid=1)):
+            for expected in ([roster(record(cash=3))] * 3, [roster(record(cash=3))] * 3, old):
+                self.server.process = None
+                self.server.launch("start")
+                self.assertEqual(worlds(), expected)
+            with mock.patch.object(self.server, "events", return_value=["travel level " + CORDON, "connected 0"]):
+                self.assertTrue(self.server.started())
+            self.server.process = None
+            self.server.launch("start")
+            self.assertEqual(worlds(), [roster(record(cash=3))] * 3)
+        os.utime(aged, (made - 2 * 24 * 3600,) * 2)
+        self.server.commit()
+        self.assertEqual(aged.stat().st_mtime, made + 5)
 
 
 if __name__ == "__main__":

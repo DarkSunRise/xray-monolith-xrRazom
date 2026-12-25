@@ -69,6 +69,19 @@ LD_LIBRARY_PATH=/work/portable ldd /work/portable/s3_sim
 
 `core_native` initializes xrCore in a temporary directory, tests mapped archive offsets, mixed-case paths, CP1251 conversion, threading and log shutdown. `shared_blocks` exercises concurrent cleanup. `simulation_native` runs a real collision query through Lua and luabind and advances an ODE body. `save_bytecode` checks a small function dumped by Windows LuaJIT. The game builds the bundled LuaJIT in the build tree. Distribution LuaJIT may use a different bytecode format for functions persisted in GAMMA saves.
 
+## The whole world
+
+[lab.py](../test/linux/lab.py) does the above in volumes of Docker and then runs the ordinary coordinator with PostgreSQL and full clients, as [on Windows](../ONLINE.md#checks). A repeated `build` compiles only what changed.
+
+```powershell
+python -B tools/squad_server/test/linux/lab.py build
+python -B tools/squad_server/test/linux/lab.py install E:/path/to/packed-donor
+python -B tools/squad_server/test/linux/lab.py checks
+python -B tools/squad_server/test/linux/lab.py online
+```
+
+`s3_lua` is the bundled LuaJIT as a program, for [lua_check.py](../lua_check.py).
+
 ## Offline game tests
 
 The runtime image contains system libraries, Python and PostgreSQL. Build it by passing the Dockerfile alone on stdin. The native executable, GNS and existing game content are staged separately for each run. The two Linux roles share [the same protocol tag](build-tag.txt) with the Windows build. The handshake rejects mismatched tags.

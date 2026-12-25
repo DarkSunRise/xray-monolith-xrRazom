@@ -1,23 +1,8 @@
 """Choosing a free map to retire. The coordinator alone decides whether it is safe."""
-import ctypes
 import re
-import sys
 
 from .common import require
-
-
-def available_mib():
-    if sys.platform != "win32":
-        return None
-
-    class Memory(ctypes.Structure):
-        _fields_ = [("length", ctypes.c_uint32), ("load", ctypes.c_uint32),
-                    ("total", ctypes.c_uint64), ("available", ctypes.c_uint64),
-                    ("rest", ctypes.c_uint64 * 5)]
-
-    report = Memory(ctypes.sizeof(Memory))
-    if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(report)):
-        return report.available // (1024 * 1024)
+from .processes import available_mib
 
 
 class Capacity:

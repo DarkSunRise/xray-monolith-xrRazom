@@ -13,10 +13,15 @@ target_compile_features(xr_build INTERFACE cxx_std_20)
 target_compile_definitions(xr_build INTERFACE PURE_ALLOC NDEBUG M_VISUAL _M_AMD64 XRAY_STATIC_BUILD S3_NATIVE)
 target_compile_options(xr_build INTERFACE
     -fms-extensions -ferror-limit=95 -fdelayed-template-parsing -fdeclspec -fno-operator-names -mavx
+    # The engine asks whether `this` and references are null, reads one type as another and lets numbers overflow.
+    # MSVC does what is written there. Clang takes such things for impossible and drops the questions.
+    -fno-delete-null-pointer-checks -fno-strict-aliasing -fwrapv
     -ffunction-sections -fdata-sections -ivfsoverlay "${overlay}"
     -Wno-ignored-attributes -Wno-unknown-pragmas -Wno-pragma-pack -Wno-invalid-source-encoding
     -Wno-microsoft -Wno-deprecated-declarations -Wno-format-security -Wno-parentheses
-    -Wno-inconsistent-missing-override -Wno-unused-value -Wno-invalid-constexpr)
+    -Wno-inconsistent-missing-override -Wno-unused-value -Wno-invalid-constexpr
+    # An enum with u32(-1) in it is signed for MSVC and unsigned for Clang.
+    -Wtautological-unsigned-enum-zero-compare)
 target_include_directories(xr_build INTERFACE "${CMAKE_CURRENT_LIST_DIR}/include" "${engine}" "${engine}/3rd party" "${PROJECT_SOURCE_DIR}/sdk/include")
 target_link_libraries(xr_build INTERFACE TBB::tbb Threads::Threads)
 target_link_options(xr_build INTERFACE -Wl,--gc-sections)
@@ -191,6 +196,8 @@ target_precompile_headers(xrModels PRIVATE "${simulation}/models/stdafx.h")
 target_link_libraries(xrModels PUBLIC xrCore xrCDB xrParticles luabind xrPhysics s3_gns)
 
 add_executable(s3_sim "${simulation}/main.cpp" "${simulation}/lua_files.cpp")
+# An installation has the network library next to the game.
+set_target_properties(s3_sim PROPERTIES BUILD_RPATH "$ORIGIN")
 target_include_directories(s3_sim PRIVATE "${engine}/xrEngine" "${engine}/xrServerEntities" "${engine}/xrGame")
 target_link_libraries(s3_sim PRIVATE
     "$<LINK_GROUP:RESCAN,xrEngine,xrCPU_Pipe,lua_extensions,xrSound,xrModels,xrGame,xrNetServer,xrRazom,xrPhysics,xrParticles,xrCore,xrXMLParser,xrCDB,luabind,s3_ode>")

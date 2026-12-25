@@ -15,9 +15,9 @@ import statistics
 import time
 
 from load_profile import Samples, client as read_client
-from run_crowd import Memory
 from run_online import BARRACKS, CORDON, OnlineLab
 from run_travel import log_for, require, same_character, wait_for
+from travel.processes import Memory
 from walk import protect
 from load.headless_results import (cform_reports, face_report, module_counts, motion_report, unload_reports,
                                    verify_backend, verify_log)

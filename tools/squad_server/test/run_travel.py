@@ -17,6 +17,7 @@ from postgres_lab import PostgresLab
 from travel.common import require, wait_for
 from travel.coordinator import Coordinator, Crossing, Traveller
 from travel.host import Host, publish
+from travel import processes
 from travel.roster import compare, gear_mappings, parse_roster
 from travel.store import CharacterStore, DestinationFull
 
@@ -67,17 +68,10 @@ class Lab:
                     f"xrr_max_players {CAPACITY}".encode() in settings, "QA port or capacity mismatch")
 
     def launch(self, role, exe, flags, visible=False):
-        folder = self.root / role / "bin"
-        startup = subprocess.STARTUPINFO()
-        if not visible:
-            startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            startup.wShowWindow = subprocess.SW_HIDE
         capture = "-s3_qa_stderr" in flags
         with ((self.sync / f"{role}-stderr.log").open("xb") if capture else nullcontext()) as errors:
-            process = subprocess.Popen([str(folder / exe), "-nointro", "-no_focus", "-silent_error_mode", *flags],
-                                       cwd=folder, env=None if visible else dict(os.environ, ALSOFT_DRIVERS="null",
-                                                                                  ALSOFT_CONF=str(HERE / "alsoft.ini")),
-                                       startupinfo=startup, stderr=errors)
+            process = processes.start(self.root / role / "bin" / exe, flags, visible, stderr=errors,
+                                      settings=dict(ALSOFT_CONF=str(HERE / "alsoft.ini")))
         self.processes.append(process)
         print("Started", role, "PID", process.pid)
         return process
@@ -99,7 +93,7 @@ class Lab:
             if role == "garbage":
                 flags += ["-s3_start", "train_hangar"]
         publish(app / "s3-command.txt", b"")
-        self.hosts[role] = Host(app, self.launch(role, "Squad3Server.exe", flags), LEVELS[role], self.port_of(role))
+        self.hosts[role] = Host(app, self.launch(role, processes.SERVER, flags), LEVELS[role], self.port_of(role))
         return self.hosts[role]
 
     def client(self, role, server):
@@ -110,7 +104,7 @@ class Lab:
         if self.ingame:
             flags += ["-s3_ingame", "-xrr_repl", str(self.sync)]
         old = self.clients.get(role)
-        self.clients[role] = Client(self, role, self.launch(role, "AnomalyDX11AVX.exe", flags),
+        self.clients[role] = Client(self, role, self.launch(role, processes.CLIENT, flags),
                                     old.number + 1 if old else 0)
         return self.clients[role]
 
@@ -636,7 +630,7 @@ def play(lab, database):
     """Interactive travel in both directions. No test script, movement, or scripted kit."""
     coordinator, cordon, garbage = start(lab, database)
     cordon.gate("seed", TRAVELLER, 0)
-    client = lab.launch("peer1", "AnomalyDX11AVX.exe",
+    client = lab.launch("peer1", processes.CLIENT,
                         ["-s3_ingame", "-s3_run", lab.run, "-s3_source", str(cordon.port)], visible=True)
     print("Choose a character, then use the exits between Cordon and Garbage. Quit the client to stop both worlds.")
 
@@ -670,7 +664,7 @@ def main():
     mode.add_argument("--outage", action="store_true", help="a map with a squad and its task crashes and restarts")
     mode.add_argument("--play", action="store_true", help="one visible, manually controlled client")
     args = parser.parse_args()
-    with PostgresLab("desktop-linux").running() as database:
+    with PostgresLab(processes.DOCKER_CONTEXT).running() as database:
         lab = Lab(args.root.resolve(strict=True), args.port, args.ingame or args.squad or args.outage, args.play)
         try:
             if args.play:

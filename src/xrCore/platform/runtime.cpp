@@ -2,7 +2,9 @@
 #include <execinfo.h>
 #include <fstream>
 #include <sys/sysinfo.h>
+#include <fcntl.h>
 #include <signal.h>
+#include <atomic>
 #include <exception>
 
 const char* GetCommandLine()
@@ -34,12 +36,32 @@ void update_clipboard(LPCSTR) {}
 }
 
 xrDebug Debug;
+// S3_CRASH names a file of its own: physics and libraries write to stderr all the time.
+static int crash_file = STDERR_FILENO;
 void LogStackTrace(LPCSTR header)
 {
-    if (header) dprintf(STDERR_FILENO, "%s\n", header);
+    if (header) dprintf(crash_file, "%s\n", header);
     void* frames[64];
     int count = backtrace(frames, 64);
-    backtrace_symbols_fd(frames, count, STDERR_FILENO);
+    backtrace_symbols_fd(frames, count, crash_file);
+}
+
+namespace
+{
+std::atomic_flag reported = ATOMIC_FLAG_INIT;
+// The first reason is the real one. abort() after a fatal error must not add another stack.
+void report_crash(LPCSTR reason)
+{
+    if (!reported.test_and_set()) LogStackTrace(reason);
+}
+// Only calls that are allowed in a signal handler, and the coordinator keeps what they write.
+void on_crash(int signal)
+{
+    report_crash(signal == SIGSEGV ? "FATAL ERROR: SIGSEGV" : signal == SIGFPE ? "FATAL ERROR: SIGFPE" :
+        signal == SIGILL ? "FATAL ERROR: SIGILL" : signal == SIGBUS ? "FATAL ERROR: SIGBUS" : "FATAL ERROR: SIGABRT");
+    // SA_RESETHAND: the second time ends the process the usual way, with the right code and a core if wanted.
+    raise(signal);
+}
 }
 
 void xrDebug::gather_info(const char* expression, const char* description, const char* argument0,
@@ -54,14 +76,15 @@ void xrDebug::backend(const char* expression, const char* description, const cha
 {
     char message[4096];
     gather_info(expression, description, argument0, argument1, file, line, function, message, sizeof(message));
-    LogStackTrace(message);
-    std::fflush(stderr);
+    report_crash(message);
+    Msg("! FATAL ERROR\n%s", message);
+    xrLogger::FlushLog();
     if (handler) handler();
     std::abort();
 }
 void xrDebug::do_exit(const std::string& message)
 {
-    std::fprintf(stderr, "%s\n", message.c_str());
+    dprintf(crash_file, "%s\n", message.c_str());
     std::_Exit(EXIT_FAILURE);
 }
 LPCSTR xrDebug::error2string(long code) { return std::strerror(int(code)); }
@@ -73,10 +96,10 @@ void report_termination()
     if (auto active = std::current_exception())
     {
         try { std::rethrow_exception(active); }
-        catch (const std::exception& e) { std::fprintf(stderr, "%s\n", e.what()); }
-        catch (...) { std::fprintf(stderr, "Unhandled exception\n"); }
+        catch (const std::exception& e) { dprintf(crash_file, "%s\n", e.what()); }
+        catch (...) { dprintf(crash_file, "Unhandled exception\n"); }
     }
-    LogStackTrace("terminate");
+    report_crash("terminate");
     std::abort();
 }
 std::terminate_handler old_terminate = nullptr;
@@ -84,7 +107,21 @@ std::terminate_handler old_terminate = nullptr;
 
 void xrDebug::_initialize(const bool&)
 {
-    if (!old_terminate) old_terminate = std::set_terminate(report_termination);
+    if (old_terminate) return;
+    old_terminate = std::set_terminate(report_termination);
+    if (const char* path = std::getenv("S3_CRASH"))
+        if (const int file = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644); file >= 0) crash_file = file;
+    void* frame;
+    backtrace(&frame, 1);  // the first call loads a library, which a handler may not do
+    static char stack[64 * 1024];  // an overflown stack has no room for the handler
+    stack_t other{};
+    other.ss_sp = stack;
+    other.ss_size = sizeof(stack);
+    sigaltstack(&other, nullptr);
+    struct sigaction crash{};
+    crash.sa_handler = on_crash;
+    crash.sa_flags = SA_RESETHAND | SA_ONSTACK;
+    for (int signal : {SIGSEGV, SIGFPE, SIGILL, SIGBUS, SIGABRT}) sigaction(signal, &crash, nullptr);
 }
 void xrDebug::_destroy()
 {

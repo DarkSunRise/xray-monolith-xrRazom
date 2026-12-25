@@ -12,12 +12,12 @@ import time
 from uuid import uuid4
 
 from .common import require, wait_for
+from .processes import DOCKER_CONTEXT, HIDDEN
 from .store import SCHEMAS
 
 IMAGE = "postgres:17-alpine"
 PSQL = ["psql", "-XqAt", "-U", "postgres", "-d", "postgres"]
 LOCK = 0x5333  # one coordinator per database
-HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 class DatabaseLost(Exception):
@@ -25,13 +25,13 @@ class DatabaseLost(Exception):
 
 
 class Database:
-    def __init__(self, name, context="desktop-linux"):
+    def __init__(self, name, context=DOCKER_CONTEXT):
         self.cli, self.name, self.session = ["docker", "--context", context], name, None
 
     def docker(self, *args, timeout=60, stdout=subprocess.PIPE):
         try:
             result = subprocess.run(self.cli + list(args), stdin=subprocess.DEVNULL, stdout=stdout,
-                                    stderr=subprocess.PIPE, timeout=timeout, check=False, creationflags=HIDDEN)
+                                    stderr=subprocess.PIPE, timeout=timeout, check=False, **HIDDEN)
         except subprocess.TimeoutExpired:
             raise DatabaseLost("docker does not answer") from None
         if result.returncode:
@@ -58,7 +58,7 @@ class Database:
         wait_for(ready, "PostgreSQL", 90)
         self.session = subprocess.Popen(self.cli + ["exec", "-i", "-u", "postgres", self.name] + PSQL,
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                        creationflags=HIDDEN)
+                                        **HIDDEN)
         self._answers = queue.Queue()
         threading.Thread(target=self._pump, args=(self.session, self._answers), daemon=True).start()
         # A coordinator that was just killed can hold the lock until its session ends.

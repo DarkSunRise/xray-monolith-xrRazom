@@ -1,0 +1,8 @@
+# A computer with Linux for a whole QA world: online.py, the maps, full clients and checks.py run in it as they
+# do on a rented server. PostgreSQL has its own container, so this one gets the Docker client and nothing else.
+ARG BASE=squad3-qa-native:local
+FROM docker:cli AS cli
+FROM ${BASE}
+USER root
+COPY --from=cli /usr/local/bin/docker /usr/local/bin/docker
+WORKDIR /squad3/ds

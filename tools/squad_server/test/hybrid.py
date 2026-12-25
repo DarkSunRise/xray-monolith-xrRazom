@@ -5,6 +5,7 @@ import time
 
 from market import avatar, trade
 from run_online import BARRACKS, CORDON, HERE, OnlineLab
+from travel.processes import CLIENT
 from run_travel import require, same_character, wait_for
 from walk import Walk, protect
 
@@ -13,7 +14,7 @@ class HybridLab(OnlineLab):
     jobs = None
 
     def __init__(self, root):
-        require(all((root / f"peer{i}/bin/AnomalyDX11AVX.exe").is_file() for i in range(1, 5)),
+        require(all((root / f"peer{i}/bin/{CLIENT}").is_file() for i in range(1, 5)),
                 "provision the QA world with --clients 4")
         self.console = Lock()  # one request and answer file per map
         self.round_trips = 0

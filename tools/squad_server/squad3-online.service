@@ -1,0 +1,22 @@
+# An online world as a service of Linux. Copy it to /etc/systemd/system, set the user and both paths, then:
+#   systemctl daemon-reload && systemctl enable --now squad3-online
+# Read what it says with: journalctl -u squad3-online -f
+[Unit]
+Description=Squad3 online world
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+User=squad3
+ExecStart=/usr/bin/python3 -B -u /srv/squad3/ds/tools/squad_server/online.py run /srv/squad3/world
+# The coordinator saves every map and stops it. The maps outlive a coordinator that crashed, and the next one
+# finds them, so systemd must not end them together.
+KillMode=process
+TimeoutStopSec=300
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
