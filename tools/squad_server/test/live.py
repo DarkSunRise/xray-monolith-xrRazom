@@ -162,7 +162,7 @@ def start(root, gpu, plan):
         lab.client_flags = []
     lab.client_flags += ["-s3_idle", "100000", "-s3_profile"]
     try:
-        lab.start_with("-s3_profile")
+        lab.start_with("-s3_profile", "-full_dumps")  # a crash of a map leaves all its memory
         lab.prepare(False)
         provision.redeploy(root, True)
         lab.open()
