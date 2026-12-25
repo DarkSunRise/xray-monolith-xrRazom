@@ -38,7 +38,7 @@ enum : u8
 #ifndef XRR_BUILD_TAG
 #define XRR_BUILD_TAG ""
 #endif
-static constexpr pcstr XRR_MOD_VERSION = "1.5" XRR_BUILD_TAG;
+static constexpr pcstr XRR_MOD_VERSION = "1.6" XRR_BUILD_TAG;
 
 pcstr xrr_mod_version()
 {

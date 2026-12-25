@@ -8,6 +8,7 @@ A new release adds its rows here.
 
 | Doc | Status | What it is |
 |---|---|---|
+| [v1.6/release_notes_v1.6.md](v1.6/release_notes_v1.6.md) | in-progress | Release notes for v1.6 |
 | [v1.5/release_notes_v1.5.md](v1.5/release_notes_v1.5.md) | in-progress | Release notes for v1.5 |
 | [v1.5/release_notes_v1.5.html](v1.5/release_notes_v1.5.html) | in-progress | ModDB article version of the v1.5 notes |
 | [v1.4/release_notes_v1.4.md](v1.4/release_notes_v1.4.md) | reference | Release notes for v1.4 |
