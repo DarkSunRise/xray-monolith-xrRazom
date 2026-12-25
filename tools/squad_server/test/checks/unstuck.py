@@ -41,7 +41,18 @@ first.lua(CHAT.format("/unstuck"))
 time.sleep(25)
 require(away(where(first), start) < 3, "/unstuck works again and again")
 
-# Somebody waits at the camp to which a death leads.
+# Somebody waits at the camp to which a death leads. Cordon has one more for a loner, and a herd that has come there
+# would leave no safe camp on the map.
+lab.lua("""do
+    local other = SIMBOARD.smarts_by_names.esc_smart_terrain_5_7.position
+    local herds = {}
+    for id in pairs(SIMBOARD.squads) do
+        local squad = alife_object(id)
+        if squad and is_squad_monster[squad.player_id] and squad.position:distance_to(other) < 150 and
+           simulation_objects.is_on_the_same_level(alife():actor(), squad) then herds[#herds + 1] = squad end
+    end
+    for _, squad in ipairs(herds) do SIMBOARD:remove_squad(squad) end
+end""")
 lab.lua("""do
     local place = vector():set(%f, %f, %f)
     local one = alife():create('sim_default_bandit_2', place, level.vertex_id(place), db.actor:game_vertex_id())
