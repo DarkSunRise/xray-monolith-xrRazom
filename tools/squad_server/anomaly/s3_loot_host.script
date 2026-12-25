@@ -103,15 +103,23 @@ end
 
 -- Stashes. A box holds a share for each squad that has learned of it. Two squads meet in one box when
 -- a task chooses a box that somebody else has not emptied yet. A share is
---   { at, who, things, task }
--- since when, for which players, what is in it as treasure_manager writes it, and nil once they have
--- opened it, and the task that has put it there. The game looks into treasure_manager.caches: false,
--- the box is free, a text, something waits in it, or true, it has been opened and not emptied yet.
+--   { at, who, things, items, touched, found, task, owner, need }
+-- since when and for which players. It is in one of three states:
+--   it waits      things is a text as treasure_manager writes it, and the box is empty
+--   it is open    items is id -> { which of the things, its section }, and nobody has taken any
+--   it is touched since then. What its owners leave behind is for everybody, as in the game
+-- A task has an owner, and the thing that it needs. That one is never for others while they have the task.
+--
+-- The game looks into treasure_manager.caches: false, the box is free, a text, something waits in it,
+-- or true, it has been opened and not emptied yet.
 local MARKS = { "treasure", "treasure_searched", "treasure_unique" }
 local MINUTE = 60 * 1000
+local SECOND = 1000
+local MOVING = 5     -- s until everything has moved that a player takes at once
 local opener         -- who opens a box right now
 local filling        -- the task that fills one right now
-local next_clearing = 0
+local watched = {}   -- boxes with a touched share
+local next_clearing, next_watch = 0, 0
 
 local function boxes()
     local data = alife_storage_manager.get_state()
@@ -142,36 +150,53 @@ local function player_with(body)
     return s3_player_host.NOBODY
 end
 
--- Does somebody still have the task that needs this share? They may be offline.
-local function is_needed(share)
-    for player in pairs(share.task and share.who or {}) do
-        if s3_journal_host.tasks_of(s3_player_host.squad_of(player))[share.task] then return true end
-    end
-    return false
+-- The squad that still has the task of this share. Its players may be offline.
+local function in_need(share)
+    local owner = share.task and (share.owner or next(share.who))
+    local squad = owner and s3_player_host.squad_of(owner)
+    return squad and s3_journal_host.tasks_of(squad)[share.task] and squad
 end
 
 local function may_open(share, player)
+    local squad = in_need(share)
+    if squad then return s3_player_host.squad_of(player) == squad end
     if next(share.who) == nil or share.who[player] then return true end
     for _, mate in ipairs(s3_squad_host.mates(player)) do
         if share.who[mate] then return true end
     end
-    return os.time() - share.at >= SHARED_AFTER and not is_needed(share)
+    return os.time() - share.at >= SHARED_AFTER
 end
 
-local function has(box, opened)
-    for _, share in ipairs(boxes()[box] or {}) do
-        if (share.things == nil) == opened then return true end
+local function is_inside(box, id, section)
+    local one = alife_object(id)
+    return one ~= nil and one.parent_id == box and one:section_name() == section
+end
+
+local function needs(box, share)
+    for id, item in pairs(share.need and share.items or {}) do
+        if item[2] == share.need and is_inside(box, id, item[2]) then return in_need(share) ~= nil end
     end
     return false
 end
 
--- Tells the game what is in the box.
+local function is_old(share)
+    return GONE_AFTER and os.time() - share.at >= GONE_AFTER
+end
+
+-- Tells the game what is in the box. Somebody who has a task and does not come does not keep it for ever:
+-- another stash may join theirs.
 local function settle(box)
     local caches = treasure_manager.caches
     if caches[box] == nil then return end  -- not a box of the game
-    local waiting = {}
-    for _, share in ipairs(boxes()[box] or {}) do waiting[#waiting + 1] = share.things end
-    caches[box] = #waiting > 0 and table.concat(waiting, ",") or has(box, true)
+    local waiting, open = {}, false
+    for _, share in ipairs(boxes()[box] or {}) do
+        if not share.things then
+            open = true
+        elseif not is_old(share) then
+            waiting[#waiting + 1] = share.things
+        end
+    end
+    caches[box] = #waiting > 0 and table.concat(waiting, ",") or open
 end
 
 -- These shares are over, and with them the marks of their players.
@@ -195,17 +220,60 @@ local function drop(box, is_over)
     end
 end
 
--- What nobody has come for makes room for the next stash.
-function clear_old()
-    if not GONE_AFTER then return end
-    local now, old = os.time(), {}
-    local function is_over(share) return now - share.at >= GONE_AFTER and not is_needed(share) end
-    for box, shares in pairs(boxes()) do
-        for _, share in ipairs(shares) do
-            if is_over(share) then old[box] = true end
+-- Whoever has left the squad has no part in its task any more.
+local function part(box, share)
+    local squad = in_need(share)
+    for player in pairs(squad and share.who or {}) do
+        if s3_player_host.squad_of(player) ~= squad then
+            share.who[player] = nil
+            local other = false
+            for _, one in ipairs(boxes()[box]) do other = other or one.who[player] end
+            if not other then XrrSquad():KnowSpots(player, box, false) end
         end
     end
-    for box in pairs(old) do drop(box, is_over) end
+end
+
+-- What nobody has come for makes room for the next stash.
+function clear_old()
+    local all = {}
+    for box in pairs(boxes()) do all[#all + 1] = box end
+    for _, box in ipairs(all) do
+        for _, share in ipairs(boxes()[box]) do
+            part(box, share)
+            if share.touched then watched[box] = true end
+        end
+        drop(box, function(share) return is_old(share) and not in_need(share) end)
+    end
+end
+
+-- A touched share is over, unless the thing of the task is still there.
+local function finish(box)
+    drop(box, function(share)
+        return share.touched and os.time() - share.touched >= MOVING and not needs(box, share)
+    end)
+    watched[box] = nil
+    for _, share in ipairs(boxes()[box] or {}) do
+        if share.touched then watched[box] = true end
+    end
+end
+
+-- Puts back what is not for this player: a share that its owners have only looked at, and the thing of a task.
+-- They get it again when they open the box.
+local function put_back(box, player)
+    for _, share in ipairs(boxes()[box] or {}) do
+        if share.items and not may_open(share, player) then
+            local things, counted = {}, {}
+            for id, item in pairs(share.items) do
+                local which, section = item[1], item[2]
+                if (not share.touched or section == share.need) and is_inside(box, id, section) then
+                    if not counted[which] then things[#things + 1] = section end
+                    counted[which] = true
+                    alife_release(alife_object(id))
+                end
+            end
+            if #things > 0 then share.things, share.items, share.touched = table.concat(things, ","), nil, nil end
+        end
+    end
 end
 
 local function stashes()
@@ -237,7 +305,9 @@ local function stashes()
                 if shared and no_spot ~= true then XrrSquad():KnowSpots(player, box, true) end
             end
             local shares = boxes()[box] or {}
-            shares[#shares + 1] = { at = os.time(), who = who, things = manager.caches[box], task = filling }
+            shares[#shares + 1] = { at = os.time(), who = who, things = manager.caches[box], task = filling,
+                                    owner = filling and s3_journal_host.owner_of(filling),
+                                    need = filling and bonus and bonus[1] }
             boxes()[box] = shares
         end
         settle(box)
@@ -245,43 +315,103 @@ local function stashes()
     end
 
     local take_out = manager.try_spawn_treasure
-    function manager.try_spawn_treasure(box)
-        local id, things = box:id(), {}
-        for _, share in ipairs(type(manager.caches[id]) == "string" and boxes()[id] or {}) do
-            if share.things and (not opener or may_open(share, opener)) then
-                things[#things + 1] = share.things
-                share.things = nil
+    -- -> the things that the game has put into the box for this share
+    local function spawn_share(box, share)
+        local items, which = {}, 0
+        local create, create_item = _G.alife_create, _G.alife_create_item
+        local function note(section, made)
+            which = which + 1
+            for _, one in ipairs(type(made) == "table" and made or { made }) do
+                items[one.id] = { which, one:section_name() }
+            end
+            return made
+        end
+        local depth = 0
+        local function noting(fn)
+            return function(section, ...)
+                depth = depth + 1
+                local ok, made = pcall(fn, section, ...)
+                depth = depth - 1
+                if not ok then error(made, 0) end
+                return depth == 0 and note(section, made) or made
             end
         end
-        if #things == 0 then return end
-        manager.caches[id] = table.concat(things, ",")
+        manager.caches[box:id()] = share.things
+        _G.alife_create, _G.alife_create_item = noting(create), noting(create_item)
         local ok, problem = pcall(take_out, box)
-        settle(id)
+        _G.alife_create, _G.alife_create_item = create, create_item
+        share.things, share.items = nil, items
         if not ok then error(problem, 0) end
+    end
+
+    function manager.try_spawn_treasure(box)
+        local id = box:id()
+        for _, share in ipairs(boxes()[id] or {}) do
+            if share.things and (not opener or may_open(share, opener)) then
+                local ok, problem = pcall(spawn_share, box, share)
+                if not ok then
+                    settle(id)
+                    error(problem, 0)
+                end
+            end
+        end
+        settle(id)
     end
 
     local open = _G.xrr_host_dispatch_box_open
     _G.xrr_host_dispatch_box_open = function(box, body)
         opener = player_with(body)
+        put_back(box, opener)
+        for _, share in ipairs(boxes()[box] or {}) do
+            -- The co-op only asks for the contents of a box with a text.
+            if share.things then manager.caches[box] = share.things end
+        end
         local ok, problem = pcall(open, box, body)
         opener = nil
+        settle(box)
         if not ok then error(problem, 0) end
     end
 
-    -- The engine asks both: does whoever takes something out of it empty a stash, and does it keep its marks.
-    local is_treasure = _G.xrr_is_treasure_box
-    _G.xrr_is_treasure_box = function(box) return has(box, true) or is_treasure(box) end
-    _G.s3_stash_waits = function(box) return has(box, false) end
+    -- The engine asks whether a player may not have a thing out of a box, or do something to it there. Both
+    -- may look into the box at the same time.
+    _G.s3_box_refuses = function(box, item, player)
+        for _, share in ipairs(boxes()[box] or {}) do
+            local one = share.items and share.items[item]
+            if one then
+                if not may_open(share, player) then
+                    return not share.touched or one[2] == share.need and in_need(share) ~= nil
+                end
+                share.touched = os.time()
+                watched[box] = true
+            end
+        end
+        return false
+    end
+
+    -- It asks both: does whoever takes something out of the box find a stash, and does it keep its marks.
+    _G.xrr_is_treasure_box = function(box)
+        for _, share in ipairs(boxes()[box] or {}) do
+            if not share.things and not share.found then return true end
+        end
+        return false
+    end
+    _G.s3_stash_waits = function(box) return boxes()[box] ~= nil end
 
     -- The co-op never uses a box twice. GAMMA does, and a world that goes on for months has to.
     local clean = _G.xrr_on_stash_cleaned
     _G.xrr_on_stash_cleaned = function(box, player)
-        local before = manager.caches[box]
-        if before ~= nil then manager.caches[box] = has(box, true) end  -- counts as a stash that was found
+        local is_box, first = manager.caches[box] ~= nil, false
+        for _, share in ipairs(boxes()[box] or {}) do
+            if not share.things and may_open(share, player) then
+                first = first or not share.found
+                share.found, share.touched = true, 0
+            end
+        end
+        if is_box then manager.caches[box] = first end  -- counts as a stash that was found
         local section = clean(box, player)
-        if before ~= nil then
+        if is_box then
             manager.caches[box] = false
-            drop(box, function(share) return share.things == nil end)
+            finish(box)
         end
         return section
     end
@@ -302,9 +432,16 @@ local function stashes()
 
     RegisterScriptCallback("actor_on_update", function()
         local now = time_global()
-        if now < next_clearing then return end
-        next_clearing = now + MINUTE
-        clear_old()
+        if now >= next_clearing then
+            next_clearing = now + MINUTE
+            clear_old()
+        end
+        if now >= next_watch and next(watched) then
+            next_watch = now + SECOND
+            local all = {}
+            for box in pairs(watched) do all[#all + 1] = box end
+            for _, box in ipairs(all) do finish(box) end
+        end
     end)
 end
 

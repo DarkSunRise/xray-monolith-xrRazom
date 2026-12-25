@@ -28,6 +28,7 @@
 #include "entity_alive.h"
 #include "../player/xrr_player_manager.h"
 #include "xrr_rpc_npc_trade.h"
+#include "../server/xrr_server_hooks.h"
 
 // Container sync handlers
 
@@ -103,6 +104,17 @@ static void handle_container_open(XrrUp& up)
                                    /*poll=*/is_treasure || pending_new > 0, pending_new);
 }
 
+// Dedicated server: a stash holds things of several squads.
+static bool belongs_to_others(XrrIntentContKind kind, u32 cont_id, u16 item_id, u64 sender)
+{
+    luabind::functor<bool> refuses;
+    if (kind != XRR_CONT_BOX || !xrr_server_ingame() ||
+        !ai().script_engine().functor("s3_box_refuses", refuses)) return false;
+    string32 player;
+    xr_sprintf(player, "%llu", static_cast<unsigned long long>(sender));
+    return refuses(cont_id, item_id, static_cast<pcstr>(player));
+}
+
 void xrr_handle_container_intent(u8 op, XrrUp& up)
 {
     lua_State* L = up.L;
@@ -117,7 +129,7 @@ void xrr_handle_container_intent(u8 op, XrrUp& up)
     {
         const u8 typ = rd.r_u8();
         XrrItemSnapshot snap;
-        if (!snap.read(rd)) return;
+        if (!snap.read(rd) || belongs_to_others(kind, cont_id, snap.item_id, up.sender)) return;
         xrr_host_container_detach_addon(up.host, L, sender, kind, static_cast<u16>(cont_id), typ, snap);
         return;
     }
@@ -125,7 +137,7 @@ void xrr_handle_container_intent(u8 op, XrrUp& up)
     if (op == XRR_INTENT_UNLOAD)
     {
         XrrItemSnapshot snap;
-        if (!snap.read(rd)) return;
+        if (!snap.read(rd) || belongs_to_others(kind, cont_id, snap.item_id, up.sender)) return;
         xrr_host_container_unload(up.host, sender, kind, static_cast<u16>(cont_id), snap);
         return;
     }
@@ -136,7 +148,7 @@ void xrr_handle_container_intent(u8 op, XrrUp& up)
         const u16  item_id = rd.r_u16();
         XrrStrView sec_sv  = rd.r_str();
         XrrStrView tool_sv = rd.r_str();
-        if (!rd.good()) return;
+        if (!rd.good() || belongs_to_others(kind, cont_id, item_id, up.sender)) return;
         char sec[128], tool[128];
         xrr_copy_strview(sec, sec_sv);
         xrr_copy_strview(tool, tool_sv);
@@ -205,7 +217,7 @@ void xrr_handle_container_intent(u8 op, XrrUp& up)
             XrrStrView  sv  = rd.r_str();
             char sec[128];
             xrr_copy_strview(sec, sv);
-            items.emplace_back(iid, sec);
+            if (!belongs_to_others(kind, cont_id, iid, up.sender)) items.emplace_back(iid, sec);
         }
         if (!rd.good() || items.empty()) return;
         // Its facts include the sender, whose ITEM_MOVE is its only confirmation;

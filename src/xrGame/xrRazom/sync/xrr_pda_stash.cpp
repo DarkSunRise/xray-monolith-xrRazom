@@ -302,7 +302,7 @@ void host_peer_emptied_stash(XrrHost& host, u32 host_id, pcstr spot, u64 sender_
         }
     }
 
-    // Something in it still waits for another squad, which keeps its mark.
+    // Something in it still waits for somebody. The script has taken the marks of the others.
     if (xrr_server_ingame() && xrr_lua_call_bool(ai().script_engine().lua(), "s3_stash_waits", uid)) return;
 
     if (Level().MapManager().HasMapLocation(spot_ss, uid))

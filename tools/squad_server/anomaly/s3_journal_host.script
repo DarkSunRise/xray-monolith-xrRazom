@@ -220,6 +220,11 @@ function set_owner(id)
     current.owners[id] = player.id() ~= WORLD and player.id() or nil
 end
 
+-- Who took a task of the journal in place.
+function owner_of(id)
+    return current.owners[id]
+end
+
 -- What the world does to tasks
 
 -- A shot, a death or an effect reaches a task module once, but concerns every

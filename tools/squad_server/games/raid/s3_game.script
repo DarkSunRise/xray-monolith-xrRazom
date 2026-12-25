@@ -63,6 +63,6 @@ function depart(player, nick)
     s3_raid_tasks_host.depart(player, nick)
 end
 
-function before_squads()
-    return s3_quest_host.before_squads()
+function before_squads(...)
+    return s3_quest_host.before_squads(...)
 end

@@ -61,6 +61,13 @@ function mates(id)
     return list
 end
 
+-- Everybody who is in a squad.
+function everybody()
+    local list = {}
+    for id in pairs(members) do list[#list + 1] = id end
+    return list
+end
+
 -- The player and the squadmates, whoever of them is on another map or offline.
 function elsewhere(id)
     local list = {}
@@ -161,7 +168,7 @@ local function load_members()
         local id = players:GetPeerNetidAt(i)
         before[id] = roster(id)
     end
-    local old, change = members, s3_game.before_squads()
+    local old, change = members, s3_game.before_squads(true)
     members = fresh
     for id, line in pairs(before) do
         if roster(id) ~= line then

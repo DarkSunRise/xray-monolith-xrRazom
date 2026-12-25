@@ -224,7 +224,7 @@ Places where the server does not do what the game means, and what would replace 
 | Shared now | Should be |
 |---|---|
 | What the world itself tells, such as the death of a quest NPC, and tasks that it gives | Fine. World facts are the same for everybody. |
-| What is left in a stash after its owner has opened it | Fine for a common world. Until then each squad has a share of its own in the box, and finds only that |
+| What is left in a stash after its owner has taken something out of it | Fine for a common world. Until then it is [theirs](#whose-things-are-in-a-stash) |
 | Chat | A squad channel besides the common one |
 | Party-wide level change of ordinary co-op | Already replaced by individual travel under `-s3_ingame`. A map refuses to change its level from the moment it is open (`xrr_keep_level`) |
 | Time and surges | One world clock that every map of an online world follows. In the travel lab they are still separate. |
@@ -260,13 +260,35 @@ GAMMA's scripts and the engine know one journal, that of the host actor. The ser
 | Info portions that a task or dialog gives, and the conditions that ask for them | Server |
 | Stash spots that a PDA or a task reveals | Server |
 
-A task belongs to the player who took it. When that player leaves the squad, the task goes along. When two journals become one, a task that both have stays once, at the further stage. When the player goes to another map, a task that means the same there goes along, and the squad keeps the others.
+A task belongs to the player who took it. When that player leaves the squad, the task goes along. The others can take it anew: they lose the notes that GAMMA itself takes back when the task fails, for with them the giver would not offer it. When two journals become one, a task that both have stays once, at the further stage. When the player goes to another map, a task that means the same there goes along, and the squad keeps the others.
 
 **Progress** belongs to each player, and a squad knows what any of its members knows. It is learned by all members who are in the squad at that time, so it stays with everybody after they part. It travels to the next map with the character. What no player's action caused is known to everybody.
 
 **The server's own actor** is nobody's character, yet scripts put things into its inventory. What a script creates for the player goes to that player. Copies of rewards that the squad already gets are released, and so is the starting kit. Items on their way to a turn-in may stay for three seconds. Nothing in that inventory can satisfy a delivery later.
 
 Journals and progress are saved with the world.
+
+### Whose things are in a stash
+
+A box holds a share for each squad that has learned of it. [s3_loot_host](anomaly/s3_loot_host.script) decides, and the engine asks it before anybody takes a thing out of a box or changes it there. "Checked" is what `loot`, `share`, `leftover` and `parting` do on two full clients. The rest follows from the code.
+
+| Who and what | What happens | Checked |
+|---|---|---|
+| Two squads, one box | Each finds its own share and keeps the mark until then | Yes |
+| Both have the box open at the same time | What the first one has only looked at goes back and waits. Nobody can take the things of the other one, even if the window shows them | Yes |
+| Somebody looks and takes nothing | It stays theirs | Yes |
+| Somebody takes a part and leaves the rest | The rest is for everybody, as in the game. The thing of a task still waits for its squad | Yes |
+| A squadmate opens the box, or brings the thing of a task | It counts for the whole squad. The giver takes the thing from whoever has it | Yes |
+| Somebody joins a squad that knows a stash | They see the mark and may open it, until they leave | Yes |
+| A squad parts, with a stash that both have known | Both still know it. Who comes first takes it, and the mark goes for both | Yes |
+| A squad parts, with a stash for a task | It stays with whoever has taken the task. The others lose the mark and the task | Yes |
+| The others want the task too | The giver offers it again, with a stash of its own | Yes, the offer itself by its condition |
+| Whoever has taken the task leaves, and somebody else has its thing | The thing stays with whoever carries it. They have to hand it over, or the task has to be cancelled and taken again | No |
+| Two with the same task become a squad | One task is left, the one that has got further. Both shares are for the squad, so one thing is left over | Yes |
+| After `stash_hours` | Whoever finds the box gets the old share too, without the thing of a task | Yes |
+| After `stash_days` | The share and its mark are gone. A share for a task stays, but the box takes other stashes again, so that a player who never returns does not block it | Yes |
+| The task is cancelled or done, and the stash was never opened | It is a common stash from then on, with its hours and days | No |
+| The player is on another map or offline | The share and the task wait on their map | No |
 
 ### News for members who are not here
 

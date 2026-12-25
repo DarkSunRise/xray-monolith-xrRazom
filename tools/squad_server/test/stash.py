@@ -18,6 +18,18 @@ LEARNED = """(function()
     return 0
 end)()"""
 
+# A task to bring something out of a stash
+TASK, KIND = "esc_2_12_stalker_nimble_task_2", 3
+ITEM = f"drx_sl_quest_item_{KIND}"
+STAGE = f"(function() local one = task_manager.get_task_manager().task_info['{TASK}'] return one and one.stage end)()"
+SHARES = "(function() local n = 0 for _ in ipairs(alife_storage_manager.get_state().s3_stashes[{0}] or {{}}) do n = n + 1 end return n end)()"
+HAS = "(function() local n = 0 db.actor:iterate_inventory(function(_, one) if one:section() == '%s' then n = n + 1 end end) return n end)()" % ITEM
+AGE = "do for _, one in ipairs(alife_storage_manager.get_state().s3_stashes[{0}]) do one.at = one.at - {1} * 24 * 3600 end s3_loot_host.clear_old() end"
+TAKE = """s3_player_host.within('{0}', function()
+    xr_effects.drx_sl_create_quest_stash(nil, nil, {{ '{1}', '{2}' }})
+    task_manager.get_task_manager():give_task('{1}', get_story_se_object('esc_2_12_stalker_wolf').id)
+end)"""
+
 
 def identity(lab, nick):
     return lab.lua(f"""(function() for i = 1, XrrPlayers():GetPeerCount() do
@@ -35,6 +47,25 @@ def gets(lab, player_id, how):
         known.append(box)
     how()
     return wait_for(new, "a stash", 20)
+
+
+def take(lab, player_id):
+    """The task, as in a talk: it is described, and then taken. -> its box"""
+    return gets(lab, player_id, lambda: lab.lua(TAKE.format(player_id, TASK, KIND)))
+
+
+def turn_in(lab, player, player_id):
+    """What the talk with the giver asks of the server. The giver has the task again after hours, here at once."""
+    lab.lua(f"s3_player_host.within('{player_id}', OnForcedTaskState, '{player_id}', '{TASK}', 2)")
+    wait_for(lambda: player.lua(STAGE) in ("nil", "255"), "the task to end", 15)
+    time.sleep(1)
+    again(lab, player, player_id)
+
+
+def again(lab, player, player_id):
+    forget = f"task_manager.get_task_manager().task_info['{TASK}'] = nil"
+    lab.lua(f"s3_player_host.within('{player_id}', function() {forget} end)")
+    player.lua(f"(function() {forget} end)()")
 
 
 def look_into(lab, walk, box):

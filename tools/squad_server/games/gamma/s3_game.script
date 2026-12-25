@@ -111,6 +111,6 @@ function depart(player, nick)
 end
 
 -- Before squads change. What it returns is called after that.
-function before_squads()
-    return s3_quest_host.before_squads()
+function before_squads(...)
+    return s3_quest_host.before_squads(...)
 end

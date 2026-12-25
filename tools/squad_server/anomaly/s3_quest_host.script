@@ -19,20 +19,59 @@ function install()
     end
 end
 
--- Call it before the squads change, and what it returns after that.
-function before_squads()
-    local players, seen = XrrPlayers(), {}
-    for i = 1, players:GetPeerCount() do
-        local player = players:GetPeerNetidAt(i)
+-- What the game notes when a task begins, and takes back when it fails: "-name" among its effects. Whoever
+-- has such a note is not offered the task.
+local notes = {}
+local function notes_of(id)
+    if not notes[id] then
+        notes[id] = {}
+        for effects in (task_manager.task_ini:r_string_ex(id, "on_fail") or ""):gmatch("%%(.-)%%") do
+            for name in effects:gsub("%b()", ""):gmatch("%-([%a_][%w_]*)") do notes[id][name] = true end
+        end
+    end
+    return notes[id]
+end
+
+-- The task has stayed with a squad that the player has left, or left the squad with its owner.
+-- The player can take it again.
+local function forget(player, lost, kept)
+    local names = {}
+    for _, id in ipairs(lost) do
+        for name in pairs(notes_of(id)) do names[name] = true end
+    end
+    for id in pairs(kept) do
+        for name in pairs(notes_of(id)) do names[name] = nil end
+    end
+    if next(names) == nil then return end
+    s3_player_host.within(player, function()
+        for name in pairs(names) do db.actor:disable_info_portion(name) end
+    end)
+end
+
+-- Call it before the squads change, and what it returns after that. A task that only goes to another map
+-- with its owner stays with the squad.
+function before_squads(members_change)
+    local players, here, seen = XrrPlayers(), {}, {}
+    local function see(player)
         seen[player] = journal.tasks_of(s3_player_host.squad_of(player))
     end
+    for i = 1, players:GetPeerCount() do
+        local player = players:GetPeerNetidAt(i)
+        here[player] = true
+        see(player)
+    end
+    for _, player in ipairs(members_change and s3_squad_host.everybody() or {}) do see(player) end
     return function()
         local changed, merged = journal.regroup()
         for player, before in pairs(seen) do
-            local now = journal.tasks_of(s3_player_host.squad_of(player))
+            local now, lost = journal.tasks_of(s3_player_host.squad_of(player)), {}
             for id in pairs(before) do
-                if not now[id] then tell(player, id, "drop") end
+                if not now[id] then
+                    lost[#lost + 1] = id
+                    if here[player] then tell(player, id, "drop") end
+                end
             end
+            if members_change then forget(player, lost, now) end
             for id in pairs(now) do
                 if not before[id] then changed[s3_player_host.squad_of(player)] = true end
             end

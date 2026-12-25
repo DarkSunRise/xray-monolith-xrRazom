@@ -172,6 +172,8 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `loot` | A stash opens for whoever has learned of it, from a PDA or a body, and for everybody when it is old. The box is used again. What was taken from the map comes back away from the players |
 | `care` | A bandage, a medkit and a stimulant mend a leg for good, a painkiller does not. A mechanic mends a suit and a helmet with their parts, for money. One player turns both off, and then the server decides for everybody |
 | `share` | Two strangers have the same task with one box. Each finds only their own, and keeps the mark until then. An old share is for everybody, a new one next to it is not. After its days a stash is gone, and what a task needs is not |
+| `leftover` | Two strangers look into one box at the same time, and nobody takes what belongs to the other one. A forgotten thing of a task waits. A mate brings it for the squad. When they part, the task stays with whoever has taken it, and the other one takes it anew |
+| `parting` | Whoever joins may use a stash that the squad knew before, only until they part. What both have learned is for whoever comes first. Of two same tasks one is left, with the stashes of both |
 | `hired` | A hired companion goes along to the next map with the same things and contract, and does not listen to strangers |
 | `menu` | A player leaves to the main menu, stays there, and comes back with the multiplayer button |
 | `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves, an unloaded gun, and two guns of a kind on the road |
