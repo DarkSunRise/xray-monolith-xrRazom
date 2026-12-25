@@ -203,7 +203,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `papers` | Two strangers find the same papers of a laboratory, each their own, and no third copy |
 | `arena` | A lost fight in the arena, the same one again, and the first fight of the next squad. Nobody else is taken along or wins with them |
 | `ambush` | The ambush of the Sarcophagus for a second squad while the first one still lives. Needs new characters |
-| `wishes` | Two wishes at the Wish Granter: the Zone disappears and is back at the next login, and immortality asks before it leads away. Needs new characters |
+| `wishes` | The wishes at the Wish Granter: riches are money, the Zone disappears and is back at the next login, immortality asks before it leads away. A wish of one player leaves the others theirs. Needs new characters |
 | `broken_talk` | What a talk has taken comes back when it breaks off |
 | `own_stories` | Hidden Threat, the count of the DRX line and the stories of a new faction are each player's own |
 | `share` | Two strangers have the same task with one box. Each finds only their own, and keeps the mark until then. An old share is for everybody, a new one next to it is not. After its days a stash is gone, and what a task needs is not |

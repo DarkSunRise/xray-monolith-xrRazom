@@ -1,7 +1,10 @@
--- Two of the wishes at the Wish Granter are jokes that count on a save. One ends the game with an error on
+-- Wishes at the Wish Granter that a world without saves cannot take as they are. One ends the game with an error on
 -- purpose, "WISH GRANTED!": here the Zone disappears for the player, who finds the character again on the next
 -- login. The other, immortality, leads into a grave on another map: here it asks first. It wants to make a zombie
 -- of the player too, but gameplay_disguise of GAMMA knows no such faction and refuses.
+-- Riches are one of every thing with a price, more than 550. GAMMA dies on the way, at a medkit without a
+-- size, and the economy of a world would not bear them: here they are money.
+local RICHES = 500000
 local question  -- a window that Lua would collect while it is open
 
 local function vanish()
@@ -24,13 +27,22 @@ local function ask(immortality)
     end
 end
 
+local function riches()
+    db.actor:give_money(RICHES)
+    news_manager.relocate_money(db.actor, "in", RICHES)
+    -- Not actor_made_wish_for_riches: with it no thing can be dropped any more, and some do nothing when used.
+    give_info("actor_made_wish")
+end
+
 function on_game_start()
     local args = " " .. command_line() .. " "
     if not args:find("%s%-s3_ingame%s") or args:find("%s%-s3_server%s") then return end
     local choice = ui_dyn_msg_box.multi_choice
     ui_dyn_msg_box.multi_choice = function(actions, first, ...)
         if first == "st_wish_1" then
+            if db.actor:has_info("actor_made_wish") then return end  -- once in a life
             actions[1] = vanish
+            actions[4] = riches
             actions[5] = actions[5] and ask(actions[5])  -- Monolith has no such wish
         end
         return choice(actions, first, ...)

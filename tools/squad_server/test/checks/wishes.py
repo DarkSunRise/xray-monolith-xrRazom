@@ -1,6 +1,6 @@
-"""The wishes at the Wish Granter that count on a save. The Zone disappears: the player comes to the menu, and back
+"""The wishes at the Wish Granter that GAMMA has for a game with saves. Riches are money, once. The Zone disappears: the player comes to the menu, and back
 to the same character. Immortality asks first, and leads to the grave on another map. Makes Monolith like the
-second player."""
+second player, and the first one rich."""
 SARCOPHAGUS, HOME = "l12u_sarcofag", "k00_marsh"
 GRANTER = """(function()
     for _, st in pairs(db.storage) do
@@ -35,33 +35,55 @@ def in_menu(code):
     return value
 
 
-def shown(name, window=""):
-    return second.lua(f"s3_windows.{name} ~= nil and s3_windows.{name}{window}:IsShown()") == "true"
+def shown(client, name, window=""):
+    return client.lua(f"s3_windows.{name} ~= nil and s3_windows.{name}{window}:IsShown()") == "true"
 
 
-def wish(number):
+def use(client):
+    return client.lua(GRANTER.format("st.object:use(db.actor) return 'used'"))
+
+
+def wish(client, number):
     """As with the use key and a double click. What it does begins a second later."""
-    second.lua(WATCH)
-    second.lua("s3_windows.multi_choice, s3_windows.msg_box_ui = nil, nil")
-    require(second.lua(GRANTER.format("st.object:use(db.actor) return 'used'")) == "used", "no Wish Granter")
-    wait_for(lambda: shown("multi_choice"), "the wishes", 10)
-    second.lua(f"""CreateTimeEvent('s3_test', 'wish', 1, function()
+    client.lua(WATCH)
+    client.lua("s3_windows.multi_choice, s3_windows.msg_box_ui = nil, nil")
+    require(use(client) == "used", "no Wish Granter")
+    wait_for(lambda: shown(client, "multi_choice"), "the wishes", 10)
+    client.lua(f"""CreateTimeEvent('s3_test', 'wish', 1, function()
         s3_windows.multi_choice.list_box:SetSelectedIndex({number - 1})
         s3_windows.multi_choice:OnListItemDbClicked()
         return true
     end)""")
 
 
-protect(second)
+for client in (first, second):
+    protect(client)
 lab.gather()
-second.send("guide", SARCOPHAGUS, 26.07, 54.05, -30.64)
-require(second.result()["map"] == SARCOPHAGUS, "wrong map")
-at = lab.lua(AT, SARCOPHAGUS).split()
-require(len(at) == 3, "no Wish Granter on the server")
-Walk(lab, second).move(*at)
+for client in (first, second):
+    client.send("guide", SARCOPHAGUS, 26.07, 54.05, -30.64)
+for client in (first, second):
+    require(client.result()["map"] == SARCOPHAGUS, "wrong map")
+at = wait_for(lambda: (place := lab.lua(AT, SARCOPHAGUS).split()) != ["none"] and place, "the Wish Granter", 20)
+for client in (first, second):
+    Walk(lab, client).move(*at)
+
+poor, other = first.do("observe"), second.do("observe")
+wish(first, 4)
+first.until("rich", cash=lambda cash: cash == poor["cash"] + 500000)
+rich = first.do("observe")
+require(rich["items"] == poor["items"], "things came too")
+require(second.do("observe")["cash"] == other["cash"], "a stranger is rich")
+use(first)
+time.sleep(3)
+require(not shown(first, "multi_choice"), "another wish")
+first.send("guide", CORDON, -221.0, -19.9, -168.2)
+seen = first.result()
+require(seen["map"] == CORDON and seen["cash"] == rich["cash"], "the money has stayed behind")
+protect(first, False)
+print("rich, once, and on the next map too", flush=True)
 before = second.do("observe")
 
-wish(1)
+wish(second, 1)
 second.send("outage")
 require(in_menu("level.present()") == "false", "still in the world")
 require(in_menu("xrr_menu.INSTANCE.xrr_msg_box:IsShown()") == "true", "no word about the wish")
@@ -75,15 +97,15 @@ same_character(before, after)
 print("and it is back", flush=True)
 
 side = second.lua(COMMUNITY)
-wish(5)
-wait_for(lambda: shown("msg_box_ui", ".message_box"), "the question", 20)
+wish(second, 5)
+wait_for(lambda: shown(second, "msg_box_ui", ".message_box"), "the question", 20)
 second.lua("s3_windows.msg_box_ui:OnMsgCancel()")
 time.sleep(5)
 require(second.do("observe")["map"] == SARCOPHAGUS and second.lua(LIKED) == "false", "granted after a No")
 print("no means no", flush=True)
 
-wish(5)
-wait_for(lambda: shown("msg_box_ui", ".message_box"), "the question", 20)
+wish(second, 5)
+wait_for(lambda: shown(second, "msg_box_ui", ".message_box"), "the question", 20)
 second.lua("CreateTimeEvent('s3_test', 'yes', 1, function() s3_windows.msg_box_ui:OnMsgOk() return true end)")
 time.sleep(1)
 second.send("outage")

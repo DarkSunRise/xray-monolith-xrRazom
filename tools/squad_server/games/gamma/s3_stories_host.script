@@ -163,6 +163,17 @@ local function wishes()
     _G.has_alife_info = function(name) return not (WISHES[name] and not in_scope()) and has(name) end
 end
 
+-- The Wish Granter falls silent for good after a wish. For the world it never does: whoever has wished is refused
+-- by their own game, see s3_wishes.script.
+local function granter_stays()
+    local switch, here = xr_logic.try_switch_to_another_section
+    xr_logic.try_switch_to_another_section = function(object, ...)
+        here = here or level.name()
+        if here == "l12u_sarcofag" and object:name() == "sar2_monolith" then return false end
+        return switch(object, ...)
+    end
+end
+
 -- A player who has gone over to another faction goes on with that one's stories. The game does this in
 -- set_actor_true_community, which the co-op leaves out when the server changes the faction.
 local function follow_faction()
@@ -207,6 +218,7 @@ function install()
 end
 
 function start()
+    granter_stays()
     -- Asked for the server's own actor when the world begins.
     local is_soldier = utils_slht.valid_faction_actor
     function utils_slht.valid_faction_actor()
