@@ -44,6 +44,29 @@ The first start creates the initial checkpoints one map at a time. Players can e
 | `adaptive_idle` | New template enables it. A first visit keeps a surface map warm for 240 s and an underground for 75 s. Each return before shutdown adds one period, up to four periods or the world timeout. |
 | `reserve_mib` | Below this amount of available RAM (on Linux also of what a limit leaves to the service), retire one unused map at a time through the ordinary save path. New template sets 3072. Zero disables this. |
 | `autosave_seconds` | What a crash of a map can cost its players |
+| `open_router` | `true`: the world asks the router of a home by UPnP to open its ports, tells the address for friends in its log, and closes them when it stops. They are open for an hour at a time, so a crash does not leave them open. Without an answer the world runs all the same and says why. |
+| `database_socket` | A folder with the socket of a PostgreSQL that somebody else runs, as in [the package for a home server](#a-linux-computer-at-home). Without it the world starts its own container. |
+
+### A Linux computer at home
+
+For a spare computer or laptop that shall be the server. It needs an x86-64 CPU with AVX, Docker, 30 GB of disk and 8 GiB of memory, better 16. On Windows, after `lab.py build` and `lab.py install`:
+
+```powershell
+python -B tools\squad_server\ship.py E:\pack
+```
+
+`squad3-server.tar` has the engine, the scripts and the packed game files, about 9 GiB. Copy it over and there:
+
+```sh
+tar -xf squad3-server.tar && cd squad3
+./squad3.sh start
+```
+
+[squad3.sh](home/squad3.sh) prepares the maps and runs the world after every start of the computer too. `status`, `log`, `say`, `stop` and `update` are its other commands. How many maps may run together it takes from the memory. The world and its PostgreSQL are two containers. The one that players talk to has no administrator, no access to Docker and no folder but its own.
+
+For a new version send `ship.py E:\pack --update`, about 100 MB, and run `./squad3.sh update squad3-update.tar`. Characters and maps stay.
+
+A laptop must not sleep with its lid closed: `HandleLidSwitch=ignore` and `HandleLidSwitchExternalPower=ignore` in `/etc/systemd/logind.conf`, then restart it. Use a cable rather than Wi-Fi, and give it a fixed address in the router.
 
 ### On Linux
 
@@ -233,6 +256,8 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `trust` | Forged messages are refused, broken ones do no harm, and no honest player was refused in the checks before |
 
 [stories](test/stories) are longer: Living Legend, Mortal Sin and Operation Afterglow for a loner, walked from map to map with [walk.py](test/walk.py), 10 to 12 minutes each and in this order. The walker says what the phrases say and goes where the tasks point. It does not fight: whoever a task wants dead falls by itself. They need the world of all 33 maps.
+
+[dungeons.py](test/stories/dungeons.py) opens every private dungeon for two strangers: a copy for each, 16 places all over the level, the papers, out by the real exit and in again by the real entrance. About three minutes for each of the nine. It moves the players from place to place and nobody fights. It needs the world of all maps with the whole `private` list of [world.json](travel/world.json). Some checks above want most of these dungeons shared, so give the world its short list back afterwards.
 
 [every_task.py](test/every_task.py) walks the ordinary tasks: two clients on different maps ask everybody for work, take each task, bring or kill what it wants, hand it in and look at the pay. `factions=` does it for the people who are enemies of a loner, and `squad=True` once more with one player who takes a task and a mate who does it. Things and deaths come from the script, so this tests tasks and not fights. A result is a line of `tasks.jsonl` in the world's folder, and a second run goes on where the first one ended. A loner takes about 25 minutes, all factions an hour, and the squad half an hour more.
 
