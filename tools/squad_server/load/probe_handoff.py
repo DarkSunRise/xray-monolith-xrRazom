@@ -65,6 +65,45 @@ def join(account, leader, limit=3):
     return f"SELECT s3.join_squad({account},'P{account}',{leader},'P{leader}',{limit});"
 
 
+def copies(lab):
+    """Dungeons of a squad: who finds which one, how long, and what their tasks want there."""
+    store, level = CharacterStore(lab.sql), "l04u_labx18"
+    big = 2**64 - 5  # a negative number for SQL
+    require(store.find_copy(level, big, None, 24, 1) == "", "a copy out of nothing")
+    first = store.make_copy(level)
+    require(first == level + "_1" and store.copies() == [(first, level)], "no copy")
+    store.visit_copy(first, big, None)
+    require(store.find_copy(level, big, None, 24, 1) == first and store.find_copy(level, 6, None, 24, 1) == "" and
+            store.find_copy("labx8", big, None, 24, 1) == "", "a wrong copy")
+    second = store.make_copy(level)
+    store.visit_copy(second, 6, 3)
+    require(store.find_copy(level, big, 3, 24, 1) == second, "the squad does not come first")
+    require(store.find_copy(level, big, 4, 24, 1) == first, "no own copy in another squad")
+    for wish in ("create_squad 6 boars camp", "spawn_object 6 notes path", "spawn_object 6 notes path"):
+        store.add_wish(level, 6, wish)
+    store.add_wish(level, big, "spawn_object 5 notes path", second)
+    news = store.grant_wishes(second, [6, big])
+    require([one.words for one in news] == ["create_squad 6 boars camp", "spawn_object 6 notes path"] and
+            store.errands("@" + second, 0) == news and not store.grant_wishes(second, [6, big]), "wishes are not granted once")
+    store.drop_wish(level, 6, "spawn_object 6 notes path")
+    require([one.words for one in store.grant_wishes(first, [6, big])] ==
+            ["create_squad 6 boars camp", "spawn_object 5 notes path"], "a new copy has other wishes")
+    lab.sql("UPDATE s3.copy SET made=now()-interval '25 hours';")
+    require(store.find_copy(level, big, None, 24, 1) == first and store.old_copies(24, 1) == [], "old too soon")
+    lab.sql("UPDATE s3.copy SET seen=now()-interval '2 hours';")
+    require(store.find_copy(level, big, None, 24, 1) == "" and store.old_copies(24, 1) == [first, second], "never old")
+    store.register(60, first, 8)
+    lab.expect("SELECT count(*) FROM s3.enroll(90,'Sleeper',60,'x');", "1")
+    require(store.old_copies(24, 1) == [second], "the place of a character would go")
+    store.forget_copy(second)
+    require(store.copies() == [(first, level)] and store.errands("@" + second, 0) == [], "a copy was not forgotten")
+    lab.expect("SELECT count(*) FROM s3.copy_visit;", "1")
+    store.see_copy(first)
+    require(store.find_copy(level, big, None, 24, 1) == first, "somebody has just been there")
+    require(store.make_copy(level) == level + "_3", "a number was used again")
+    print("PASS copies of dungeons")
+
+
 def logins(lab):
     store, key, other = CharacterStore(lab.sql), "0a" * 32, "0b" * 32
     require(store.login(2**64 - 7, "Newcomer", key) == "ok", "first login")
@@ -176,3 +215,4 @@ if __name__ == "__main__":
         exercise(database)
         squads(database)
         logins(database)
+        copies(database)

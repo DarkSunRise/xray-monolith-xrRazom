@@ -15,6 +15,7 @@ from uuid import uuid4
 from run_travel import (CORDON, GARBAGE, HERE, PARTNER, TRAVELLER, Client, Lab, distance, log_for, require,
                         same_character, wait_for)
 from headless_assets import check_maps
+from travel.copies import template
 from travel.database import Database
 from travel.host import publish
 from travel import processes
@@ -56,19 +57,29 @@ class OnlineLab(Lab):
 
     def prepare(self, new):
         """Maps without players. Creating them takes minutes, so they are kept for the next run."""
-        levels = [one["level"] for one in self.config["maps"]]
+        private = self.config.get("private", {}).get("maps", [])
+        levels = [one["level"] for one in self.config["maps"] if one["level"] not in private]
+        templates = [self.root / "maps" / level / "copies" / template(level) for level in private]
         if new:
-            shutil.rmtree(self.pristine, ignore_errors=True)
-        if not self.pristine.exists():
+            for folder in (self.pristine, *templates):
+                shutil.rmtree(folder, ignore_errors=True)
+        missing = [level for level in levels if not (self.pristine / level).exists()]
+        unmade = [one.name for one in templates if not (one / "appdata/checkpoint/complete").exists()]
+
+        def put():
+            for level in levels:
+                if (self.pristine / level).exists():
+                    shutil.copytree(self.pristine / level, self.root / "maps" / level / "appdata/checkpoint")
+        if missing or unmade:
+            put()
             self.serve()
-            for level in levels:
-                self.said(level + " running", timeout=600)
+            for name in missing + unmade:
+                self.said(name + " running", timeout=600)
             self.stop()
-            for level in levels:
+            for level in missing:
                 shutil.copytree(self.root / "maps" / level / "appdata/checkpoint", self.pristine / level)
             self.forget_world()
-        for level in levels:
-            shutil.copytree(self.pristine / level, self.root / "maps" / level / "appdata/checkpoint")
+        put()
 
     def forget_world(self):
         """Only a QA world: its characters, saves, and the identities of its clients."""
@@ -77,6 +88,9 @@ class OnlineLab(Lab):
             database.docker("rm", "-f", database.name)
         if database.docker("volume", "ls", "-q", "--filter", f"name=^{database.name}$"):
             database.docker("volume", "rm", database.name)
+        for copy in self.root.glob("maps/*/copies/*"):
+            if copy.name != template(copy.parents[1].name):
+                shutil.rmtree(copy)
         for app in self.root.glob("maps/*/appdata"):
             for name in ("checkpoint", "checkpoint-new", "logs-old"):
                 shutil.rmtree(app / name, ignore_errors=True)
@@ -88,10 +102,19 @@ class OnlineLab(Lab):
         for name in ("status.json", "world.log"):
             (self.root / name).unlink(missing_ok=True)
 
-    def server(self, level):
-        path = self.root / "maps" / level / "appdata/s3-process.json"
+    def folders(self, level):
+        """The data of a map and of its copies, those that run first."""
+        game = self.root / "maps" / level
+        return sorted((game / "appdata", *game.glob("copies/*/appdata")), key=lambda app: not self.runs(app, game))
+
+    @staticmethod
+    def runs(app, game):
+        path = app / "s3-process.json"
         if path.exists():
-            return processes.find(json.loads(path.read_text())["pid"], path.parents[1] / "bin" / processes.SERVER)
+            return processes.find(json.loads(path.read_text())["pid"], game / "bin" / processes.SERVER)
+
+    def server(self, level):
+        return self.runs(self.folders(level)[0], self.root / "maps" / level)
 
     def serve(self):
         self.outputs += 1
@@ -131,8 +154,9 @@ class OnlineLab(Lab):
         return self.clients[role]
 
     def lua(self, text, level=CORDON):
-        """Run an expression or statements in the process of a map."""
-        app = self.root / "maps" / level / "appdata"
+        """Run an expression or statements in the process of a map, by its level or by the name of a copy."""
+        copies = list(self.root.glob(f"maps/*/copies/{level}/appdata"))
+        app = copies[0] if copies else self.folders(level)[0]
         request, answer = app / "s3-lua.txt", app / "s3-lua-answer.txt"
         number = uuid4().hex  # two threads may ask two maps at once
         publish(request, f"--{number}\n{text}".encode("cp1251"))
@@ -153,7 +177,7 @@ class OnlineLab(Lab):
 
     def agreed(self):
         """Whether the last reports of all running maps name the same next events."""
-        last = [[line for line in (self.root / "maps" / one["level"] / "appdata/s3-status.txt").read_text().splitlines()
+        last = [[line for line in (self.folders(one["level"])[0] / "s3-status.txt").read_text().splitlines()
                  if line.startswith("clock 2")][-1].split(maxsplit=3)[3]
                 for one in self.config["maps"] if self.server(one["level"])]
         print(last, flush=True)
@@ -170,9 +194,9 @@ class OnlineLab(Lab):
             self.service.wait()
         super().close()
         for one in self.config["maps"]:
-            running = self.server(one["level"])
-            if running:
+            while running := self.server(one["level"]):
                 running.kill()
+                running.wait(30)
 
 
 CAR_PARK, BARRACKS = (106.27, -2.86, -1.75), (230.95, -3.79, 128.78)  # new_game_start_locations.ltx

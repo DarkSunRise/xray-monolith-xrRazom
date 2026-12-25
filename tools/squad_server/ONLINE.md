@@ -32,13 +32,14 @@ The first start creates the initial checkpoints one map at a time. Players can e
 
 | Setting | Meaning |
 |---|---|
-| `port` | UDP port of the first map. Every other map takes the next one, in the order of the list. Forward the whole range on the router. |
+| `port` | UDP port of the first map. Every other map takes the next one, in the order of the list, and then come the ports of `private`. Forward the whole range on the router: 33 maps and four copies are 28780 to 28816. |
 | `players` | Slots of each map |
 | `pvp` | Whether players can hurt each other. Squadmates never do. Takes effect with the next `provision.py`. |
 | `rules` | How the game treats its players, [below](#rules) |
 | `restart_at` | When the world restarts every day, in the owner's local time. Players are warned 5 minutes ahead. It gives every map a fresh start, so leave it on. |
 | `maps` | The first one is where everybody logs in, and it always runs. A map that is not in the list has its exits closed. Add new ones at the end, because the order gives the ports. |
-| `maps_at_once` | How many may run together. An empty map makes room for a needed one. |
+| `private` | Dungeons that every squad has for itself, [see how](ARCHITECTURE.md#dungeons-of-a-squad). `maps` names them, `hours` is the age after which the next visit makes a new copy, 24 if left out. `at_once` is how many copies may run together, 4 if left out. Another squad then waits at the entrance until one is empty. Each running copy takes about 1 GiB and one of the `at_once` ports after those of the maps. Without this setting everybody shares every map. |
+| `maps_at_once` | How many may run together, copies included. An empty map makes room for a needed one. |
 | `idle_seconds` | Empty map timeout in seconds. A value inside a map entry overrides the world policy for that map. |
 | `adaptive_idle` | New template enables it. A first visit keeps a surface map warm for 240 s and an underground for 75 s. Each return before shutdown adds one period, up to four periods or the world timeout. |
 | `reserve_mib` | Below this amount of available RAM (on Linux also of what a limit leaves to the service), retire one unused map at a time through the ordinary save path. New template sets 3072. Zero disables this. |
@@ -98,6 +99,7 @@ A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in 
 
 - A new character chooses a faction and begins in a camp of it. The server prefers a camp on the first map, then the list of GAMMA in its order. If that camp is on another map, the player is led there.
 - Exits and guides lead to other maps. If the other map has to start first, the player waits at the exit for up to three minutes.
+- [Undergrounds and laboratories](ARCHITECTURE.md#dungeons-of-a-squad) belong to the squad that goes down, or to the player alone, and are new after a day. The surface is for everybody.
 - Roads to other maps are learnt as in GAMMA: a faction knows some from the start, guides sell others and tasks show them. They belong to the character on every map. The squad learns them together, also from other maps.
 - Death returns the player to a camp without the backpack, as in the co-op. The bag is for the player and their squad for `stash_hours`, then for everybody, and is gone after `stash_days`. Things of a story stay with the player. If enemies hold the camp, the player is led to another one.
 - Whoever is hit to death with another player within 100 m lies wounded first and can be helped. Alone they die at once.
@@ -204,6 +206,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `arena` | A lost fight in the arena, the same one again, and the first fight of the next squad. Nobody else is taken along or wins with them |
 | `ambush` | The ambush of the Sarcophagus for a second squad while the first one still lives. Needs new characters |
 | `wishes` | The wishes at the Wish Granter: riches are money, the Zone disappears and is back at the next login, immortality asks before it leads away. A wish of one player leaves the others theirs. Needs new characters |
+| `copies` | Two strangers have a laboratory each, also after a crash and a walk outside. A squad has one. A day later it is new, and the old one is gone from memory and disk |
 | `broken_talk` | What a talk has taken comes back when it breaks off |
 | `own_stories` | Hidden Threat, the count of the DRX line and the stories of a new faction are each player's own |
 | `share` | Two strangers have the same task with one box. Each finds only their own, and keeps the mark until then. An old share is for everybody, a new one next to it is not. After its days a stash is gone, and what a task needs is not |
@@ -235,4 +238,4 @@ python -B tools\squad_server\test\live.py stop ROOT
 
 A check brings both players back to Cordon by itself, so the order does not matter. The ones about learning work once per character, then need `reload ROOT --new`.
 
-They all need a world whose database name ends in `-qa`, prepared with `--clients 2` and `"server_flags": ["-s3_loopback"]`. They erase its characters.
+They all need a world whose database name ends in `-qa`, prepared with `--clients 2` and `"server_flags": ["-s3_loopback"]`. They erase its characters. `copies` also needs `"private": {"maps": ["l04u_labx18"]}` in the world of all maps, and `"idle_seconds": 15` in the entry of that map. The other undergrounds stay shared there, because some checks want strangers to meet in them.

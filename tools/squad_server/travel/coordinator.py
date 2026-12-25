@@ -121,13 +121,13 @@ class Coordinator:
 
     def attach(self, host: Host):
         """Add a started server, or replace a stopped one on the same map."""
-        old = self.hosts.get(host.level)
+        old = self.hosts.get(host.name)
         require(old is None or not old.alive(), "map already has a running server")
         host.ready()
-        self.store.register(host.boot, host.level, self.capacity)
+        self.store.register(host.boot, host.name, self.capacity)
         self.reconcile(host)
         self.open_gates(host)
-        self.hosts[host.level] = host
+        self.hosts[host.name] = host
         host.share_squads(self.store.squads())  # also none: its save can remember a squad that has ended
 
     def reconcile(self, host: Host):
@@ -141,7 +141,7 @@ class Coordinator:
         changed = False
         for netid, one in saved.items():
             home = "" if netid in owned else self.store.location(netid)
-            require(home != host.level, "a character of this map is still on the way")
+            require(home != host.name, "a character of this map is still on the way")
             if home or owned.get(netid) is False:
                 host.gate("drop", one.nickname, netid)
                 changed = True
@@ -156,7 +156,7 @@ class Coordinator:
             host.gate("open", one.nickname, netid)
             changed = True
         if changed:
-            print(host.level, "save brought up to date with the database")
+            print(host.name, "save brought up to date with the database")
             host.save()
         self.store.settle(host.boot)
 
@@ -224,14 +224,21 @@ class Coordinator:
             host, to, words = self.told[0]
             verb, *rest = words.split()
             errand = isinstance(to, str)
-            if verb != "want":
-                fresh.append((self.store.add_errand if errand else self.store.add_news)(to, words))
-            elif waiting := self.store.errands(to, rest[0]) if errand else self.store.news(to):
-                if host.alive():
+            if verb == "want":  # a map asks only for itself
+                waiting = self.store.errands("@" + host.name, rest[0]) if errand else self.store.news(to)
+                if waiting and host.alive():
                     host.share_news(waiting)
+            elif errand:
+                fresh += self._errand(host, to, words)
+            else:
+                fresh.append(self.store.add_news(to, words))
             self.told.pop(0)
         for host in running if fresh else ():
             host.share_news(fresh)
+
+    def _errand(self, source, to, words):
+        """What a task wants done on some map. Returns what is news to that map."""
+        return [] if words.startswith(("keep ", "taken ")) else [self.store.add_errand(to, words)]
 
     def _together(self, one, other):
         squad = self.squads.get(one.trip.netid)

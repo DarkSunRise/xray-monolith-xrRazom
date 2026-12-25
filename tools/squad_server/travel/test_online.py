@@ -25,21 +25,22 @@ class FakeServer(FakeHost):
     """A process that starts at once and keeps its confirmed save."""
     disk, boots, unprepared = {}, 100, False
 
-    def __init__(self, folder, level, port):
+    def __init__(self, folder, level, port, name=None):
         FakeServer.boots += 1
-        super().__init__(level, FakeServer.boots, *self.disk.get(level, ()))
+        super().__init__(level, FakeServer.boots, *self.disk.get(name or level, ()))
+        self.name = name or level
         self.port, self.players, self.dead = port, 0, True
         self.report = self.clock = None
         self.doors, self.answers, self.kept = [], [], False
 
     def launch(self, start, extra=(), rules=b""):
         self.dead, self.rules = False, rules
-        return self.level in self.disk
+        return self.name in self.disk
 
-    def known(self): return self.level in self.disk or not self.unprepared
+    def known(self): return self.name in self.disk or not self.unprepared
     def started(self): return True
     def count_players(self): return self.players
-    def commit(self): self.disk[self.level] = tuple(self.records.values())
+    def commit(self): self.disk[self.name] = tuple(self.records.values())
     def set_clock(self, command): self.clock = command
     def say(self, text): self.heard = text
 
@@ -201,10 +202,10 @@ class OnlineTests(unittest.TestCase):
         config = {"maps": [{"level": BAR, "idle_seconds": 18}], "adaptive_idle": True, "idle_seconds": 250}
         policy = module.Capacity(config)
         for level in ("l04u_labx18", "jupiter_underground", "labx8"):
-            self.assertEqual(policy.seconds(mock.Mock(level=level, visits=1)), 75)
-            self.assertEqual(policy.seconds(mock.Mock(level=level, visits=8)), 250)
-        self.assertEqual(policy.seconds(mock.Mock(level=BAR, visits=1)), 18)
-        self.assertEqual(module.Capacity({"maps": []}).seconds(mock.Mock(level=BAR)), 900)
+            self.assertEqual(policy.seconds(mock.Mock(copy=False, level=level, visits=1)), 75)
+            self.assertEqual(policy.seconds(mock.Mock(copy=False, level=level, visits=8)), 250)
+        self.assertEqual(policy.seconds(mock.Mock(copy=False, level=BAR, visits=1)), 18)
+        self.assertEqual(module.Capacity({"maps": []}).seconds(mock.Mock(copy=False, level=BAR)), 900)
 
     @mock.patch("travel.capacity.available_mib", return_value=500)
     def test_pressure_respects_login_and_players(self, _):

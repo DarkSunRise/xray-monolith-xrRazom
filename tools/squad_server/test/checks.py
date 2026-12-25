@@ -33,7 +33,7 @@ WORLDS = {
                    "daily", "care", "loot", "bag", "share", "leftover", "parting", "hired", "close_up", "unstuck", "cancel",
                    "broken_talk", "own_stories", "trust"],
     "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "papers", "zones", "scene",
-                 "arena", "ambush", "wishes"],
+                 "arena", "ambush", "wishes", "copies"],
 }
 # Three scripts of this GAMMA want modules that are not in it. Windows only names them.
 BAD = re.compile(r"LUA error|FATAL ERROR|^! \[[\d:.]+\] +\[s3(?!native\] Lua error: \S*scripts\\(?!s3_))|stack trace")
@@ -84,7 +84,7 @@ def run(world, names, keep, cold, labs=BUILD):
         if not good:
             break  # the players may be anywhere now
     bad = {line.split("] ", 1)[-1].strip()[:200] for name in ("xray_*.log", "s3-crash.txt")
-           for log in root.glob("maps/*/appdata/logs/" + name)
+           for log in [*root.glob("maps/*/appdata/logs/" + name), *root.glob("maps/*/copies/*/appdata/logs/" + name)]
            for line in log.read_text("cp1251", "replace").splitlines() if BAD.search(line)}
     if "trust" in names:  # it forges messages, and has looked at the earlier refusals itself
         bad = {line for line in bad if "[s3server] refused" not in line}

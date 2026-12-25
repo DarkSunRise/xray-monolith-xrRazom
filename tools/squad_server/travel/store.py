@@ -49,6 +49,10 @@ def _identity(netid, nickname):
     return f"{account(netid)},'{nickname}'"
 
 
+def _old(hours, grace):
+    return f"(c.made<now()-interval '{float(hours)} hours' AND c.seen<now()-interval '{float(grace)} hours')"
+
+
 def _bytea(data):
     return f"decode('{bytes(data).hex()}','hex')"
 
@@ -181,7 +185,7 @@ class CharacterStore:
         return [News(int(number), netid, words) for number, words in (row.split("|") for row in rows.splitlines())]
 
     def add_errand(self, level, words) -> News:
-        require(re.fullmatch(r"@[a-z0-9_]+", level) and re.fullmatch(r"[A-Za-z0-9_. -]+", words), "invalid errand")
+        require(re.fullmatch(r"@[a-z0-9_]+", level) and re.fullmatch(r"[A-Za-z0-9_., -]+", words), "invalid errand")
         number = self._sql(f"INSERT INTO s3.errand (level,words) VALUES ('{level}','{words}') RETURNING errand_id;")
         return News(int(number), level, words)
 
@@ -191,3 +195,57 @@ class CharacterStore:
         self._sql(f"DELETE FROM s3.errand WHERE level='{level}' AND errand_id<={int(done)};")
         rows = self._sql(f"SELECT errand_id,words FROM s3.errand WHERE level='{level}' ORDER BY errand_id;")
         return [News(int(number), level, words) for number, words in (row.split("|") for row in rows.splitlines())]
+
+    # Copies of dungeons, see copies.py.
+    def copies(self) -> list[tuple[str, str]]:
+        """Name and level of each one."""
+        return [tuple(row.split("|")) for row in self._sql("SELECT name,level FROM s3.copy ORDER BY number;").splitlines()]
+
+    def make_copy(self, level) -> str:
+        require(re.fullmatch(r"[a-z0-9_]+", level), "invalid level name")
+        return self._sql(f"INSERT INTO s3.copy (level) VALUES ('{level}') RETURNING name;")
+
+    def find_copy(self, level, netid, squad, hours, grace) -> str:
+        """Where this squad has been, or else this player, unless that was too long ago."""
+        ours = f"coalesce(v.squad_id={int(squad or 0)},false)"  # no squad has this number
+        return self._sql("SELECT c.name FROM s3.copy c JOIN s3.copy_visit v USING (name) "
+                         f"WHERE c.level='{level}' AND ({ours} OR v.account_id={account(netid)}) AND NOT {_old(hours, grace)} "
+                         f"ORDER BY {ours} DESC, v.visited DESC LIMIT 1;")
+
+    def visit_copy(self, name, netid, squad):
+        self._sql(f"INSERT INTO s3.copy_visit VALUES ('{name}',{account(netid)},{int(squad) if squad else 'NULL'}) "
+                  "ON CONFLICT (name,account_id) DO UPDATE SET squad_id=excluded.squad_id,visited=now();")
+        self.see_copy(name)
+
+    def see_copy(self, name):
+        self._sql(f"UPDATE s3.copy SET seen=now() WHERE name='{name}';")
+
+    def old_copies(self, hours, grace) -> list[str]:
+        """Those that nobody will enter again, and where no character has stayed."""
+        return self._sql(f"SELECT c.name FROM s3.copy c WHERE {_old(hours, grace)} AND NOT EXISTS (SELECT 1 "
+                         "FROM s3.instance i WHERE i.location=c.name AND (EXISTS (SELECT 1 FROM s3.character "
+                         "WHERE owner_boot=i.boot_id) OR EXISTS (SELECT 1 FROM s3.handoff WHERE target_boot=i.boot_id "
+                         "AND state='prepared'))) ORDER BY c.number;").splitlines()
+
+    def forget_copy(self, name):
+        self._sql(f"DELETE FROM s3.errand WHERE level='@{name}';")
+        self._sql(f"DELETE FROM s3.copy WHERE name='{name}';")
+
+    def add_wish(self, level, netid, words, done_in=None):
+        """For every copy of this level that the player enters, except one where it is already done."""
+        require(re.fullmatch(r"[a-z0-9_]+", level) and re.fullmatch(r"[A-Za-z0-9_., -]+", words), "invalid wish")
+        self.drop_wish(level, netid, words)
+        number = self._sql(f"INSERT INTO s3.copy_wish (level,account_id,words) VALUES ('{level}',{account(netid)},'{words}') "
+                           "RETURNING wish_id;")
+        if done_in:
+            self._sql(f"INSERT INTO s3.copy_granted VALUES ('{done_in}',{int(number)});")
+
+    def drop_wish(self, level, netid, words):
+        require(re.fullmatch(r"[a-z0-9_]+", level) and re.fullmatch(r"[A-Za-z0-9_., -]+", words), "invalid wish")
+        self._sql(f"DELETE FROM s3.copy_wish WHERE level='{level}' AND account_id={account(netid)} AND words='{words}';")
+
+    def grant_wishes(self, name, netids) -> list[News]:
+        """What this copy has not been asked yet for these players."""
+        accounts = ",".join(str(account(one)) for one in netids)
+        rows = self._sql(f"SELECT * FROM s3.grant_wishes('{name}',ARRAY[{accounts}]::bigint[]);")
+        return [News(int(number), "@" + name, words) for number, words in (row.split("|") for row in rows.splitlines())]

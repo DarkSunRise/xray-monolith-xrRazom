@@ -26,11 +26,46 @@ class MapServer(Host):
     A save can be confirmed and still not load, and nobody here can choose another one. So
     there is also a world of a day ago. It gets the characters of the newest save.
     """
-    def __init__(self, folder: Path, level: str, port: int, process=None, boot=None):
-        super().__init__(folder / "appdata", process, level, port)
+    def __init__(self, folder: Path, level: str, port: int, process=None, boot=None, name=None):
+        super().__init__(self.home(folder, level, name) / "appdata", process, level, port, name)
         self.folder = folder
         self.boot = boot or self.boot
         self.players = 0
+
+    # Copies of a dungeon, see copies.py. They share an installation, and each has its own data.
+    @staticmethod
+    def home(folder, level, name):
+        return folder if name in (None, level) else folder / "copies" / name
+
+    def furnish(self, first: "MapServer"):
+        """What the engine wants to find in the data of a copy. A new one begins as the first save of another."""
+        own, installed = self.app, self.folder / "appdata"
+        for sub in ("logs", "savedgames", "screenshots"):
+            (own / sub).mkdir(parents=True, exist_ok=True)
+        for path in installed.glob("*.ltx"):
+            shutil.copyfile(path, own / path.name)
+        settings = own / "user.ltx"
+        text, count = re.subn(rb"(?m)^xrr_host_lan_port [0-9]+", b"xrr_host_lan_port %d" % self.port, settings.read_bytes())
+        require(count == 1, "user.ltx has no port")
+        settings.write_bytes(text)
+        text, count = re.subn(rb"(?m)^(\$app_data_root\$[^\r\n]*\|\s*)appdata\\",
+                              lambda line: line[1] + b"copies\\" + self.name.encode("ascii") + b"\\appdata\\",
+                              (self.folder / "fsgame.ltx").read_bytes())
+        require(count == 1, "fsgame.ltx has no folder for data")
+        (self.folder / f"fsgame-{self.name}.ltx").write_bytes(text)
+        if first and not self.known():
+            new = own / "checkpoint-new"
+            shutil.rmtree(new, ignore_errors=True)
+            shutil.copytree(first._checkpoint(), new, ignore=shutil.ignore_patterns("complete"))
+            (new / "complete").touch()
+
+    def discard(self):
+        """The whole copy, with its world."""
+        require(self.name != self.level, "not a copy")
+        home = self.home(self.folder, self.level, self.name)
+        if home.exists():
+            shutil.rmtree(home)
+        (self.folder / f"fsgame-{self.name}.ltx").unlink(missing_ok=True)
 
     # Confirmed saves.
     @staticmethod
@@ -84,14 +119,14 @@ class MapServer(Host):
 
     # The process.
     @classmethod
-    def adopt(cls, folder, level, port):
+    def adopt(cls, folder, level, port, name=None):
         """Continue with a server that outlived its coordinator."""
         try:
-            state = json.loads((folder / "appdata/s3-process.json").read_text("ascii"))
+            state = json.loads((cls.home(folder, level, name) / "appdata/s3-process.json").read_text("ascii"))
         except (OSError, ValueError):
             return None
         process = processes.find(state["pid"], folder / "bin" / processes.SERVER)
-        return process and cls(folder, level, port, process, state["boot"])
+        return process and cls(folder, level, state.get("port", port), process, state["boot"], name)
 
     def launch(self, start: str, extra=(), rules=b""):
         """Start from the confirmed save, or as a new world."""
@@ -115,13 +150,15 @@ class MapServer(Host):
             file.write(b".")
         older = source and failed >= TRIES and self._complete(aged)
         if older:
-            print(self.level, "does not load, so it continues from an older world", flush=True)
+            print(self.name, "does not load, so it continues from an older world", flush=True)
         if source:
             for name in SAVE:
                 chosen = aged if older and name != SAVE[2] else source
                 if (chosen / name).exists():
                     shutil.copyfile(chosen / name, self.saves / name)
         world = ["-s3_load", WORLD] if source else ["-s3_new", "-s3_start", start]
+        if self.name != self.level:
+            world += ["-fsltx", f"../fsgame-{self.name}.ltx"]
         # Send solver diagnostics to the coordinator's private QA output only on request.
         trace = "-s3_qa_stderr" in extra and "-s3_loopback" in extra
         # By default the engine pins itself to the fastest cores. Every map would crowd onto the same few.
@@ -130,7 +167,8 @@ class MapServer(Host):
             self.folder / "bin" / processes.SERVER, ["-no_cpu_affinity", "-s3_server", "-s3_online", *world, *extra],
             settings=dict(S3_CRASH=str(self.app / "logs/s3-crash.txt")), stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL, stderr=None if trace else subprocess.DEVNULL, **processes.APART)
-        (self.app / "s3-process.json").write_text(json.dumps({"pid": self.process.pid, "boot": self.boot}), "ascii")
+        (self.app / "s3-process.json").write_text(json.dumps({"pid": self.process.pid, "boot": self.boot, "port": self.port}),
+                                                   "ascii")
         return bool(source)
 
     def _keep_log(self, keep=10):

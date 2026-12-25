@@ -12,6 +12,7 @@ local load_slot = args:match("%s%-s3_load%s+([%w_]+)%s")
 local new_game = args:find("%s%-s3_new%s") ~= nil
 local started, initialized, ready, quitting = false, false, false, false
 local count, poll_at, world_at, save_after = 0, 0, 0, 0
+local copy = online and args:find("%s%-fsltx%s")  -- one of several that share an installation
 local quick_commands = online and not args:find("%s%-s3_stock_loading%s")
 local has_characters, request, pending, idle_at
 
@@ -241,6 +242,8 @@ end
 
 function on_xml_read()
     if not enabled then return end
+    -- Settings lie in the installation, and two copies writing them at one moment crash.
+    if copy then ini_file_ex.save = function() end end
     -- StartGame closes the current dialog. Wait until ReloadUI has shown it.
     local cls = ui_main_menu.main_menu
     local update = cls.Update

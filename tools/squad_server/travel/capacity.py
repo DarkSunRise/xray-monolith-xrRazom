@@ -2,6 +2,7 @@
 import re
 
 from .common import require
+from .copies import IDLE_SECONDS
 from .processes import available_mib
 
 
@@ -19,6 +20,8 @@ class Capacity:
     def seconds(self, one):
         if one.level in self.overrides:
             return self.overrides[one.level]
+        if one.copy:
+            return 0 if one.template else min(self.idle, IDLE_SECONDS)
         if not self.adaptive:
             return self.idle
         below = one.level in ("jupiter_underground", "labx8") or re.match(r"l\d+u_", one.level)

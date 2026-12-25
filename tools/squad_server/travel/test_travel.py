@@ -222,7 +222,7 @@ class DatabaseTests(unittest.TestCase):
 class FakeHost:
     """The engine's admission gate, reduced to what the coordinator can see."""
     def __init__(self, level, boot, *records):
-        self.level, self.boot, self.port = level, boot, 1000 + boot
+        self.level, self.name, self.boot, self.port = level, level, boot, 1000 + boot
         self.records = {parse_roster(roster(r)).popitem()[0]: r for r in records}
         self.open = set(self.records)
         self.expected, self.slow, self.dead = set(), set(), False
@@ -290,6 +290,9 @@ class FakeStore(CharacterStore):
         self.levels, self.unsettled = {}, set()
         self.members = {}
         self.rows = []
+
+    def copies(self): return []
+    def old_copies(self, hours, grace): return []
 
     def register(self, boot, level, capacity):
         self.levels[boot] = level

@@ -59,8 +59,9 @@ def publish(path, data):
 
 
 class Host:
-    def __init__(self, app: Path, process, level: str, port: int):
+    def __init__(self, app: Path, process, level: str, port: int, name: str = None):
         self.app, self.process, self.level, self.port = app, process, level, port
+        self.name = name or level  # a copy of a dungeon has its own, see copies.py
         self.boot = uuid4().int >> 65
         self.saves = app / "savedgames"
         self._seen = {}  # reader -> events already searched
@@ -220,7 +221,7 @@ class Host:
             text = path.read_text("ascii")
             path.unlink()
             for one in text.splitlines():
-                told = re.fullmatch(r"(@[a-z0-9_]{1,64}|[0-9]{1,20}) (want|[a-z0-9_]+(?: [A-Za-z0-9_.,-]{1,200}){1,8})", one)
+                told = re.fullmatch(r"(@[a-z0-9_]{1,64}|[0-9]{1,20}) (want|[a-z0-9_]+(?: [A-Za-z0-9_.,-]{1,200}){1,9})", one)
                 if told and told[1][0] == "@":
                     found.append((told[1], told[2]))
                 elif told and 0 < int(told[1]) < 2**64:
@@ -230,9 +231,12 @@ class Host:
         return found
 
     def share_news(self, news):
-        """The server keeps what is for itself and its own players, and ignores the rest."""
+        """The server keeps what is for itself and its own players, and ignores the rest. It knows itself
+        only by its level, so it must not hear what is for another copy."""
         path = self.app / "s3-news.txt"
-        publish(path, "".join(f"{one.number} {one.to} {one.words}\n" for one in news).encode("ascii"))
+        lines = [f"{one.number} {'@' + self.level if one.to == '@' + self.name else one.to} {one.words}\n"
+                 for one in news if isinstance(one.to, int) or one.to == "@" + self.name]
+        publish(path, "".join(lines).encode("ascii"))
         try:
             self.send("news", "news ok")
         finally:

@@ -141,7 +141,13 @@ local function still_lives(key, section, player)
     return met
 end
 
-local function put(name, player, params, again)
+-- A dungeon can have many copies. A thing that a task leaves in one of them waits in the next one too, until its
+-- player has it. The coordinator knows the copies, and ignores this from any other map.
+local function tell_copies(what, name, player, params)
+    s3_news_host.send(here, table.concat({ what, name, player, unpack(params) }, " "))
+end
+
+local function put(name, player, params, again, is_new)
     local key = name == "spawn_object" and table.concat(params, ":", 1, math.min(#params, 3))
     if key and still_lives(key, params[1], player) then return end
     local create = _G.alife_create
@@ -149,6 +155,7 @@ local function put(name, player, params, again)
         local one = create(section, ...)
         if one and player ~= s3_player_host.NOBODY and ini_sys:line_exist(section, "inv_weight") then
             things[one.id] = { section = section, player = player, name = name, params = params, again = again }
+            if is_new then tell_copies("keep", name, player, params) end
         elseif one and key and is_creature(one) then
             ambushes[key] = ambushes[key] or {}
             ambushes[key][one.id] = player
@@ -178,7 +185,11 @@ local function look()
         elseif one.parent_id ~= 65535 then
             things[id] = nil
             local holder = squad_with(one.parent_id)
-            if holder ~= s3_squad_host.journal_key(thing.player) then missing[thing] = holder or "" end
+            if holder ~= s3_squad_host.journal_key(thing.player) then
+                missing[thing] = holder or ""
+            else
+                tell_copies("taken", thing.name, thing.player, thing.params)
+            end
         end
     end
     for thing, holder in pairs(missing) do
@@ -195,10 +206,10 @@ local function look()
     end
 end
 
-local function act(name, player, params)
+local function act(name, player, params, is_new)
     if name == "create_squad" then return s3_story_squads_host.create(player, params, original[name]) end
     if name == "remove_squad" then return s3_story_squads_host.remove(player, params, original[name]) end
-    return put(name, player, params, AGAIN)
+    return put(name, player, params, AGAIN, is_new)
 end
 
 local function note(effect, params)
@@ -226,7 +237,7 @@ function install()
         xr_effects[name] = function(_, _, params)
             local map, player = place(params or {}), s3_player_host.id()
             if player ~= s3_player_host.NOBODY then note(name, params) end
-            if not map or map == here then return act(name, player, params) end
+            if not map or map == here then return act(name, player, params or {}, true) end
             s3_news_host.send(map, table.concat({ name, player, unpack(params or {}) }, " "))
         end
     end

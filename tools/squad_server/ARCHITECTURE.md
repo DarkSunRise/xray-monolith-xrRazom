@@ -115,6 +115,29 @@ The split between a map process, the coordinator and the store is sound: adding 
 
 **Account.** A player is a LAN ID together with a secret key that only their client has. The store keeps a hash of the key. The travel lab has no keys: a LAN ID and a nickname stand in for the account there.
 
+### Dungeons of a squad
+
+A laboratory that others have just cleared is no fun, so the undergrounds named under [`private`](ONLINE.md) belong to whoever goes down. [copies.py](travel/copies.py) holds the settings, [online.py](travel/online.py) the rules.
+
+**A copy is a map.** It has a process, a port, a save and a place in the database of its own, under a name such as `l04u_labx18_7`. So saves, crashes, moves and logins work as everywhere else. The scripts know nothing of it: inside, the map has its usual name. All copies share the installation of their map and add a folder of about 2 MB, `maps/LEVEL/copies/NAME`. Settings of the game lie in the installation, so a copy does not save them.
+
+**Which one.** The first answer counts:
+
+1. The copy where a squadmate is right now
+2. The copy where this squad has been
+3. The copy where this player has been, alone or with others
+4. A new one, from the save that the map had before anybody played it. The coordinator makes this save ahead, once for each level
+
+So the one who goes first decides for the squad. Whoever has never been there goes first to a new copy, and the others follow. Whoever wants friends to help in their own copy goes first themselves.
+
+**How long.** After `hours` a copy is not offered any more, and the next visit makes a new one. It does not end while somebody plays there or has left less than an hour ago, so whoever dies in it can still fetch their things. An empty copy leaves the memory after two minutes. Once a minute the coordinator removes the old ones, with their saves, unless some character has logged out in one. That copy waits for its player.
+
+**A change of the squad** moves nobody. Whoever leaves the squad inside stays where they are, and may return as long as the copy lasts. Whoever joins from outside is let in.
+
+**Tasks.** What a task wants in a dungeon is kept for its player in `s3.copy_wish`, and becomes an errand of every copy that this player or a squadmate enters. When the player's squad has picked the thing up, the wish is over. The same goes for what the dungeon itself puts there for a task, such as the papers of X16: whoever leaves without them finds them again in the next copy.
+
+A dungeon that becomes private in an old world keeps its shared map for whoever is still inside. Everybody else gets a copy.
+
 ### Empty maps and QA preloading
 
 The entry map, occupied maps, arrivals, outstanding logins and both ends of a move are protected by `World._unused`. The next empty map to expire makes room first. Memory pressure is sampled every five seconds on Windows. The coordinator waits for a retiring process to finish and samples again before retiring another. Existing worlds without the two new settings keep the previous fixed timeout and no memory threshold.
@@ -203,6 +226,8 @@ Places where the server does not do what the game means, and what would replace 
 | Raid: a task with a deadline runs by the world's clock | It also runs while nobody of the squad plays | A deadline that counts only while they do |
 | Raid: a client can write the variables of its own character, offers and standing included | A changed client can write itself a good task | Variables that only the server may write |
 | An anomaly that throws a player hours ahead only stuns them | The clock stays where it was | None: the clock belongs to everybody |
+| Someone who has joined another squad after a visit can clear a second copy of a dungeon with them on the same day | More loot than one visit a day | Count visits for each player, and not for the copy |
+| What a private dungeon has made for a task before the thing was picked up is made again in the next copy, whether or not the task is still open | A useless paper on the floor | Ask the journal of the player |
 | An underground or the generators may draw the next emission only an hour after it was due | None known | A schedule drawn by the coordinator |
 | Windows simulation and graphical clients share one executable. The [Linux target](native/README.md) implements only stage 6 | The Windows build still requires the DX11 SDK. Linux keeps CPU model data, weather and HUD parameters, sound events and gameplay callbacks. It lacks GPU rendering, voice capture and Steam matchmaking | Test model, lighting, sound and UI changes against the graphical Windows client. Check gameplay parity before wider use |
 | The optional compact installation filters files by their role | A mod update can put new gameplay metadata in a skipped visual archive | Test it on a fresh QA copy. Retain the donor and a full installation for drawing clients and renderer comparisons |
