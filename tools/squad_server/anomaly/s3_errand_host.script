@@ -118,12 +118,40 @@ local THINGS, LOOK, AGAIN = "s3_errand_things", 2000, 5
 local things = {}  -- id -> { section, player whose task it is for, effect, params, how often it may come again }
 local next_look = 0
 
+-- An ambush of a zone comes for each squad, but not on top of one that still lives: a patrol of GAMMA has room
+-- for seven, and one more ends the map. Whoever has fallen comes anew.
+local AMBUSH = "s3_ambushes"
+local ambushes = {}  -- section, path and point -> ids -> the player who has met them
+
+local function is_creature(one)
+    return IsStalker(nil, one:clsid()) or IsMonster(nil, one:clsid())
+end
+
+local function still_lives(key, section, player)
+    local known, met = ambushes[key] or {}, false
+    for id, whose in pairs(known) do
+        local one = alife_object(id)
+        if not one or one:section_name() ~= section or not is_creature(one) or not one:alive() then
+            known[id] = nil
+        elseif s3_squad_host.journal_key(whose) ~= s3_squad_host.journal_key(player) then
+            met = true
+        end
+    end
+    if not next(known) then ambushes[key] = nil end
+    return met
+end
+
 local function put(name, player, params, again)
+    local key = name == "spawn_object" and table.concat(params, ":", 1, math.min(#params, 3))
+    if key and still_lives(key, params[1], player) then return end
     local create = _G.alife_create
     _G.alife_create = function(section, ...)
         local one = create(section, ...)
         if one and player ~= s3_player_host.NOBODY and ini_sys:line_exist(section, "inv_weight") then
             things[one.id] = { section = section, player = player, name = name, params = params, again = again }
+        elseif one and key and is_creature(one) then
+            ambushes[key] = ambushes[key] or {}
+            ambushes[key][one.id] = player
         end
         return one
     end
@@ -208,6 +236,7 @@ end
 function ready()
     done = alife_storage_manager.get_state()[KEY] or 0
     things = alife_storage_manager.get_state()[THINGS] or {}
+    ambushes = alife_storage_manager.get_state()[AMBUSH] or {}
     s3_news_host.send(here, "want " .. done)
 end
 
@@ -223,6 +252,6 @@ end
 
 function start()
     s3_news_host.on_errand(hear)
-    RegisterScriptCallback("save_state", function(m_data) m_data[KEY], m_data[THINGS] = done, things end)
+    RegisterScriptCallback("save_state", function(m_data) m_data[KEY], m_data[THINGS], m_data[AMBUSH] = done, things, ambushes end)
     RegisterScriptCallback("actor_on_update", look)
 end

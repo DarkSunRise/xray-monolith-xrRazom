@@ -360,6 +360,7 @@ GAMMA lets a story break, because its player has a save from before. Here nobody
 | A thing of the story was in that bag | It stays with its owner | No |
 | "I want the Zone to disappear!" ends GAMMA with an error on purpose | The Zone disappears for the player: a word in the main menu, and the character waits for the next login | Yes |
 | Immortality leads into a grave on another map without a question | It asks first | Yes |
+| A zone calls an ambush for each squad, as in all laboratories. The second squad doubled it, and a patrol with more than seven ended the map | Those of the ambush that still live are not called again. The fallen come anew for the next squad | In the Sarcophagus |
 | A save that a map cannot load any more | The third start in a row takes the world of a day ago, with the newest characters | In a unit test |
 
 A player who hits somebody of a friendly camp by accident is their enemy on that map. The next map, or a new visit after a restart, knows nothing of it.
