@@ -33,7 +33,7 @@ WORLDS = {
                    "daily", "care", "loot", "bag", "share", "leftover", "parting", "hired", "close_up", "unstuck", "cancel",
                    "broken_talk", "own_stories", "trust"],
     "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "papers", "zones", "scene",
-                 "arena"],
+                 "arena", "wishes"],
 }
 # Three scripts of this GAMMA want modules that are not in it. Windows only names them.
 BAD = re.compile(r"LUA error|FATAL ERROR|^! \[[\d:.]+\] +\[s3(?!native\] Lua error: \S*scripts\\(?!s3_))|stack trace")

@@ -188,7 +188,8 @@ Places where the server does not do what the game means, and what would replace 
 | Companions of a story travel without their health and things | They come as new | The whole creature in the record, as with characters |
 | A deadline of a story task (`set_impending_doom_timer`) stays on the client and never reaches the server | Six timed tasks of the Living Legend and Mortal Sin cannot be failed by waiting | A deadline that only counts while somebody of the squad plays. The clock of the world goes on at night, and a day of it is four hours |
 | Any player may take things from the companion of another, as in the co-op | A stranger can rob them | The name of the player who takes, in the question that the engine asks |
-| Two of the wishes at the Wish Granter do what GAMMA does with them: one ends the game with an error, one turns the player into a zombie | Whoever makes them has no save to go back to | An ending that a character survives |
+| The wish for riches crashes the game of whoever makes it. GAMMA creates one of every section with a price, and dies at `mp_medkit_old`, which has no `box_size` | The character stays whole and has not wished yet, so it crashes again | A reward that an online economy bears. The owner decides |
+| Immortality makes no zombie of the player: `gameplay_disguise` of GAMMA knows no such faction and refuses | The player wakes up in the grave and is liked by zombies and Monolith, that is all | Fine, a zombie for ever would be worse |
 | The Bar has one arena | Other squads wait until a fight is over, up to 90 seconds after a victory | Fine for one place |
 | Two squads in two scenes with a camera on one map at the same moment | The game keeps one scene in mind, so the first may wait for ever | The scene in the callback |
 | A zone that is also a light, a particle or a cutscene belongs to the world, about 20 of those that move progress | The first squad uses it up for everybody | A state of these schemes for each squad |
@@ -357,6 +358,8 @@ GAMMA lets a story break, because its player has a save from before. Here nobody
 | A player who changed sides got no story of the new one | The new faction offers its first work | Yes |
 | The bag of a dead player was open to everybody and stayed for ever | It is theirs and their squad's for `stash_hours`, and gone after `stash_days` | Yes |
 | A thing of the story was in that bag | It stays with its owner | No |
+| "I want the Zone to disappear!" ends GAMMA with an error on purpose | The Zone disappears for the player: a word in the main menu, and the character waits for the next login | Yes |
+| Immortality leads into a grave on another map without a question | It asks first | Yes |
 | A save that a map cannot load any more | The third start in a row takes the world of a day ago, with the newest characters | In a unit test |
 
 A player who hits somebody of a friendly camp by accident is their enemy on that map. The next map, or a new visit after a restart, knows nothing of it.

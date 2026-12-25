@@ -1,0 +1,38 @@
+-- Two of the wishes at the Wish Granter are jokes that count on a save. One ends the game with an error on
+-- purpose, "WISH GRANTED!": here the Zone disappears for the player, who finds the character again on the next
+-- login. The other, immortality, leads into a grave on another map: here it asks first. It wants to make a zombie
+-- of the player too, but gameplay_disguise of GAMMA knows no such faction and refuses.
+local question  -- a window that Lua would collect while it is open
+
+local function vanish()
+    CreateTimeEvent("s3_wishes", "vanish", 0, function()
+        XrrNet():EndSession()  -- the last inventory, as on the way to another map
+        XrrNet():SetPendingError("st_s3_wish_zone")  -- the menu shows it
+        exec_console_cmd("disconnect")
+        return true
+    end)
+end
+
+local function ask(immortality)
+    return function()
+        -- After the list of wishes has closed itself.
+        CreateTimeEvent("s3_wishes", "ask", 0, function()
+            question = ui_dyn_msg_box.msg_box_ui("message_box_yes_no", true,
+                                                 game.translate_string("st_s3_wish_immortal"), immortality)
+            return true
+        end)
+    end
+end
+
+function on_game_start()
+    local args = " " .. command_line() .. " "
+    if not args:find("%s%-s3_ingame%s") or args:find("%s%-s3_server%s") then return end
+    local choice = ui_dyn_msg_box.multi_choice
+    ui_dyn_msg_box.multi_choice = function(actions, first, ...)
+        if first == "st_wish_1" then
+            actions[1] = vanish
+            actions[5] = actions[5] and ask(actions[5])  -- Monolith has no such wish
+        end
+        return choice(actions, first, ...)
+    end
+end

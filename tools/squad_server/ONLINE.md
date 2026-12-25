@@ -202,6 +202,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `cancel` | A cancelled task takes its notes along, for its owner only |
 | `papers` | Two strangers find the same papers of a laboratory, each their own, and no third copy |
 | `arena` | A lost fight in the arena, the same one again, and the first fight of the next squad. Nobody else is taken along or wins with them |
+| `wishes` | Two wishes at the Wish Granter: the Zone disappears and is back at the next login, and immortality asks before it leads away. Needs new characters |
 | `broken_talk` | What a talk has taken comes back when it breaks off |
 | `own_stories` | Hidden Threat, the count of the DRX line and the stories of a new faction are each player's own |
 | `share` | Two strangers have the same task with one box. Each finds only their own, and keeps the mark until then. An old share is for everybody, a new one next to it is not. After its days a stash is gone, and what a task needs is not |

@@ -69,4 +69,10 @@
 	<string id="st_s3_return_unsafe">
 		<text>It is not safe here. Type /unstuck in the chat to be led to another camp.</text>
 	</string>
+	<string id="st_s3_wish_zone">
+		<text>WISH GRANTED! The Zone is gone, and the game with it. Your character is safe and waits in the multiplayer menu.</text>
+	</string>
+	<string id="st_s3_wish_immortal">
+		<text>The Zone gives life for a price. You will wake up in an open grave in the Great Swamp, far from here. Zombies and Monolith will take you for one of their own, the rest will stay as they are. Do you want it?</text>
+	</string>
 </string_table>
