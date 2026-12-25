@@ -55,6 +55,7 @@ local function watch(fact, module, name, thing)
             local all = taken()
             all[fact] = thing
             keep(all)
+            quiet_since = time_global()  -- the last talk may be long ago
         end
     end
 end
