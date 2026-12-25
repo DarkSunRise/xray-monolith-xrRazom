@@ -2,6 +2,9 @@
 
 It has no network. SQL goes through one psql session inside the container, whose
 advisory lock also keeps a second coordinator out.
+
+With "database_socket" in world.json somebody else runs PostgreSQL, and psql here reaches
+it through that folder. So a world that is in a container itself needs no access to Docker.
 """
 from pathlib import Path
 import queue
@@ -25,40 +28,43 @@ class DatabaseLost(Exception):
 
 
 class Database:
-    def __init__(self, name, context=DOCKER_CONTEXT):
+    def __init__(self, name, context=DOCKER_CONTEXT, socket=None):
         self.cli, self.name, self.session = ["docker", "--context", context], name, None
+        self.socket = socket
 
-    def docker(self, *args, timeout=60, stdout=subprocess.PIPE):
+    @classmethod
+    def of(cls, config):
+        """The one that world.json names."""
+        return cls(config["database"], config.get("docker_context", DOCKER_CONTEXT), config.get("database_socket"))
+
+    def docker(self, *args, **options):
+        return self._run(self.cli + list(args), **options)
+
+    def _tool(self, name, *args):
+        """A program of PostgreSQL, beside the server or connected to it."""
+        if self.socket:
+            return [name, "-h", self.socket, *args]
+        return [*self.cli, "exec", "-i", "-u", "postgres", self.name, name, *args]
+
+    @staticmethod
+    def _run(command, timeout=60, stdout=subprocess.PIPE):
         try:
-            result = subprocess.run(self.cli + list(args), stdin=subprocess.DEVNULL, stdout=stdout,
+            result = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=stdout,
                                     stderr=subprocess.PIPE, timeout=timeout, check=False, **HIDDEN)
         except subprocess.TimeoutExpired:
-            raise DatabaseLost("docker does not answer") from None
+            raise DatabaseLost(command[0] + " does not answer") from None
         if result.returncode:
-            raise DatabaseLost("docker: " + result.stderr.decode("utf-8", "replace").strip()[:300])
+            raise DatabaseLost(command[0] + ": " + result.stderr.decode("utf-8", "replace").strip()[:300])
         return (result.stdout or b"").decode("utf-8", "replace").strip()
 
     def open(self):
         """Create or start the container, and take the coordinator's lock."""
         self.close()
-        if not self.docker("ps", "-aq", "--filter", f"name=^/{self.name}$"):
-            self.docker("run", "--pull=never", "--detach", "--name", self.name, "--restart", "unless-stopped",
-                        "--network", "none", "--memory", "1g", "--volume", self.name + ":/var/lib/postgresql/data",
-                        "-e", "POSTGRES_PASSWORD=" + secrets.token_urlsafe(24), IMAGE,
-                        "postgres", "-c", "listen_addresses=")
-        self.docker("start", self.name)
-
-        def ready():
-            # The image runs a temporary server while it creates the cluster.
-            try:
-                return self.docker("exec", self.name, "cat", "/proc/1/comm") == "postgres" and \
-                    self.docker("exec", self.name, "pg_isready", "-q", "-U", "postgres") == ""
-            except DatabaseLost:
-                return False
-        wait_for(ready, "PostgreSQL", 90)
-        self.session = subprocess.Popen(self.cli + ["exec", "-i", "-u", "postgres", self.name] + PSQL,
-                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                        **HIDDEN)
+        if not self.socket:
+            self._start()
+        wait_for(self._ready, "PostgreSQL", 90)
+        self.session = subprocess.Popen(self._tool(*PSQL), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL, **HIDDEN)
         self._answers = queue.Queue()
         threading.Thread(target=self._pump, args=(self.session, self._answers), daemon=True).start()
         # A coordinator that was just killed can hold the lock until its session ends.
@@ -71,6 +77,23 @@ class Database:
             self.sql(step.read_text(encoding="utf-8"))
         # A script that fails halfway ends with a COMMIT that undoes it, and psql calls that a success.
         require(int(self.sql("SELECT number FROM s3.version;")) == len(SCHEMAS), "the database could not be updated")
+
+    def _start(self):
+        if not self.docker("ps", "-aq", "--filter", f"name=^/{self.name}$"):
+            self.docker("run", "--pull=never", "--detach", "--name", self.name, "--restart", "unless-stopped",
+                        "--network", "none", "--memory", "1g", "--volume", self.name + ":/var/lib/postgresql/data",
+                        "-e", "POSTGRES_PASSWORD=" + secrets.token_urlsafe(24), IMAGE,
+                        "postgres", "-c", "listen_addresses=")
+        self.docker("start", self.name)
+
+    def _ready(self):
+        # The image runs a temporary server while it creates the cluster. Through a socket nobody can tell the two
+        # apart. If the session hits the first one, it ends, and the coordinator opens the database again.
+        try:
+            return (self.socket or self.docker("exec", self.name, "cat", "/proc/1/comm") == "postgres") and \
+                self._run(self._tool("pg_isready", "-q", "-U", "postgres")) == ""
+        except DatabaseLost:
+            return False
 
     @staticmethod
     def _pump(session, answers):
@@ -102,8 +125,7 @@ class Database:
         path = folder / time.strftime("characters-%Y%m%d-%H%M%S.dump")
         part = folder / "unfinished.tmp"
         with part.open("wb") as file:
-            self.docker("exec", "-u", "postgres", self.name, "pg_dump", "-U", "postgres", "-Fc", "postgres",
-                        stdout=file, timeout=300)
+            self._run(self._tool("pg_dump", "-U", "postgres", "-Fc", "postgres"), stdout=file, timeout=300)
         part.replace(path)
         for old in sorted(folder.glob("characters-*.dump"))[:-keep]:
             old.unlink()

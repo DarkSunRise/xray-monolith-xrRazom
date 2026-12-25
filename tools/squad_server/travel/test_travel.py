@@ -205,15 +205,24 @@ class DatabaseTests(unittest.TestCase):
         with mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("docker", 1)):
             self.assertRaises(DatabaseLost, Database("x").docker, "ps")
 
+    def test_a_database_of_somebody_else_needs_no_docker(self):
+        here = Database.of(dict(database="x"))
+        there = Database.of(dict(database="x", database_socket="/var/run/postgresql"))
+        self.assertEqual(here._tool("pg_dump", "-Fc")[-4:], ["postgres", "x", "pg_dump", "-Fc"])
+        self.assertEqual(there._tool("pg_dump", "-Fc"), ["pg_dump", "-h", "/var/run/postgresql", "-Fc"])
+        with mock.patch.object(there, "_run", return_value=""), mock.patch.object(there, "docker") as docker:
+            self.assertTrue(there._ready())
+        docker.assert_not_called()
+
     def test_unfinished_backup_does_not_take_the_place_of_a_good_one(self):
         with tempfile.TemporaryDirectory() as name:
             folder, database = Path(name), Database("x")
             good = folder / "characters-20260101-000000.dump"
             good.touch()
-            with mock.patch.object(database, "docker", side_effect=DatabaseLost("gone")):
+            with mock.patch.object(database, "_run", side_effect=DatabaseLost("gone")):
                 self.assertRaises(DatabaseLost, database.backup, folder, 1)
             self.assertEqual(list(folder.glob("*.dump")), [good])
-            with mock.patch.object(database, "docker"):
+            with mock.patch.object(database, "_run"):
                 database.backup(folder, 1)
             self.assertEqual(len(list(folder.iterdir())), 1)
             self.assertFalse(good.exists())
