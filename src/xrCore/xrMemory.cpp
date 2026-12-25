@@ -128,8 +128,9 @@ void xrMemory::_destroy()
     if (debug_mode) dbg_dump_str_leaks();
 #endif // DEBUG_MEMORY_MANAGER
 
-	// Release own reference of g_pStringContainer
-	// The actual str_container will be destroyed only when no shared_str instances hold it
+	// No new strings from here on. Those in globals and other modules end later and still count their
+	// references in the container, so it stays until the process is gone.
+	xr_new<intrusive_ptr<str_container>>(g_pStringContainer);
     g_pStringContainer = nullptr;
 
 	xr_delete(g_pSharedMemoryContainer);

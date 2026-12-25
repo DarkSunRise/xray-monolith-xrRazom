@@ -1453,23 +1453,11 @@ void CInifile::Load(IReader* F, LPCSTR path
 	}
 
 	// Cleanup
-	OverrideToFilename.clear();
-	SectionToFilename.clear();
-	SectionsToDelete.clear();
-	BaseParentDataMap.clear();
-	BaseData.clear();
-	OverrideParentDataMap.clear();
-	OverrideData.clear();
-	OverrideModifyListData.clear();
-
-	OverrideToFilename.rehash(0);
-	SectionToFilename.rehash(0);
-	SectionsToDelete.rehash(0);
-	BaseParentDataMap.rehash(0);
-	BaseData.rehash(0);
-	OverrideParentDataMap.rehash(0);
-	OverrideData.rehash(0);
-	OverrideModifyListData.rehash(0);
+	// clear() and rehash(0) keep the smallest table of each of these for as long as the file is open.
+	// A GAMMA map has more than a thousand of them open and lost 95 MB to that.
+	const auto release = [](auto&... maps) { (std::decay_t<decltype(maps)>().swap(maps), ...); };
+	release(OverrideToFilename, SectionToFilename, SectionsToDelete, BaseParentDataMap,
+		BaseData, OverrideParentDataMap, OverrideData, OverrideModifyListData);
 }
 
 // demonized: print DLTX override info
