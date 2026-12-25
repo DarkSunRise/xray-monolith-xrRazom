@@ -185,7 +185,9 @@ function install()
     local pick = xr_logic.pick_section_from_condlist
     xr_logic.pick_section_from_condlist = function(actor, npc, condlist)
         -- Squads and camps ask too, and their id is a number.
-        if bout and npc and type(npc.id) == "function" and (ours[npc:id()] or npc:section():find(ENEMIES)) then
+        if npc and type(npc.id) == "function" and (ours[npc:id()] or npc:section():find(ENEMIES)) then
+            -- Whoever asks for a fight sets off the place at once. Before begin() its enemies would be swept away.
+            if not bout then return nil end
             return s3_player_host.within(bout.player, pick, actor, npc, condlist)
         end
         return pick(actor, npc, condlist)
