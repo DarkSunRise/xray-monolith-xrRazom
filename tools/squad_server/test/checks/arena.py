@@ -7,6 +7,11 @@ BAR, FIGHT = "l05_bar", "bar_arena_fight_1"
 DOORS = "(function() local p = patrol('t_walk_2'):point(0) return p.x .. ' ' .. p.y .. ' ' .. p.z end)()"
 MINE = "db.actor:object('bread') ~= nil and db.actor:object('bread'):id() or 0"
 IN_ARENA = "(XrrPlayers():GetPeerVar('arena_deposit') or '') ~= '' and db.actor:object('wpn_colt1911_duty') ~= nil"
+COLTS = """(function()
+    local n = 0
+    db.actor:iterate_inventory(function(_, one) if one:section() == 'wpn_colt1911_duty' then n = n + 1 end end, db.actor)
+    return n
+end)()"""
 ENEMY = """(function()
     for id, st in pairs(db.storage) do
         local one = st.object
@@ -24,7 +29,7 @@ def fight(client):
 
 def is_out(client, thing):
     wait_for(lambda: client.lua(IN_ARENA) == "false" and client.lua(MINE) == thing, "their own things again", 60)
-    require(client.lua("db.actor:object('wpn_colt1911_duty') == nil") == "true", "a weapon of the arena outside")
+    require(client.lua(COLTS) == colts[client], "a weapon of the arena outside")
 
 
 def win(client):
@@ -49,6 +54,7 @@ for client, walk in walks.items():
     walk.move(*doors)
     walk.give("bread")
     things[client] = client.lua(MINE)
+colts = {client: client.lua(COLTS) for client in things}  # of their own
 time.sleep(3)
 
 fight(first)
