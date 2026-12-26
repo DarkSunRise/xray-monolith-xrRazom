@@ -1,7 +1,15 @@
 """Stashes and one task of two players who join and part: a mate may use what the other one knew before,
 only until they part. What both have learned is for both. Of two same tasks one is left."""
 from market import close
-from stash import CACHE, HAS, INSIDE, ITEM, MARK, MARKED, STAGE, again, gets, identity, leave, look_into, take, turn_in
+from stash import CACHE, HAS, INSIDE, ITEM, MARK, STAGE, again, gets, identity, leave, look_into, take, turn_in
+
+# After long evenings both may have their own stash in every box. What waits for no task becomes old enough to go.
+FORGET = """do
+    for _, shares in pairs(alife_storage_manager.get_state().s3_stashes or {}) do
+        for _, one in ipairs(shares) do if not one.task then one.at = one.at - 30 * 24 * 3600 end end
+    end
+    s3_loot_host.clear_old()
+end"""
 
 walks = {first: Walk(lab, first), second: Walk(lab, second)}
 lab.gather()
@@ -9,13 +17,7 @@ ids = {player: identity(lab, nick) for player, nick in ((first, TRAVELLER), (sec
 
 
 def learn(player):
-    """-> a box that is new to the other one. After long evenings they may have their own stash in it."""
-    theirs = (second if player is first else first).lua(MARKED).split()
-    for _ in range(30):
-        box = gets(lab, ids[player], lambda: player.lua("XrrPda():SendPdaStashReveal(65000, '')"))
-        if box not in theirs:
-            return box
-    raise RuntimeError("the other one knows every box")
+    return gets(lab, ids[player], lambda: player.lua("XrrPda():SendPdaStashReveal(65000, '')"))
 
 
 def marked(player, box, seen):
@@ -39,6 +41,8 @@ def collect(player, box):
 for player in (first, second):
     protect(player)
     require(player.lua(STAGE) == "nil" and player.lua(HAS) == "0", "an earlier check has left its task")
+lab.lua(FORGET)
+time.sleep(3)  # for the marks
 box = learn(first)
 marked(first, box, "true")
 marked(second, box, "false")
