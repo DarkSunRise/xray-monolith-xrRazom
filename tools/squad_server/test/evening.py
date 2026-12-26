@@ -324,6 +324,8 @@ class Evening:
             me.visit(level, *(self.doors.get(level) or next(one[1:] for one in self.places if one[0] == level)))
             bags = wait_for(lambda: self.ask(BAGS % me.client.nickname, where).split(), "the bag on the map of the death", 30, 1)
         for bag in bags:
+            if me.lab.lua(f"alife_object({bag}) ~= nil") == "false":
+                continue  # one that was emptied a moment ago. What is missing shows below
             me.move(*me.lab.lua(f"(function() local p = alife_object({bag}).position return p.x .. ' ' .. p.y .. ' ' .. p.z end)()").split())
             time.sleep(2)
             require(look_into(me.lab, me, bag) > 0, "nothing in the bag")
@@ -379,6 +381,8 @@ class Evening:
                 me.hang_up()
                 return f"{task}: whoever gave it has been killed"
             me.hang_up()
+            if result["result"] != "ok" and me.lab.lua(f"(function() local one = alife_object({number}) return one ~= nil and (not one.alive or one:alive()) end)()") == "false":
+                return f"{task}: whoever gave it has been killed"
             if result["result"] not in ("ok", "taken and cancelled", "taken, leads to another map"):
                 raise Trouble(f"{task} on {level}: {result}")
             me.fine()
