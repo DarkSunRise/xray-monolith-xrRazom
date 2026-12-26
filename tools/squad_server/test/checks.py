@@ -33,7 +33,7 @@ WORLDS = {
     "lab-online": ["errand", "same_step", "story", "news", "news_crash", "scopes", "calls", "magazine", "unlocks", "owner", "menu",
                    "daily", "care", "loot", "bag", "share", "leftover", "parting", "hired", "close_up", "unstuck", "cancel",
                    "broken_talk", "own_stories", "actions", "last_words", "no_free_box", "outlived", "trust"],
-    "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "papers", "zones", "scene",
+    "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "doorstep", "papers", "zones", "scene",
                  "arena", "ambush", "wishes", "copies"],
 }
 # Three scripts of this GAMMA want modules that are not in it. Windows only names them.

@@ -257,6 +257,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `last_words` | A map stands it when an object plays a sound after the map's own actor has gone |
 | `close_up` | The camera of a player who walks into a stalker, another player or a mutant does not jump |
 | `underground` | A learnt road, a door down and one up. Whoever stays below is not led out after the other player |
+| `doorstep` | Whoever has asked at an exit may step aside while the other map starts |
 | `trust` | Forged messages are refused, broken ones do no harm, and no honest player was refused in the checks before |
 
 [stories](test/stories) are longer: Living Legend, Mortal Sin and Operation Afterglow for a loner, walked from map to map with [walk.py](test/walk.py), 10 to 12 minutes each and in this order. The walker says what the phrases say and goes where the tasks point. It does not fight: whoever a task wants dead falls by itself. They need the world of all 33 maps.

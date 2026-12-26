@@ -6,6 +6,7 @@ local ingame = false
 local trips = {}     -- LAN identity -> its only departure
 local arrivals, sent = 0, 0
 local denied_at = {}  -- LAN identity -> its last refusal
+local ASIDE = 30      -- m from the exit, where a player may wait for the other map to start
 
 local function report(state, trip)
     event("travel " .. state .. " " .. trip.nick .. " " .. trip.nonce)
@@ -84,6 +85,16 @@ local function arrival(trip)
     return string.format(" %.3f %s %.3f", x + 0.6 * math.cos(angle), y, z + 0.6 * math.sin(angle))
 end
 
+local function position_of(trip)
+    local players = XrrPlayers()
+    for i = 1, players:GetPeerCount() do
+        if players:GetPeerNetidAt(i) == trip.id then
+            local body = level.object_by_id(players:GetPeerLocalIdAt(i))
+            return body and body:position()
+        end
+    end
+end
+
 -- The coordinator reads and deletes this private file after the status event.
 local function publish(trip)
     local file = io.open(file_path("s3-exit-" .. trip.nick .. "-" .. trip.nonce .. ".txt"), "w")
@@ -111,6 +122,8 @@ local function step(trip, now)
             if now >= trip.check_at + 3000 then deny(trip) end
             return
         end
+        local at = position_of(trip)
+        trip.from = at and vector():set(at)
     end
     if not publish(trip) then return deny(trip) end
     -- The player did not ask through our own exit, and does not know that this takes time.
@@ -131,8 +144,11 @@ local function pending(nick, id)
 end
 
 local function still_there(trip)
-    if trip.place then return XrrTravel():Ready(trip.id, trip.conn) end
-    return s3_game.routes().zone_id(trip.name) == trip.zone and XrrTravel():Allowed(trip.id, trip.conn, trip.zone)
+    if not XrrTravel():Ready(trip.id, trip.conn) then return false end
+    if trip.place then return true end
+    -- They were in the exit when they asked. The other map takes half a minute to start, and who waits walks about.
+    local at = position_of(trip)
+    return at and trip.from and at:distance_to(trip.from) < ASIDE
 end
 
 local commands = {}
