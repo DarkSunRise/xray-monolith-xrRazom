@@ -44,11 +44,15 @@ CHECKS = ("daily", "bag", "care", "unstuck", "hired", "leftover", "parting", "lo
           "people", "calls", "broken_talk", "copies_of_a_squad")
 KINDS = "actor_has_fetch_item", "drx_sl_quest_item_task_status", "measure_task", "assault_task_status_functor", "bounty_task"
 # Of the player's own things. Bolts come and go by themselves, and only an avatar on the server gets a device_pda.
+# Rounds and not boxes: the game puts two boxes that are not full into one when a world loads
 THINGS = """(function()
     local all, parts = {}, {}
     local owner = %s
     if not owner then return 'none' end
-    owner:iterate_inventory(function(_, one) local s = one:section() all[s] = (all[s] or 0) + 1 end, owner)
+    owner:iterate_inventory(function(_, one)
+        local s = one:section()
+        all[s] = (all[s] or 0) + (IsAmmo(one) and one:ammo_get_count() or 1)
+    end, owner)
     for s, n in pairs(all) do if s ~= 'bolt' and s ~= 'device_pda' then parts[#parts + 1] = s .. '=' .. n end end
     table.sort(parts)
     return table.concat(parts, ',')
