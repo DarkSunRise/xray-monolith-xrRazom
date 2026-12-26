@@ -18,7 +18,6 @@
 #include "game_level_cross_table.h"
 
 #include "UIGameSP.h"
-#include "xrRazom/bridge/xrr_bridge_core.h"
 #include "xrRazom/bridge/xrr_bridge_session.h"
 #include "../xrengine/xr_collide_form.h"
 
@@ -178,7 +177,8 @@ bool CLevelChanger::get_reject_pos(Fvector& p, Fvector& r)
 bool CLevelChanger::feel_touch_contact(CObject* object)
 {
 	// xrRazom: an avatar is an actor too, on the server and for every other player. Its own client asks for the trip.
-	if (xrr_level_is_kept() || xrr_is_player_dummy(object->ID()))
+	// One that leaves stands here for a moment after it has stopped to count as an avatar.
+	if (xrr_level_is_kept() || object != g_actor)
 		return false;
 	bool bRes = ((((CCF_Shape*)CFORM())->Contact(object)) != 0);
 	bRes = bRes && smart_cast<CActor*>(object) && smart_cast<CActor*>(object)->g_Alive();
