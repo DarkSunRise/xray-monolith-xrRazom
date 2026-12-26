@@ -25,9 +25,14 @@ wait_for(lambda: lab.lua("""(function()
 end)()""", BELOW) == "1", "the item of the story in the underground", 20)
 same_character(a, seen)
 require(second.do("observe")["map"] == SURFACE, "the other one was taken along")
+second.send("guide", BELOW, 9.5, -8.2, 58.9)
+require(second.result()["map"] == BELOW, "wrong map")
+second.meet(TRAVELLER)
 first.send("step", 83.4, -20.4, -186.7)  # agru_level_changer_to_agroprom_2
 up = first.result()
 require(up["map"] == SURFACE and distance(up, (70.4, -2.4, -261.3)) < 5, "not at the way out")
 same_character(seen, up)
+time.sleep(5)  # their game has seen the other one in the exit
+require(second.lua("level.name() .. ' ' .. modxml_s3_travel.state()") == BELOW + " idle", "led out after the other player")
 for client in (first, second):
     protect(client, False)

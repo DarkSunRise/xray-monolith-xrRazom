@@ -267,8 +267,8 @@ replaces `reset_all_relations` with a no-op on the peer. The host owns the matri
 
 The dialog itself never changes the level. At a map edge the drop point lies inside an engine level
 changer, and `CLevelChanger::feel_touch_new` (`level_changer.cpp`) changes the level when the actor
-arrives. The changer accepts any alive `CActor` (`CLevelChanger::feel_touch_contact`), a peer avatar on
-the host included, and `game_sv_Single::change_level` never checks who sent `M_CHANGE_LEVEL` †. The
+arrives. In vanilla the changer accepts any alive `CActor` (`CLevelChanger::feel_touch_contact`). xrRazom
+leaves out the avatars of other players: their own client asks. `game_sv_Single::change_level` never checks who sent `M_CHANGE_LEVEL` †. The
 trigger in front of the dialog is not a changer: an `sr_teleport` restrictor whose `on_actor_inside`
 tests `db.actor` only. Map-edge transitions and same-level teleports use the same dialog. Only map-edge sections are
 listed in `txr_routes.routes`, so that table tells them apart.

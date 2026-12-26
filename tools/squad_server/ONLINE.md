@@ -252,7 +252,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `scene` | A scene of Hidden Threat goes on when its camera has landed, for the prisoner alone |
 | `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
 | `close_up` | The camera of a player who walks into a stalker, another player or a mutant does not jump |
-| `underground` | A learnt road, a door down and one up |
+| `underground` | A learnt road, a door down and one up. Whoever stays below is not led out after the other player |
 | `trust` | Forged messages are refused, broken ones do no harm, and no honest player was refused in the checks before |
 
 [stories](test/stories) are longer: Living Legend, Mortal Sin and Operation Afterglow for a loner, walked from map to map with [walk.py](test/walk.py), 10 to 12 minutes each and in this order. The walker says what the phrases say and goes where the tasks point. It does not fight: whoever a task wants dead falls by itself. They need the world of all 33 maps.
