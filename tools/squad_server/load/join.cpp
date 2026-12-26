@@ -11,7 +11,7 @@
 namespace {
 using Msg = XrrMsgType;
 constexpr uint8_t protocol = 162;
-constexpr char version[] = "1.5-s3ds.3";
+constexpr char version[] = "1.6-s3ds.3";
 
 // Must match the message-table build used by XrrRpcDispatcher.
 constexpr uint32_t fnv(const char* s, uint32_t hash) {

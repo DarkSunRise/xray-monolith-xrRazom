@@ -8,12 +8,6 @@ can write an ordinary Anomaly script mod, you can do everything described here.
 If something here doesn't match what you see in game, open an issue — don't
 fight it alone.
 
-> **Updating a patch written for 1.4?** `XrrMirrors():IsMirror` and a few
-> other calls are gone in 1.5. The full list is in
-> [Changes since 1.4](lua_api.md#changes-since-14) in the API reference.
-> From 1.3, read [Changes since 1.3](lua_api.md#changes-since-13) too: host
-> news became local unless you share it (§8).
->
 > **†** marks behaviour that has not been run in-game yet.
 
 **First patch? Read §1–§3** (the model, which machine you are on, the golden
@@ -68,6 +62,7 @@ source of worked examples. Unfamiliar terms are in the
 10. [Anomaly scripting facts that bite patches](#10-anomaly-scripting-facts-that-bite-patches)
 11. [Testing your patch](#11-testing-your-patch)
 12. [Things that are NOT yours to solve](#12-things-that-are-not-yours-to-solve)
+13. [Updating an older patch](#13-updating-an-older-patch)
 
 ---
 
@@ -163,20 +158,6 @@ if XrrIsConnected() then
     XrrPlayers():SetPeerVar("mymod_charge", tostring(charge))
 end
 ```
-
-**Deprecated names.** 1.4's function predicates still work in 1.5 and are
-removed in 1.6. Each returns its replacement's value and logs one line per
-script VM at its first call:
-
-| Old | New | The warning |
-| --- | --- | --- |
-| `XrrIsHosted()` | `XrrHosting` | `[xrRazom] deprecated: XrrIsHosted() - use XrrHosting (caller <file>:<line>)` |
-| `XrrIsHost()` | `XrrOwnsWorld` | `[xrRazom] deprecated: XrrIsHost() - use XrrOwnsWorld (caller <file>:<line>)` |
-| `XrrIsClient()` | `XrrPeering` | `[xrRazom] deprecated: XrrIsClient() - use XrrPeering (caller <file>:<line>)` |
-
-The new names are globals: drop the parentheses. The caller's file and line
-are filled in only when the game runs with `-dbg`; otherwise they print as
-`?:?`.
 
 If your mod should also load on installs **without** xrRazom (plain Anomaly),
 test for xrRazom itself first. `XrrNet` is an engine global of every xrRazom
@@ -2159,3 +2140,29 @@ not to a mod patch:
 If supporting your mod seems to require any of those, open an issue rather
 than writing a workaround: extending the framework beats a patch that fights
 it.
+
+---
+
+## 13. Updating an older patch
+
+- **From 1.5:** `XrrIsHost()`, `XrrIsHosted()` and `XrrIsClient()` are
+  deprecated in 1.6 (below); the full list is in
+  [Changes since 1.5](lua_api.md#changes-since-15) in the API reference.
+- **From 1.4:** read [Changes since 1.4](lua_api.md#changes-since-14) too:
+  `XrrMirrors():IsMirror` and a few other calls are gone.
+- **From 1.3:** read [Changes since 1.3](lua_api.md#changes-since-13) as well:
+  host news became local unless you share it (§8).
+
+**Deprecated names.** 1.5's function predicates still work in 1.6 and are
+removed in 1.7. Each returns its replacement's value and logs one line per
+script VM at its first call:
+
+| Old | New | The warning |
+| --- | --- | --- |
+| `XrrIsHosted()` | `XrrHosting` | `[xrRazom] deprecated: XrrIsHosted() - use XrrHosting (caller <file>:<line>)` |
+| `XrrIsHost()` | `XrrOwnsWorld` | `[xrRazom] deprecated: XrrIsHost() - use XrrOwnsWorld (caller <file>:<line>)` |
+| `XrrIsClient()` | `XrrPeering` | `[xrRazom] deprecated: XrrIsClient() - use XrrPeering (caller <file>:<line>)` |
+
+The new names are globals: drop the parentheses. The caller's file and line
+are filled in only when the game runs with `-dbg`; otherwise they print as
+`?:?`.
