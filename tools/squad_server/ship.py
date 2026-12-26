@@ -50,6 +50,7 @@ def from_volume(tar, volume, folder, target, names=(".",)):
             one.uid = one.gid = 0
             one.uname = one.gname = ""
             tar.addfile(one, source.extractfile(one) if one.isreg() else None)
+    process.stdout.read()  # tar fills up its last block, and docker does not end before somebody takes that
     if process.wait():
         raise SystemExit(f"could not read {folder} of {volume}")
 
