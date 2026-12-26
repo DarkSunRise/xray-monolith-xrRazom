@@ -88,9 +88,9 @@ case ${1:-} in
     update)
         [ -f "${2:-}" ] || fail "Name the file: ./squad3.sh update squad3-update.tar"
         file=$(readlink -f "$2")
-        tar -tf "$file" squad3/version squad3/build/native-linux/portable/s3_sim >/dev/null 2>&1 || fail "$2 is not whole. Copy it again."
+        tar -tf "$file" squad3/version squad3/build/native-linux/portable/s3_sim squad3/donor/gamedata/scripts >/dev/null 2>&1 || fail "$2 is not whole. Copy it again."
         if runs squad3-world; then stop; fi
-        rm -rf ds build
+        rm -rf ds build donor/gamedata/configs donor/gamedata/scripts
         tar -xf "$file" --strip-components=1
         exec ./squad3.sh start ;;
     *) sed -n '2,14s/^# \{0,1\}//p' squad3.sh ;;

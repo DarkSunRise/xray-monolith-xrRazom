@@ -68,8 +68,8 @@ def ship(out, update):
         add(tar, "world.json", json.dumps(settings, indent=1).encode())
         add(tar, "version", time.strftime("%Y-%m-%d %H:%M:%S\n").encode())
         from_volume(tar, BUILD, "portable", "build/native-linux/portable", ENGINE)
-        if not update:
-            from_volume(tar, WORLDS, "source", "donor")
+        # An update brings the text of the mods too: a player whose mods differ from the server's is refused.
+        from_volume(tar, WORLDS, "source", "donor", ("gamedata/configs", "gamedata/scripts") if update else (".",))
     part.replace(path)
     print("Packed", path, f"{path.stat().st_size / 2**30:.1f} GiB")
 

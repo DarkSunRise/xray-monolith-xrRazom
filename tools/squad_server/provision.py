@@ -3,6 +3,8 @@
 On Linux only --role online with --headless-only, from a packed simulation donor. The engine there is build/native-linux/portable.
 """
 import argparse
+import filecmp
+import hashlib
 import importlib
 import json
 import os
@@ -147,6 +149,55 @@ def own_name(folder, name):
     return folder/(name if WINDOWS else str(name).lower())
 
 
+def mod_files(game):
+    """Every file under gamedata by its name in small letters."""
+    return {str((Path(folder)/name).relative_to(game)).lower(): Path(folder)/name
+            for folder, _, names in os.walk(game/'gamedata') for name in names}
+
+
+def follow_mods(base, game, headless_only):
+    """An existing installation gets the mods of the game it was made from, after somebody has changed them there.
+
+    A player whose mods differ from the server's is refused, so all have to come from one place.
+    """
+    if not base.follows:
+        base.follows = mod_files(base.path)
+        lines = sorted(f'{name} {(stat := path.stat()).st_size} {stat.st_mtime_ns}' for name, path in base.follows.items())
+        base.stamp = hashlib.sha256('\n'.join(lines).encode()).hexdigest()
+    marker = game/'s3-mods.txt'
+    if marker.is_file() and marker.read_text('ascii') == base.stamp:
+        return
+    if headless_only:
+        from headless_assets import keep
+    mine, changed = mod_files(game), 0
+    for name, src in base.follows.items():
+        # The game writes the first two by itself.
+        if src.name in ('axr_options.ltx', 'cache_dbg.ltx', 'xrrazom_lan_id.bin') or src.name in own_scripts or \
+                headless_only and not keep(src.relative_to(base.path)):
+            continue
+        dst = mine.get(name)
+        if dst and (os.path.samefile(src, dst) or filecmp.cmp(src, dst, False)):
+            continue
+        dst = dst or own_name(game, src.relative_to(base.path))
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        part = dst.with_name(dst.name + '.s3new')
+        part.unlink(missing_ok=True)
+        (os.link if src.suffix.lower() in immutable else shutil.copyfile)(src, part)
+        os.replace(part, dst)  # never into the old file, which may be a hard link
+        changed += 1
+    for name in mine.keys() - base.follows.keys():
+        # These work by being there. What is ours comes back right after this.
+        if mine[name].suffix == '.script' or mine[name].name.startswith('mod_') and mine[name].suffix == '.ltx':
+            mine[name].unlink()
+    marker.write_text(base.stamp, 'ascii')
+    print('Mods', game, changed, 'files changed', flush=True)
+
+
+class Mods:
+    def __init__(self, path):
+        self.path, self.follows, self.stamp = path, None, None
+
+
 def install(base, dest, role, qa, port, nick, max_players, interactive=False, headless_only=False):
     if headless_only:
         from headless_assets import keep
@@ -233,7 +284,7 @@ def redeploy(root, clients):
 def prepare_world(base, root, config, clients, headless_only=False):
     """An online world: one installation per map, and QA clients on request.
 
-    Repeated calls only put the current build and settings into what exists.
+    Repeated calls only put the current build, mods and settings into what exists.
     Worlds, characters and identities stay.
     """
     root.mkdir(parents=True, exist_ok=True)
@@ -260,6 +311,7 @@ def prepare_world(base, root, config, clients, headless_only=False):
             src, dst = base/'s3-media.txt', game/'s3-media.txt'
             if src.is_file() != dst.is_file() or (src.is_file() and src.read_bytes() != dst.read_bytes()):
                 raise SystemExit('Use a new directory to switch simulation media formats')
+    mods = Mods(base)
     for game, role, port, nick in games:
         server = role == 'server'
         # An unattended client runs the test driver, and a map never does.
@@ -268,6 +320,7 @@ def prepare_world(base, root, config, clients, headless_only=False):
                 raise SystemExit(f'{game} is not a part of this world')
             with (game/'bin'/(SERVER if server else CLIENT)).open('r+b'):
                 pass  # fails while that game runs
+            follow_mods(mods, game, headless_only)
             deploy(game, server, True, interactive=server)
             write_settings(base, game/'appdata', server, True, port, nick, world['players'], False)
         else:
