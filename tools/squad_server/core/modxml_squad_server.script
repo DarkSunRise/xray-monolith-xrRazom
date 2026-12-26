@@ -242,9 +242,10 @@ end
 
 function on_xml_read()
     if not enabled then return end
-    -- Settings lie in the installation, and two copies writing them at one moment crash.
+    -- Settings lie in the installation, and two copies writing them at one moment crash. A new game reads
+    -- its start back from there, and whoever begins one is alone: the others are copies of it.
     -- The object of the game is made before _g_patches.script replaces its class, so it needs that by itself.
-    if copy then
+    if copy and not new_game then
         ini_file_ex.save = function() end
         axr_main.config.save = ini_file_ex.save
     end
