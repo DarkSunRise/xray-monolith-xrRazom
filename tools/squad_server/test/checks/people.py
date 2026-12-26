@@ -88,6 +88,7 @@ for level, names in PLACES.items():
         one:hit(bullet)
     end""", level)
     require(lab.lua(f"get_story_object('{foe}'):alive()", level) == "true", foe + " died")
+    wait_for(lambda: first.lua(f"get_story_object('{foe}') ~= nil") == "true", f"{foe} to be seen by the player", 20)
     # A client of an enemy faction says that it has hit them, as when a player shoots.
     first.lua(f"""do
         local one, bullet = get_story_object('{foe}'), hit()

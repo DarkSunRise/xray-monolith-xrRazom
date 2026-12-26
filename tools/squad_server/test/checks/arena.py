@@ -54,6 +54,9 @@ for client, walk in walks.items():
     walk.move(*doors)
     walk.give("bread")
     things[client] = client.lua(MINE)
+for client in things:  # the game offers nobody a fight that they have won, on some evening before
+    for info in (f"{FIGHT}_done", f"{FIGHT}_reward"):
+        client.lua(f"do if db.actor:has_info('{info}') then db.actor:disable_info_portion('{info}') end end")
 colts = {client: client.lua(COLTS) for client in things}  # of their own
 time.sleep(3)
 
