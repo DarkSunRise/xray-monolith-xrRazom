@@ -261,6 +261,10 @@ python -B tools\squad_server\test\live.py stop ROOT
 
 [every_task.py](test/every_task.py) walks the ordinary tasks: two clients on different maps ask everybody for work, take each task, bring or kill what it wants, hand it in and look at the pay. `factions=` does it for the people who are enemies of a loner, and `squad=True` once more with one player who takes a task and a mate who does it. Things and deaths come from the script, so this tests tasks and not fights. A result is a line of `tasks.jsonl` in the world's folder, and a second run goes on where the first one ended. A loner takes about 25 minutes, all factions an hour, and the squad half an hour more.
 
+[evening.py](test/evening.py) is a long evening of two friends on a world that nobody puts in order: hours of roads, camps, fights, deaths with a way back for the bag, work, trade, lost connections, laboratories, crashes of a map and restarts of the world, in a random order. Here the players shoot and die by the rules. After every step they have what they had, and the client, the server and the database agree about it. What goes wrong is written down with the ends of the logs, and the evening goes on. Start the world with `--fight`, and with `--net 40,1,1` for a bad network. The same `seed` gives the same dice, but not the same evening, because the world goes its own way.
+
+[every_road.py](test/every_road.py) walks through every exit of every map of the surface.
+
 A check brings both players back to Cordon by itself, so the order does not matter. The ones about learning work once per character, then need `reload ROOT --new`.
 
 They all need a world whose database name ends in `-qa`, prepared with `--clients 2` and `"server_flags": ["-s3_loopback"]`. They erase its characters. `copies` also needs `"private": {"maps": ["l04u_labx18"]}` in the world of all maps, and `"idle_seconds": 15` in the entry of that map. The other undergrounds stay shared there, because some checks want strangers to meet in them.

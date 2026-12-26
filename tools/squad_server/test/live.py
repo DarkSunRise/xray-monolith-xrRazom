@@ -154,15 +154,19 @@ def obey(lab, action, text, name):
         exec(compile(text, name, "exec"), space)
 
 
-def start(root, gpu, plan):
+def start(root, gpu, plan, fight=False, net=None):
     run_online.check_client_mode(root, gpu)
     lab = Live(root)
     lab.plan = plan
     if gpu:
         lab.client_flags = []
     lab.client_flags += ["-s3_idle", "100000", "-s3_profile"]
+    if fight:
+        lab.client_flags += ["-s3_fight", str(HERE.parent / "load/combat.lua")]
     try:
         lab.start_with("-s3_profile", "-full_dumps")  # a crash of a map leaves all its memory
+        if net:
+            lab.internet(net)
         lab.prepare(False)
         provision.redeploy(root, True)
         lab.open()
@@ -215,11 +219,13 @@ if __name__ == "__main__":
     parser.add_argument("--new", action="store_true", help="reload into a new world")
     parser.add_argument("--clients", action="store_true", help="reload with new processes of the clients")
     parser.add_argument("--gpu", action="store_true", help="start clients that draw, for screenshots")
+    parser.add_argument("--fight", action="store_true", help="start clients that can shoot and be hurt, for evening.py")
+    parser.add_argument("--net", metavar="PING,LOSS,REORDER", help="delay and lose packets on every map, as in run_online.py")
     parser.add_argument("--plan", default="", help="ordered checks for QA preloading")
     a = parser.parse_args()
     root = a.root.resolve(strict=True)
     if a.action == "start":
-        start(root, a.gpu, a.plan.split())
+        start(root, a.gpu, a.plan.split(), a.fight, a.net)
     else:
         text = "new " * a.new + "clients" * a.clients
         tasks = [(a.code or text, a.plan if a.action == "reload" else "-c")]

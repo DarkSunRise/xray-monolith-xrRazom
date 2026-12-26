@@ -1,5 +1,5 @@
 """A task that its player has cancelled leaves nothing behind that keeps them from taking work again."""
-from stash import TASK, identity, take
+from stash import TASK, again, identity, take
 
 NOTE = "drx_sl_quest_item_task_3_started"
 IN = "task_manager.get_task_manager()"
@@ -19,3 +19,5 @@ for client, player in ids.items():
 cancel(first)
 require(second.lua(HAS) == "true", "a stranger has lost their note")
 cancel(second)
+for client, player in ids.items():
+    again(lab, client, player)  # the giver would not have it for hours
