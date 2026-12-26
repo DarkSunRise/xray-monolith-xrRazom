@@ -252,6 +252,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `scene` | A scene of Hidden Threat goes on when its camera has landed, for the prisoner alone |
 | `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
 | `actions` | A map stands it when scripted actions of people end while another thread looks at them |
+| `no_free_box` | A stash waits for somebody in every box of the map, and the next task still finds a place for its own |
 | `last_words` | A map stands it when an object plays a sound after the map's own actor has gone |
 | `close_up` | The camera of a player who walks into a stalker, another player or a mutant does not jump |
 | `underground` | A learnt road, a door down and one up. Whoever stays below is not led out after the other player |

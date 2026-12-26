@@ -285,6 +285,21 @@ local function stashes()
         return simulation_objects.is_on_the_same_level(alife():actor(), alife_object(box))
     end
 
+    -- After some evenings a stash waits for somebody in every box of a map. The game then finds no place for
+    -- the next one, and a task that needs one brings the map down. Here two squads can share a box.
+    local pick = manager.get_random_stash
+    function manager.get_random_stash(...)
+        local box, name, about, hint = pick(...)
+        if box then return box, name, about, hint end
+        local caches, all = manager.caches, {}
+        for one in pairs(caches) do all[one] = false end
+        manager.caches = all
+        local ok, found, name, about, hint = pcall(pick, ...)
+        manager.caches = caches
+        if not ok then error(found, 0) end
+        return found, name, about, hint
+    end
+
     local task = task_status_functor.drx_sl_quest_item_task_status
     task_status_functor.drx_sl_quest_item_task_status = function(tsk, id, ...)
         filling = id
