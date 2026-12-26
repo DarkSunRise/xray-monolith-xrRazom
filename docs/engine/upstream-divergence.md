@@ -128,6 +128,7 @@ Correct with no co-op at all; each is portable to upstream as-is.
 | X52 | Three places where Clang and MSVC, or the two C++ libraries, disagree: an enum with `u32(-1)` in it reached Lua as 4294967295, `table.random` of an empty table never returned, and the stamps of PPMd are 32 bits while `~0UL` is 64 | `policy.hpp` (luabind), `script_additional_libs.cpp`, `xrCore/SubAlloc.hpp` |
 | X53 | A server left `CActor::UpdateCL` before the camera effects moved, so no effect of its own actor ever ended, and a story that waits for the end of a camera's flight waited forever | `CActor::UpdateCL` (`xrGame/Actor.cpp`), only for the server's actor |
 | X54 | A script that `level.add_call` runs could take that same call or an earlier one out of the queue. The queue then went on with freed memory or past its end: a map crashed in `CPHCommander::update`. What is taken out during a round now leaves an empty place and is freed after the round | `CPHCommander` (`xrGame/PHCommander.cpp`, `PHCommander.h`) |
+| X55 | A window that a script keeps, for example an open question, outlives the level and is deleted with the Lua state of the next one. It still named the interface of the old level as its owner and called it: a client that lost its connection with such a window open crashed when it came back. The owner now lets go of its windows when it ends | `CDialogHolder::~CDialogHolder` (`xrGame/UIDialogHolder.cpp`) |
 
 ## Owed
 

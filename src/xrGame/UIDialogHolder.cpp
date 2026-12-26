@@ -50,6 +50,10 @@ CDialogHolder::CDialogHolder()
 
 CDialogHolder::~CDialogHolder()
 {
+	// A window of a script may live until its Lua state closes, and would call us then.
+	for (recvItem& receiver : m_input_receivers)
+		if (receiver.m_item && receiver.m_item->GetHolder() == this)
+			receiver.m_item->SetHolder(NULL);
 }
 
 #include "player_hud.h"
