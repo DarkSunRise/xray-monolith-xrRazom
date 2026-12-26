@@ -106,7 +106,11 @@ local function step(trip, now)
         end
     else
         trip.name, trip.zone, trip.level = find_exit(trip)
-        if not trip.zone then return deny(trip) end
+        if not trip.zone then
+            -- Over a bad network the last steps come late.
+            if now >= trip.check_at + 3000 then deny(trip) end
+            return
+        end
     end
     if not publish(trip) then return deny(trip) end
     -- The player did not ask through our own exit, and does not know that this takes time.
