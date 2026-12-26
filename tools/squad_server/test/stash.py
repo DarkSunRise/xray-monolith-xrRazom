@@ -20,15 +20,28 @@ CLEAN = """(function()
     return n
 end)()"""
 PLACE = "(function() local p = alife_object({0}).position return p.x .. ' ' .. p.y .. ' ' .. p.z end)()"
-# A box that holds something for a player, other than these
+# A box that has got something for a player since SEEN
 LEARNED = """(function()
     for id, shares in pairs(alife_storage_manager.get_state().s3_stashes or {{}}) do
         for _, one in ipairs(shares) do
-            if one.who['{0}'] and not (' {1} '):find(' ' .. id .. ' ', 1, true) then return id end
+            if one.who['{0}'] and not one.qa_seen then return id end
         end
     end
     return 0
 end)()"""
+SEEN = """do
+    for _, shares in pairs(alife_storage_manager.get_state().s3_stashes or {}) do
+        for _, one in ipairs(shares) do one.qa_seen = true end
+    end
+end"""
+# A task may choose the box where the reward of the last one still waits. That is right, and spoils the count too
+ALONE = """do
+    local all, left = alife_storage_manager.get_state().s3_stashes, {{}}
+    for _, one in ipairs(all[{0}]) do
+        if one.task or not one.qa_seen then left[#left + 1] = one end
+    end
+    if #left < #all[{0}] then all[{0}], treasure_manager.caches[{0}] = left, left[#left].things end
+end"""
 
 # A task to bring something out of a stash
 TASK, KIND = "esc_2_12_stalker_nimble_task_2", 3
@@ -59,15 +72,13 @@ def identity(lab, nick):
 def gets(lab, player_id, how):
     """-> the box that holds something new for the player after how(), whatever earlier checks have left.
     What they have left in this box is for everybody and would spoil the count, so it goes."""
-    known = []
-
     def new():
-        box = lab.lua(LEARNED.format(player_id, " ".join(known)))
+        box = lab.lua(LEARNED.format(player_id))
         return box != "0" and box
-    while box := new():
-        known.append(box)
+    lab.lua(SEEN)
     how()
     box = wait_for(new, "a stash", 20)
+    lab.lua(ALONE.format(box))
     wait_for(lambda: lab.lua(CLEAN.format(box)) == "0", "the box to be clean", 10)
     return box
 
