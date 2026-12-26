@@ -101,7 +101,9 @@ def again(lab, player, player_id):
 def look_into(lab, walk, box):
     """-> what the server has in the box once this player has opened it"""
     player = walk.client
-    walk.move(*lab.lua(PLACE.format(box)).split())
+    place = lab.lua(PLACE.format(box))
+    print(f"{player.role} opens {box} at {place}", flush=True)
+    walk.move(*place.split())
     # A walker comes near a box long before opening it. After a jump the server needs a moment to have it too.
     for game in (player, lab):
         wait_for(lambda: game.lua(f"level.object_by_id({box}) ~= nil") == "true", "the box", 20)
