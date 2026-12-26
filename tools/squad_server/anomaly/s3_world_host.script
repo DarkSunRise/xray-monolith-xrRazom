@@ -13,6 +13,24 @@ local LOCKED = 60000   -- ms until a squad that has found nowhere to go looks ag
 -- the camp around them would stay empty until they walk away. So they get the same first moment.
 local arrived = {}     -- player -> { at, position }
 local next_look = 0
+
+-- Nobody misses the monsters.
+local function may_wake(squad)
+    return squad.forced_online_status == false and not (squad.__lock or is_squad_monster[squad.player_id])
+end
+
+-- A busy map asks the rule of a sleeping squad every half a minute, and that is too late for whoever has come.
+local function wake_around(position)
+    local graph, sim, here = game_graph(), alife(), level.name()
+    for id in pairs(SIMBOARD.squads) do
+        local squad = sim:object(id)
+        if squad and not squad.online and may_wake(squad) and squad.position:distance_to(position) < sim:switch_distance()
+           and sim:level_name(graph:vertex(squad.m_game_vertex_id):level_id()) == here then
+            squad.forced_online_status = nil
+        end
+    end
+end
+
 local function look()
     local now, all, players = time_global(), {}, XrrPlayers()
     if now < next_look then return end
@@ -24,6 +42,7 @@ local function look()
             local before = arrived[id]
             local jumped = not before or before.position:distance_to(position) > JUMP
             all[id] = { at = jumped and now or before.at, position = vector():set(position) }
+            if jumped then wake_around(position) end
         end
     end
     arrived = all
@@ -57,11 +76,7 @@ local function respawns()
         if self.s3_locked and time_global() - self.s3_locked > LOCKED then self.__lock, self.s3_locked = nil, nil end
         if self.online then return check(self) end
         near(self.position, check, self)
-        -- Nobody misses the monsters.
-        if self.forced_online_status == false and not (self.__lock or is_squad_monster[self.player_id])
-           and has_just_arrived(self.position) then
-            self.forced_online_status = nil
-        end
+        if may_wake(self) and has_just_arrived(self.position) then self.forced_online_status = nil end
     end
 end
 

@@ -16,6 +16,17 @@ AROUND = """(function()
     end
     return table.concat(all, ';')
 end)()"""
+# The camp of this map that is farthest from them
+FAR = """(function()
+    local here, graph, most, p = get_story_se_object('{0}').position, game_graph(), 0
+    for _, one in pairs(SIMBOARD.smarts_by_names) do
+        local away = one.position:distance_to(here)
+        if away > most and alife():level_name(graph:vertex(one.m_game_vertex_id):level_id()) == level.name() then
+            most, p = away, one.position
+        end
+    end
+    return p.x .. ' ' .. p.y .. ' ' .. p.z
+end)()"""
 # Nobody may appear in front of a player, says GAMMA. That was in force here when the player came.
 FORBID = """(function()
     local n = 0
@@ -54,7 +65,10 @@ for level, names in PLACES.items():
         lab.warm("l04_darkvalley")
     walk.go(names[0])
     require(walk.level() == level, names[0] + " is somewhere else")
-    require(int(lab.lua(FORBID, level)) >= 0, "no simulation on " + level)
+    walk.move(*lab.lua(FAR.format(names[0]), level).split())
+    wait_for(lambda: lab.lua(f"get_story_object('{names[0]}') == nil", level) == "true", f"{names[0]} to be out of sight", 60)
+    require(int(lab.lua(FORBID, level)) > 0, "no simulation on " + level)
+    walk.go(names[0])
     stuck[level] = lab.lua(STUCK, level).split()
     for name in names:
         wait_for(lambda: lab.lua(f"get_story_object('{name}') ~= nil", level) == "true", f"{name} on {level}", 30)
