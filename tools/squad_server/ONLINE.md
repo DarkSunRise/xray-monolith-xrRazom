@@ -252,6 +252,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `scene` | A scene of Hidden Threat goes on when its camera has landed, for the prisoner alone |
 | `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
 | `actions` | A map stands it when scripted actions of people end while another thread looks at them |
+| `restock` | A map stands it when a trader falls asleep between the order of new goods and their arrival, and one who is there gets them |
 | `no_free_box` | A stash waits for somebody in every box of the map, and the next task still finds a place for its own |
 | `outlived` | A map that fell asleep in the middle of an emission wakes with the clock of the world, and nobody dies from the jump |
 | `last_words` | A map stands it when an object plays a sound after the map's own actor has gone |

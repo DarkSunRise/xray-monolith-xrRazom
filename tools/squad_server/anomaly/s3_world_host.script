@@ -167,6 +167,34 @@ local function loot()
     end
 end
 
+-- A script may put somebody into a timer, as GAMMA does with a trader who gets new goods. Around players who come and
+-- go people fall asleep all the time, and a call on one who is gone kills the map. So a timer keeps the number.
+local function timers()
+    local create = _G.CreateTimeEvent
+    _G.CreateTimeEvent = function(event, action, delay, fn, ...)
+        local kept
+        for i = 1, select("#", ...) do
+            local one = select(i, ...)
+            if type(one) == "userdata" and type(one.id) == "function" and type(one.clsid) == "function" then
+                kept = kept or {}
+                kept[i] = one:id()
+            end
+        end
+        if not (kept and fn) then return create(event, action, delay, fn, ...) end
+        return create(event, action, delay, function(...)
+            local with, n = { ... }, select("#", ...)
+            for i, id in pairs(kept) do
+                with[i] = level.object_by_id(id)
+                if not with[i] then
+                    log(string.format("[s3server] timer %s: %d is gone", tostring(event), id))
+                    return true
+                end
+            end
+            return fn(unpack(with, 1, n))
+        end, ...)
+    end
+end
+
 local function install()
     respawns()
     bodies()
@@ -174,6 +202,7 @@ local function install()
 end
 
 function start()
+    timers()
     -- Emissions and storms strike players on their own machines.
     level_environment.is_actor_immune = function() return true end
     -- The engine's own actor is not one of the players.
