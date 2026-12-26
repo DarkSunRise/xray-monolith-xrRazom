@@ -14,6 +14,8 @@ AGE = "do alife_storage_manager.get_state().s3_bags[{0}].at = os.time() - {1} * 
 walks = {first: Walk(lab, first), second: Walk(lab, second)}
 me = identity(lab, TRAVELLER)
 lab.gather()
+lab.lua("do for _, one in pairs(alife_storage_manager.get_state().s3_bags or {}) do one.at = 0 end s3_bags_host.look() end")
+wait_for(lambda: lab.lua(BAGS.format(me)) == "0", "the bags of earlier checks to go", 20)
 walks[second].move(-221, -19.9, -168.2)
 walks[first].move(*ROAD)
 for section in (STORY, THING):
