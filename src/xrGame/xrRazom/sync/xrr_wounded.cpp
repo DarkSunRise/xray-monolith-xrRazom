@@ -47,6 +47,7 @@ constexpr float XRR_WND_DMG_SCALE  = 0.12f;  // wounded incoming health-damage m
 constexpr float XRR_WND_INVUL_S    = 2.0f;
 constexpr float XRR_WND_BLEED_OUT_S = 60.f;  // min real seconds a full downed budget lasts
 constexpr float XRR_WND_LIE_S      = 120.f;   // server: real seconds that budget lasts without any bleeding
+constexpr u32   XRR_WND_RELAPSE_MS = 10000;   // server: who got up alone and falls again this soon dies
 constexpr float XRR_WND_MOVE_SCALE = 0.35f;  // crawl accel factor (tuned against wounded_walk_*)
 constexpr u32   XRR_RESCUE_HOLD_MS = 3000;
 constexpr float XRR_RESCUE_DIST    = 2.5f;
@@ -81,6 +82,9 @@ float s_pipeline_hp = -1.f;
 // A hit landed since the last condition tick, so the next external drop is damage,
 // not a lethal latch. Spent by that tick whether or not a drop followed.
 bool s_hit_credit = false;
+
+// When this player last got up without help on a dedicated server, 0 = not lately.
+u32 s_got_up_ms = 0;
 
 // own_edge tracks self. Only xrr_wounded_observe updates remote membership during play.
 std::unordered_set<u64> s_wounded_netids;
@@ -133,6 +137,13 @@ bool armed()
     if (xrr_host()) return xrr_has_active_peers();
     if (!xrr_peer()) return false;  // connected peer: host + me >= 2
     return s_wounded || xrr_somebody_may_help();
+}
+
+// Whatever heals a downed player inside a psy field also feeds the field: it would lift and
+// drop them for good, and nobody loads a save on a server.
+bool relapse()
+{
+    return s_got_up_ms && Device.dwTimeGlobal - s_got_up_ms < XRR_WND_RELAPSE_MS;
 }
 
 // Widen u8 codes to int at the call site: luabind pushes the type it is handed.
@@ -292,6 +303,7 @@ void exit_wounded(CActor* actor, u8 reason, u64 rescuer, pcstr medkit_sect = "",
         }
     }
     s_weapons_blocked = false;
+    s_got_up_ms = reason == XRR_WREASON_SELF && xrr_client_ingame() ? _max(Device.dwTimeGlobal, 1u) : 0;
     publish_own_edge(XRR_WND_EXIT, reason, rescuer, name);
     notify_local_wounded_change(false, reason);
     const pcstr section = medkit_sect ? medkit_sect : "";
@@ -961,6 +973,7 @@ void xrr_wounded_on_external_health(CActor* actor)
     }
 
     if (hp > XRR_WND_ENTER_T) return;   // scripted damage, still on our feet
+    if (relapse()) return;
 
     // Same landing the last-chance clamp gives an equivalent staged hit.
     cond.SetHealth(XRR_WND_FLOOR_HP);
@@ -975,9 +988,9 @@ void xrr_wounded_on_condition_update(CActor* actor, float prev_health, float new
     s_pipeline_hp = new_health;
 
     const bool arm        = armed();
-    const bool clamp_live = arm && !s_wounded;
-    // Armed: the clamp while a lethal hit must wound, zero while down so a wounded player
-    // can still die, re-asserted every tick over a difficulty reload. Unarmed: vanilla's.
+    const bool clamp_live = arm && !s_wounded && !relapse();
+    // Armed: the clamp while a lethal hit must wound, zero while down or in a relapse so the
+    // player can still die, re-asserted every tick over a difficulty reload. Unarmed: vanilla's.
     if (arm)
     {
         actor->conditions().xrr_set_last_chance(clamp_live ? XRR_WND_ENTER_T  : 0.f,
