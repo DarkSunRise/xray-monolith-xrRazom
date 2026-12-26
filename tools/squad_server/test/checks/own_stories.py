@@ -15,6 +15,28 @@ total = int(lab.lua(FOR.format(me, "return load_var(db.actor, 'drx_sl_total_task
 require(8 <= total <= 12, f"{total} tasks to the end")
 print("everybody counts their own tasks", flush=True)
 
+# What the line remembers about the people of this map stays with the squad here. In the character's record each
+# of them took one of its places for good, until it had none left for hired people, factions and roads.
+for number in range(150):
+    lab.lua(FOR.format(me, f"save_var(db.actor, 'drx_sl_task_giver_{number}', 1) save_var(db.actor, 'drx_sl_npc_stored_task_{number}', 'qa')"))
+KEPT = "return load_var(db.actor, 'drx_sl_task_giver_149', 0) .. ' ' .. load_var(db.actor, 'drx_sl_npc_stored_task_149', 'none')"
+require([lab.lua(FOR.format(who, KEPT)) for who in (me, other)] == ["1 qa", "0 none"], "the offers are not the squad's own")
+require(lab.lua(f"XrrPlayers():GetPeerVarOf('{TRAVELLER}', 's3_drx_sl_task_giver_149')") == "", "a giver is in the record")
+require(lab.lua(f"XrrPlayers():SetPeerVarOf('{TRAVELLER}', 's3_qa_room', '1')") == "true", "the record is full")
+lab.lua(f"XrrPlayers():SetPeerVarOf('{TRAVELLER}', 's3_qa_room', '')")
+OFFERS = '''(function() local n = 0 for name in pairs(db.storage[AC_ID].pstor_ctime) do
+    if name:find('^drx_sl_npc_stored_task_time_99') then n = n + 1 end end return n end)()'''
+lab.lua(FOR.format(me, '''local now, old = game.get_game_time(), game.CTime()
+    old:setHMSms(0, 0, 0, 0) old:set(2000, 1, 1, 0, 0, 0, 0)
+    save_ctime(db.actor, 'drx_sl_npc_stored_task_time_991', old)
+    save_ctime(db.actor, 'drx_sl_npc_stored_task_time_992', now)'''))
+require(lab.lua(FOR.format(me, "return " + OFFERS)) == "1", "an old offer stays for ever")
+for number in range(150):
+    lab.lua(FOR.format(me, f"save_var(db.actor, 'drx_sl_task_giver_{number}', 0) save_var(db.actor, 'drx_sl_npc_stored_task_{number}', nil)"))
+LEFT = '''(function() local n = 0 for name in pairs(db.storage[AC_ID].pstor) do
+    if name:find('^drx_sl_.+_%d+$') then n = n + 1 end end return n end)()'''
+print("the people of a map stay out of the record,", lab.lua(FOR.format(me, "return " + LEFT)), "remembered", flush=True)
+
 START = "drx_sl_start_game_{0}"
 own = lab.lua("axr_task_manager.drx_sl_main_honcho_table.army")
 time.sleep(6)  # the server has seen what they are now

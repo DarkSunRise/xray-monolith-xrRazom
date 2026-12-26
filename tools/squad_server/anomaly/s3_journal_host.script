@@ -86,7 +86,8 @@ local function uses(journal, name)
     return false
 end
 
--- Variables of the host actor that belong to a task: its id, or its id and a suffix.
+-- Variables of the host actor that belong to a task: its id, or its id and a suffix. Also what the DRX line
+-- remembers about somebody of this map: the work that they offer, since when, and what is still open.
 
 local task_names = {}
 local function is_task_name(name)
@@ -94,7 +95,7 @@ local function is_task_name(name)
     if task_names[name] == nil then
         local id = name
         while id and not task_manager.task_ini:section_exist(id) do id = id:match("^(.+)_[^_]*$") end
-        task_names[name] = id ~= nil
+        task_names[name] = id ~= nil or name:find("^drx_sl_.+_%d+$") ~= nil
     end
     return task_names[name]
 end

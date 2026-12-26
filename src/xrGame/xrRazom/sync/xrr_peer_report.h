@@ -65,7 +65,7 @@ void xrr_peer_reports_final_flush(lua_State* L);
 // restore push (local mirror, polled via XrrPlayers():GetPeerVar).
 constexpr u32 XRR_PEER_VAR_KEY_MAX   = 64;
 constexpr u32 XRR_PEER_VAR_VALUE_MAX = 4096;
-constexpr u32 XRR_PEER_VAR_COUNT_MAX = 32;
+constexpr u32 XRR_PEER_VAR_COUNT_MAX = 128;  // a character of the online world has about sixty
 void xrr_handle_peer_var(XrrUp& up);
 void xrr_handle_peer_var(XrrDown& down);
 

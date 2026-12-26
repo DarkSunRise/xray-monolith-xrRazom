@@ -126,11 +126,13 @@ end
 
 -- The DRX line counts its tasks and names its next leader in variables of the actor. They go with the
 -- character. Without them a player would be sent to the Wish Granter after one task, or after everybody's.
+-- What it remembers about somebody of this map, by their number, stays here, in the journal of the squad.
+local OFFER, OFFER_TIME, OFFER_SECONDS = "drx_sl_npc_stored_task_", "drx_sl_npc_stored_task_time_", 5400
 local function drx_counters()
     local load, save = _G.load_var, _G.save_var
     local function is_ours(object, name)
-        return in_scope() and type(name) == "string" and name:sub(1, 7) == "drx_sl_" and object and object:id() == AC_ID
-            and s3_player_host.nick() ~= ""
+        return in_scope() and type(name) == "string" and name:sub(1, 7) == "drx_sl_" and not name:find("_%d+$")
+            and object and object:id() == AC_ID and s3_player_host.nick() ~= ""
     end
     local function load_ours(object, name, default)
         if not is_ours(object, name) then return load(object, name, default) end
@@ -143,10 +145,29 @@ local function drx_counters()
         return tonumber(value) or value
     end
     local function save_ours(object, name, value)
-        if not is_ours(object, name) then return save(object, name, value) end
-        XrrPlayers():SetPeerVarOf(s3_player_host.nick(), "s3_" .. name, value == nil and "" or tostring(value))
+        if is_ours(object, name) then
+            XrrPlayers():SetPeerVarOf(s3_player_host.nick(), "s3_" .. name, value and tostring(value) or "")
+        else
+            if value == 0 and type(name) == "string" and name:find("^drx_sl_task_giver_") then value = nil end
+            save(object, name, value)
+        end
     end
     _G.load_var, _G.save_var = load_ours, save_ours
+    -- An offer is good for an hour and a half. The game keeps it for ever, a squad meets hundreds of people.
+    local save_time = _G.save_ctime
+    _G.save_ctime = function(object, name, now)
+        if object and object:id() == AC_ID and type(name) == "string" and name:sub(1, #OFFER_TIME) == OFFER_TIME then
+            local kept, old = db.storage[AC_ID], {}
+            for one, at in pairs(kept.pstor_ctime or {}) do
+                if one:sub(1, #OFFER_TIME) == OFFER_TIME and now:diffSec(at) > OFFER_SECONDS then old[#old + 1] = one end
+            end
+            for _, one in ipairs(old) do
+                kept.pstor_ctime[one] = nil
+                kept.pstor[OFFER .. one:sub(#OFFER_TIME + 1)] = nil
+            end
+        end
+        save_time(object, name, now)
+    end
     -- The next leader is one whose people are no enemies of this player, and not of the server's loner.
     rawset(xr_effects, "relation_registry", setmetatable({ community_relation = function(from, to)
         local own = in_scope() and faction() or ""

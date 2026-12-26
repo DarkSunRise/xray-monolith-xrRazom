@@ -594,7 +594,7 @@ world loads normally.
 | `PEER_PROGRESS_DELTA` | host, every 500 ms | `s32` rank and reputation drift the engine granted the avatar | — |
 | `PEER_STATS` | peer, ~1 s and on level change | `game_statistics` counts, visited levels and visited smarts, as an opaque Lua blob | Sent at the avatar spawn, always, even empty |
 | `PEER_CONDITION` | peer | The condition blob: satiety, thirst, sleep, radiation, wounds, boosters; never health | Sent at the avatar spawn |
-| `PEER_VAR` | peer | A key → value store; an empty value deletes | Echoed back at the respawn |
+| `PEER_VAR` | peer | A key → value store of up to 128 keys; an empty value deletes | Echoed back at the respawn |
 
 **A reporter stays disarmed until its restore lands.** A reload or rejoin recreates the peer's actor
 at default values (rank 15, empty statistics) before the host's restore arrives. A report sent then
