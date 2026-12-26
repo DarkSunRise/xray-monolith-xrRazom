@@ -32,6 +32,10 @@
 
 void __stdcall ActionCallback(IKinematics* tpKinematics);
 
+// The thread of the bones reads the current action and its sound in ActionCallback, while the game thread ends them.
+// Whoever holds this may not ask for bones: that thread takes it under the lock of the skeleton.
+static xrCriticalSection s_actions;
+
 CScriptEntity::CScriptEntity()
 {
 	m_initialized = false;
@@ -72,6 +76,7 @@ void CScriptEntity::ResetScriptData(void* pointer)
 
 void CScriptEntity::ClearActionQueue()
 {
+	xrCriticalSectionGuard guard(s_actions);
 	if (!m_tpActionQueue.empty())
 		vfFinishAction(m_tpActionQueue.front());
 
@@ -175,6 +180,7 @@ bool CScriptEntity::CheckTypeVisibility(const char* section_name)
 
 void CScriptEntity::AddAction(const CScriptEntityAction* tpEntityAction, bool bHighPriority)
 {
+	s_actions.Enter();
 	bool empty = m_tpActionQueue.empty();
 	if (!bHighPriority || m_tpActionQueue.empty())
 		m_tpActionQueue.push_back(xr_new<CScriptEntityAction>(*tpEntityAction));
@@ -187,6 +193,7 @@ void CScriptEntity::AddAction(const CScriptEntityAction* tpEntityAction, bool bH
 		m_tpActionQueue.front() = l_tpEntityAction;
 		m_tpActionQueue.insert(m_tpActionQueue.begin(), xr_new<CScriptEntityAction>(*tpEntityAction));
 	}
+	s_actions.Leave();
 
 	if (empty && m_initialized)
 		ProcessScripts();
@@ -215,6 +222,7 @@ void __stdcall ActionCallback(IKinematics* tpKinematics)
 
 	if (!l_tpScriptMonster)
 		return;
+	xrCriticalSectionGuard guard(s_actions);
 	if (!l_tpScriptMonster->GetCurrentAction())
 		return;
 
@@ -246,6 +254,8 @@ void CScriptEntity::vfUpdateParticles()
 	if (xr_strlen(l_tParticleAction.m_caBoneName))
 	{
 		intrusive_ptr<CParticlesObject> l_tpParticlesObject = l_tParticleAction.m_tpParticleSystem;
+		if (!l_tpParticlesObject)
+			return;
 		l_tpParticlesObject->UpdateParent(
 			GetUpdatedMatrix(l_tParticleAction.m_caBoneName, l_tParticleAction.m_tParticlePosition,
 			                 l_tParticleAction.m_tParticleAngles), l_tParticleAction.m_tParticleVelocity);
@@ -255,14 +265,16 @@ void CScriptEntity::vfUpdateParticles()
 void CScriptEntity::vfUpdateSounds()
 {
 	CScriptSoundAction& l_tSoundAction = GetCurrentAction()->m_tSoundAction;
-	if (xr_strlen(l_tSoundAction.m_caBoneName) && m_current_sound && m_current_sound->_feedback())
-		m_current_sound->_feedback()->set_position(
+	CSound_emitter* feedback = m_current_sound ? m_current_sound->_feedback() : nullptr;
+	if (xr_strlen(l_tSoundAction.m_caBoneName) && feedback)
+		feedback->set_position(
 			GetUpdatedMatrix(l_tSoundAction.m_caBoneName, l_tSoundAction.m_tSoundPosition,
 			                 Fvector().set(0, 0, 0)).c);
 }
 
 void CScriptEntity::vfFinishAction(CScriptEntityAction* tpEntityAction)
 {
+	xrCriticalSectionGuard guard(s_actions);
 	if (m_current_sound)
 	{
 		m_current_sound->destroy();
@@ -311,6 +323,7 @@ void CScriptEntity::ProcessScripts()
 			object().callback(GameObject::eActionTypeRemoved)(object().lua_game_object(), u32(eActionTypeRemoved));
 		}
 
+		xrCriticalSectionGuard guard(s_actions);
 		xr_delete(l_tpEntityAction);
 		m_tpActionQueue.erase(m_tpActionQueue.begin());
 	}
