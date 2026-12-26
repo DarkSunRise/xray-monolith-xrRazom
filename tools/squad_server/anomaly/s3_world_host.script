@@ -158,6 +158,9 @@ function start()
     level_environment.is_actor_immune = function() return true end
     -- The engine's own actor is not one of the players.
     xrr_patch_common.alive_players = xrr_patch_common.alive_proxies
+    -- When a map ends, its actor goes first, and an object that goes later may still want to be heard.
+    local play = xr_sound.set_sound_play
+    xr_sound.set_sound_play = function(...) return db.actor and play(...) end
     keep_list()
     RegisterScriptCallback("actor_on_update", look)
     RegisterScriptCallback("actor_on_first_update", install)
