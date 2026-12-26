@@ -56,6 +56,8 @@ ctest --test-dir /work/engine --output-on-failure | tail -14
 mkdir -p /work/portable
 for one in s3_sim S3Load s3_lua; do cp "/work/engine/tools/squad_server/native/$one" /work/portable/; done
 cp -L /work/prefix/lib/libGameNetworkingSockets.so /work/portable/
+# The threads of 2022.1 in Debian 13 stay awake between frames, which doubles what a map costs on 8 threads.
+cp -L /usr/lib/x86_64-linux-gnu/libtbb.so.12 /work/portable/
 """
 # The donor, with the names that provision.py gives to files on Linux.
 COPY = r"""

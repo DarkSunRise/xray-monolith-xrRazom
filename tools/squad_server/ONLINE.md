@@ -70,7 +70,7 @@ A laptop must not sleep with its lid closed: `HandleLidSwitch=ignore` and `Handl
 
 ### On Linux
 
-The same commands, settings and database. It needs an x86-64 CPU with AVX, Python 3.12+, Docker with the image `postgres:17-alpine`, and the libraries `libtbb12 libvorbisfile3 libprotobuf32t64 libssl3t64` (names of Ubuntu 24.04). [Build the engine](native/README.md), or let `lab.py build` do it, and put the result into `build/native-linux/portable` next to the checkout.
+The same commands, settings and database. It needs an x86-64 CPU with AVX, Python 3.12+, Docker with the image `postgres:17-alpine`, and the libraries `libvorbisfile3 libprotobuf32t64 libssl3t64` (names of Ubuntu 24.04). [Build the engine](native/README.md), or let `lab.py build` do it, and put the result into `build/native-linux/portable` next to the checkout.
 
 A map on Linux never draws, so its files come from a [packed simulation donor](HEADLESS.md#compact-installations), 9 GiB for all 33 maps together. The donor and the world have to be on one disk.
 

@@ -21,7 +21,7 @@ SKIP = {"test", "load", "native", "player", "__pycache__"}  # of our tools: not 
 OTHERS = [*(f"xrRazom/gamedata/scripts/xrr_patch_{name}.script" for name in ("pda", "quests", "companions", "meet")),
           "gamedata/scripts/dxml_core.script"]  # see provision.py
 TEXT = {".sh", ".py", ".sql", ".json", ".service", ""}
-ENGINE = "s3_sim", "libGameNetworkingSockets.so"
+ENGINE = "s3_sim", "libGameNetworkingSockets.so", "libtbb.so.12"
 
 
 def ours():
