@@ -1020,7 +1020,14 @@ LUA_API const char *lua_setupvalue(lua_State *L, int idx, int n)
   if (name) {
     L->top--;
     copyTV(L, val, L->top);
-    lj_gc_barrier(L, funcV(f), L->top);
+    /* xrRazom: an upvalue can be marked through another closure before this one is. */
+    if (isluafunc(funcV(f))) {
+      GCupval *uv = &gcref(funcV(f)->l.uvptr[n-1])->uv;
+      if (uv->closed && isblack(obj2gco(uv)) && tviswhite(val))
+	lj_gc_barrieruv(G(L), val);
+    } else {
+      lj_gc_barrier(L, funcV(f), L->top);
+    }
   }
   return name;
 }

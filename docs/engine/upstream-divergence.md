@@ -129,6 +129,7 @@ Correct with no co-op at all; each is portable to upstream as-is.
 | X53 | A server left `CActor::UpdateCL` before the camera effects moved, so no effect of its own actor ever ended, and a story that waits for the end of a camera's flight waited forever | `CActor::UpdateCL` (`xrGame/Actor.cpp`), only for the server's actor |
 | X54 | A script that `level.add_call` runs could take that same call or an earlier one out of the queue. The queue then went on with freed memory or past its end: a map crashed in `CPHCommander::update`. What is taken out during a round now leaves an empty place and is freed after the round | `CPHCommander` (`xrGame/PHCommander.cpp`, `PHCommander.h`) |
 | X55 | A window that a script keeps, for example an open question, outlives the level and is deleted with the Lua state of the next one. It still named the interface of the old level as its owner and called it: a client that lost its connection with such a window open crashed when it came back. The owner now lets go of its windows when it ends | `CDialogHolder::~CDialogHolder` (`xrGame/UIDialogHolder.cpp`) |
+| X56 | `debug.setupvalue` told the collector about the closure, not about the variable. When another closure that shares the variable had been marked first, the new value was freed while in use, and the next collection read freed memory: a map crashed in `gc_traverse_trace`. The barrier is now that of the variable, as for an assignment in Lua | `lua_setupvalue` (`3rd party/luajit-2/src/lj_api.c`) |
 
 ## Owed
 
