@@ -251,6 +251,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `zones` | Two strangers get the next task from the same zone of the story, each their own. If the first takes the papers of both, another copy lies there for the second |
 | `scene` | A scene of Hidden Threat goes on when its camera has landed, for the prisoner alone |
 | `pvp`, `owner` | Who can hurt whom. Announcements and an announced restart |
+| `actions` | A map stands it when scripted actions of people end while another thread looks at them |
 | `close_up` | The camera of a player who walks into a stalker, another player or a mutant does not jump |
 | `underground` | A learnt road, a door down and one up. Whoever stays below is not led out after the other player |
 | `trust` | Forged messages are refused, broken ones do no harm, and no honest player was refused in the checks before |

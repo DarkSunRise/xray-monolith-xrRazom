@@ -32,7 +32,7 @@ BUILD = HERE.parents[3] / "build"
 WORLDS = {
     "lab-online": ["errand", "same_step", "story", "news", "news_crash", "scopes", "calls", "magazine", "unlocks", "owner", "menu",
                    "daily", "care", "loot", "bag", "share", "leftover", "parting", "hired", "close_up", "unstuck", "cancel",
-                   "broken_talk", "own_stories", "trust"],
+                   "broken_talk", "own_stories", "actions", "trust"],
     "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "papers", "zones", "scene",
                  "arena", "ambush", "wishes", "copies"],
 }
