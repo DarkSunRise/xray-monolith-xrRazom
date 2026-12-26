@@ -33,7 +33,7 @@ from run_travel import log_for
 from stash import look_into
 from travel import processes
 from travel.common import WaitTimeout, require, wait_for
-from travel.database import Database
+from travel.database import PSQL, Database
 from travel.host import publish
 from walk import Walk, protect
 
@@ -190,7 +190,7 @@ class Evening:
     def __init__(self, lab, hours, seed, only):
         self.lab, self.only, self.until = lab, only, time.monotonic() + hours * 3600
         self.dice = random.Random(seed)
-        self.database = Database(lab.config["database"])
+        self.database = Database.of(lab.config)
         self.locks, self.paper, self.own = defaultdict(threading.Lock), threading.Lock(), threading.local()
         self.folder = lab.root / "evening"
         self.troubles = len(list(self.folder.glob("*"))) if self.folder.exists() else 0
@@ -218,7 +218,7 @@ class Evening:
             return self.plain(text, level)
 
     def sql(self, text):
-        return self.database.docker("exec", "-u", "postgres", self.database.name, "psql", "-XqAt", "-U", "postgres", "-c", text)
+        return self.database._run(self.database._tool(*PSQL, "-c", text))
 
     def note(self, what, who, result, seconds=0, **more):
         line = dict(at=time.strftime("%H:%M:%S"), what=what, who=who, result=result, seconds=round(seconds), **more)

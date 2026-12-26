@@ -263,6 +263,12 @@ python -B tools\squad_server\test\live.py stop ROOT
 
 [evening.py](test/evening.py) is a long evening of two friends on a world that nobody puts in order: hours of roads, camps, fights, deaths with a way back for the bag, work, trade, lost connections, laboratories, crashes of a map and restarts of the world, in a random order. Here the players shoot and die by the rules. After every step they have what they had, and the client, the server and the database agree about it. What goes wrong is written down with the ends of the logs, and the evening goes on. Start the world with `--fight`, and with `--net 40,1,1` for a bad network. The same `seed` gives the same dice, but not the same evening, because the world goes its own way.
 
+[home.sh](test/home.sh) plays such an evening on the package for a home server. The world is unpacked, started and stopped by its own `squad3.sh`, in the containers and with the database that an owner gets, and the two full clients come from a third container. Not for a world where people play: it puts test clients and test scripts into it.
+
+```sh
+bash ds/tools/squad_server/test/home.sh ~/squad3 6 1
+```
+
 [every_road.py](test/every_road.py) walks through every exit of every map of the surface.
 
 A check brings both players back to Cordon by itself, so the order does not matter. The ones about learning work once per character, then need `reload ROOT --new`.
