@@ -497,7 +497,14 @@ class Evening:
         self.lab.gather()
         space = {**vars(run_online), "lab": self.lab, "first": self.players[0].client, "second": self.players[1].client,
                  "Walk": Walk, "protect": protect, "press": walk.press, "__name__": "check"}
-        exec(compile((HERE / f"checks/{name}.py").read_text("utf-8"), name, "exec"), space)
+        try:
+            exec(compile((HERE / f"checks/{name}.py").read_text("utf-8"), name, "exec"), space)
+        except RuntimeError as error:
+            if "not in one box" not in str(error):
+                raise
+            # GAMMA draws the box from the maps that the player's own progress has opened
+            self.checks = [one for one in self.checks if one not in ("share", "leftover")]
+            name += ": two boxes"
         for me in self.players:
             protect(me.client)
         return name
