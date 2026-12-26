@@ -24,6 +24,7 @@ STATE = """(function()
         table.concat(things, ','), tostring(xrr_patch_companions.leader_of(npc:id())),
         tostring(contract and contract.guard_period), away }, '|')
 end)()"""
+HEIGHT = "db.actor:position().y"
 HIRED = """(function()
     local all = {}
     for id in pairs(axr_companions.non_task_companions) do all[#all + 1] = id end
@@ -139,7 +140,10 @@ wait_for(lambda: lab.lua(HIRED, GARBAGE), "the companion on the next map", 30)
 new, = lab.lua(HIRED, GARBAGE).split()
 health = float(state(new, TRAVELLER, GARBAGE)[2])  # at once, for companions heal themselves in half a minute
 require(first.result()["map"] == GARBAGE, "wrong map")
+height = float(first.lua(HEIGHT))
 time.sleep(3)
+height -= float(first.lua(HEIGHT))
+require(height < 1, f"the companion has thrown the player {height:.1f} m into the air")
 after = state(new, TRAVELLER, GARBAGE)
 print("after ", after)
 require(after[:2] == before[:2] and after[3:6] == before[3:6], "somebody else has come")

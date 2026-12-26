@@ -215,20 +215,37 @@ function arrive(player, nick)
     if #people > 0 then coming[#coming + 1] = { player = player, nick = nick, people = people } end
 end
 
+-- Two steps from this player, another way for each number. Whoever comes to life in the same point throws the player
+-- up to ten metres into the air, and on Radar back into the exit. -> position, level vertex
+function beside(avatar, number)
+    local from = avatar:level_vertex_id()
+    for i = number, number + 7 do
+        local angle = i * math.pi * 3 / 4
+        local node = level.vertex_in_direction(from, vector():set(math.cos(angle), 0, math.sin(angle)), 2)
+        if node and node >= 0 and node < 4294967295 then
+            local at = level.vertex_position(node)
+            local away = at:distance_to(avatar:position())
+            if away > 1.2 and away < 3 then return at, node end
+        end
+    end
+    return avatar:position(), from
+end
+
 local function appear(one, avatar)
     local place = alife_object(avatar:id())
     one.squads = {}
-    for _, words in ipairs(one.people) do
+    for i, words in ipairs(one.people) do
+        local at, node = beside(avatar, i)
         local number, squad_section, paid, section, health = unpack(words)
         local group = one.squads[number]
         if not group and ini_sys:section_exist(squad_section) then
-            local squad = alife_create(squad_section, place.position, place.m_level_vertex_id, place.m_game_vertex_id)
+            local squad = alife_create(squad_section, at, node, place.m_game_vertex_id)
             group = { id = squad.id, paid = paid, people = {} }
             one.squads[number] = group
         end
         if group and ini_sys:section_exist(section) then
             local squad = alife_object(group.id)
-            local id = squad:add_squad_member(section, place.position, place.m_level_vertex_id, place.m_game_vertex_id)
+            local id = squad:add_squad_member(section, at, node, place.m_game_vertex_id)
             local npc = alife_object(id)
             local data = utils_stpk.get_stalker_data(npc)
             for i, field in ipairs(WHO) do

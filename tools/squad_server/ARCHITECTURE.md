@@ -387,6 +387,7 @@ GAMMA lets a story break, because its player has a save from before. Here nobody
 | Immortality leads into a grave on another map without a question | It asks first | Yes |
 | Somebody has made a wish, and the Wish Granter was silent for everybody | It is silent only for whoever has wished | Yes |
 | A zone calls an ambush for each squad, as in all laboratories. The second squad doubled it, and a patrol with more than seven ended the map | Those of the ambush that still live are not called again. The fallen come anew for the next squad | In the Sarcophagus |
+| A squad that finds nowhere to go sleeps until the next load, and with it the person whom a task wants dead. Up to 8 of 500 squads of a map slept after some minutes | It looks for a place again after a minute | Yes, the sleep is forced |
 | A save that a map cannot load any more | The third start in a row takes the world of a day ago, with the newest characters | In a unit test |
 
 A player who hits somebody of a friendly camp by accident is their enemy on that map. The next map, or a new visit after a restart, knows nothing of it.
@@ -397,7 +398,7 @@ Some people of a story go along with the player: Rogue to Pripyat, Strelok and S
 
 ### Hired companions
 
-Whom a player has hired goes along as a description in the character's record: name, looks, rank, health, things with their wear and upgrades, and until when they are paid. [Their module](anomaly/s3_hired_host.script) takes them out of the old map after the player has left it, and the new map makes the same person again next to the player. Whoever was told to wait stays.
+Whom a player has hired goes along as a description in the character's record: name, looks, rank, health, things with their wear and upgrades, and until when they are paid. [Their module](anomaly/s3_hired_host.script) takes them out of the old map after the player has left it, and the new map makes the same person again next to the player, two steps away: in the same point the two throw each other into the air, on Radar back into the exit. Whoever was told to wait stays.
 
 The co-op has one company for all players. In a world of strangers each has their own. The server carries out an order only for the player whom that companion follows, or for a mate who names one. It tells every client who belongs to its player (`s3_party`), and the client counts only those against the limit of the game.
 

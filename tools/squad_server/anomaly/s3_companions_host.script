@@ -90,7 +90,7 @@ local function settle(one, avatar)
         if npc and db.storage[npc:id()] then
             -- TeleportSquad would take them out of the world for a moment, and they come back
             -- to where they were.
-            squad:set_squad_position(avatar:position())
+            squad:set_squad_position((s3_hired_host.beside(avatar, i)))
             axr_companions.add_special_squad(squad)
         end
         if npc or not squad then table.remove(one.squads, i) end
