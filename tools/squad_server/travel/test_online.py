@@ -347,6 +347,17 @@ class OnlineTests(unittest.TestCase):
         self.steps(2)
         self.assertEqual(self.state(GARBAGE), "stopped")
 
+    def test_map_whose_guest_has_left_gives_its_place_away_at_once(self):
+        self.settle_in(CORDON, record(), record(b"Bob", 8, ((41, item()),)))
+        self.server(CORDON).trips.append(Departure("Alice", 7, "1", GARBAGE, (1.0, 2.0, 3.0)))
+        self.steps(4)
+        self.server(GARBAGE).players = 1
+        self.steps()
+        self.server(GARBAGE).players = 0
+        self.server(CORDON).trips.append(Departure("Bob", 8, "1", BAR, (1.0, 2.0, 3.0)))
+        self.steps(5)
+        self.assertEqual((self.state(GARBAGE), self.state(BAR)), ("stopped", "running"))
+
     def test_sleeping_map_gets_the_time_before_its_player(self):
         self.server(CORDON).players = 1
         self.world._start(self.world.maps[GARBAGE])

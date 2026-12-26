@@ -293,6 +293,7 @@ class World(Coordinator):
                 if not one.occupied:
                     one.visits += 1
                     one.occupied = True
+                    one.expects_until = 0  # they are here. Later the map may give its place away at once
                 one.empty_since = now
                 if one.copy and now >= one.seen_at:
                     one.seen_at = now + SEEN_SECONDS
