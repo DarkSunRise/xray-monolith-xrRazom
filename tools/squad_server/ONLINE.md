@@ -64,7 +64,7 @@ tar -xf squad3-server.tar && cd squad3
 
 [squad3.sh](home/squad3.sh) prepares the maps and runs the world after every start of the computer too. `status`, `log`, `say`, `stop` and `update` are its other commands. How many maps may run together it takes from the memory. The world and its PostgreSQL are two containers. The one that players talk to has no administrator, no access to Docker and no folder but its own.
 
-For a new version send `ship.py E:\pack --update`, about 100 MB, and run `./squad3.sh update squad3-update.tar`. Characters and maps stay.
+For a new version send `ship.py E:\pack --update`, about 100 MB, and run `./squad3.sh update squad3-update.tar`. Characters and maps stay. It brings the build and the settings and scripts of the mods.
 
 A laptop must not sleep with its lid closed: `HandleLidSwitch=ignore` and `HandleLidSwitchExternalPower=ignore` in `/etc/systemd/logind.conf`, then restart it. Use a cable rather than Wi-Fi, and give it a fixed address in the router.
 
