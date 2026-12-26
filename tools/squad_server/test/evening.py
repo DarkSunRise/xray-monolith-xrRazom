@@ -629,9 +629,10 @@ class Evening:
             if size > self.lines.get(key, 0):
                 with log.open("rb") as text:
                     text.seek(self.lines.get(key, 0))
-                    new = text.read(size - self.lines.get(key, 0)).decode("cp1251", "replace")
-                self.lines[key] = size
-                for line in new.splitlines():
+                    new = text.read(size - self.lines.get(key, 0))
+                new = new[:new.rfind(b"\n") + 1]  # the last line is still being written
+                self.lines[key] = self.lines.get(key, 0) + len(new)
+                for line in new.decode("cp1251", "replace").splitlines():
                     if BAD.search(line):
                         said = re.sub(r"\d+", "#", line.split("] ", 1)[-1])[:220]
                         if said not in self.seen:
