@@ -67,6 +67,20 @@ def may_talk(npc, nick):
     end)()""", CORDON)
 
 
+def steps(nick, level):
+    """How far from this player the companions of a new arrival would stand, for the first eight of them."""
+    return [float(one) for one in lab.lua(f"""(function()
+        local players, all = XrrPlayers(), {{}}
+        for i = 1, players:GetPeerCount() do
+            if players:GetPeerNicknameAt(i) == '{nick}' then
+                local avatar = level.object_by_id(players:GetPeerLocalIdAt(i))
+                for n = 1, 8 do all[n] = s3_hired_host.beside(avatar, n):distance_to(avatar:position()) end
+            end
+        end
+        return table.concat(all, ' ')
+    end)()""", level).split()]
+
+
 def state(npc, nick, level):
     return lab.lua(STATE % (npc, nick), level).split("|")
 
@@ -81,6 +95,8 @@ mine, theirs = person(TRAVELLER), person(PARTNER)
 wait_for(lambda: may_talk(mine, TRAVELLER) == "true", "them to be ready to talk", 20)
 hire(walks[0], mine)
 hire(walks[1], theirs)
+away = steps(TRAVELLER, CORDON)
+require(len(away) == 8 and min(away) > 1.2 and max(away) < 3, f"companions would appear inside their player: {away}")
 # An NPC who left and came back has read the same settings again, into another object.
 print("settings", lab.lua(f"""(function()
     local st = db.storage[{mine}]
