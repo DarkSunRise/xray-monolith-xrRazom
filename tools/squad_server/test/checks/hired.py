@@ -103,7 +103,12 @@ print("settings", lab.lua(f"""(function()
     st.ini = ini_file(st.ini_filename)
     return st.ini_filename
 end)()""", CORDON))
-require(may_talk(mine, TRAVELLER) == "true", "a companion does not talk to the one who hired them")
+def talks():  # only from four metres, and they follow at that
+    walks[0].move(*lab.lua(f"(function() local p = level.object_by_id({mine}):position() return p.x .. ' ' .. p.y .. ' ' .. p.z end)()", CORDON).split())
+    return may_talk(mine, TRAVELLER) == "true"
+
+
+wait_for(talks, "a companion to talk to the one who hired them", 20)
 lab.lua(f"""do
     local npc = level.object_by_id({mine})
     alife_create_item('medkit', npc)

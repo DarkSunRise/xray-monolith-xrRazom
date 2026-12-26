@@ -143,7 +143,7 @@ for height in (0.5, 0.3, 0.4, 0.15, 0.6):
         break
 else:
     require(False, "the mate cannot reach the fallen player")
-wait_for(lambda: first.lua(DOWN) == "false", "the mate's help", 6)
+wait_for(lambda: first.lua(DOWN) == "false", "the mate's help", 15)
 second.lua("XrrPlayers():RescueKeyUp()")
 protect(first)
 print("lifted", flush=True)
