@@ -141,7 +141,7 @@ A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in 
 | A move that stops halfway | The character stays with whoever the database names |
 | A save that was interrupted | Never loaded. The one before is used. |
 | A world that crashes its map while loading | After two failed starts in a row the third takes the world from about a day ago, with the characters as they are now |
-| A map that starts slowly, or not at first | The player waits at the door for three minutes, then the client tries again by itself, up to 30 times. The coordinator stops trying after three failures in ten minutes. |
+| A map that starts slowly, or not at first | The player waits at the door for three minutes, then the client tries again by itself, up to 30 times. After three failures in ten minutes the coordinator tries only once a minute. |
 
 `ROOT\backups` receives a dump of the characters every day and keeps 14. The maps' own saves are in `maps\LEVEL\appdata\checkpoint`, and one of about a day ago next to it in `checkpoint-old`. A backup of the whole world is a copy of `ROOT` without `gamedata`, made while it is stopped.
 

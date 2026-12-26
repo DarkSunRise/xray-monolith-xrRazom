@@ -26,6 +26,7 @@ CHARACTERS = 256     # XrrPeerDb::profile_limit, also counts who is offline
 LOGIN_SECONDS = 170  # the engine closes the connection after 180 s
 TRIP_SECONDS = 170   # the source withdraws an unanswered request after 180 s
 START_SECONDS = 90   # it takes 15 to 40 s. One that hangs is started again while travellers still wait
+REST_SECONDS = 60   # between two starts of a map that has failed three times in ten minutes
 CREATE_SECONDS = 300  # a map that nobody has played or prepared yet
 FAULTS = RuntimeError, OSError, ValueError  # of one map: no answer, a file, or a damaged save
 BACKUP_SECONDS = 24 * 3600
@@ -190,7 +191,8 @@ class World(Coordinator):
         """Start a map that somebody needs. Repeated calls do nothing."""
         now = self.clock()
         one.failures = [at for at in one.failures if now - at < 600]
-        if one.state != "stopped" or len(one.failures) >= 3 or not self._room():
+        resting = len(one.failures) >= 3 and now - one.failures[-1] < REST_SECONDS
+        if one.state != "stopped" or resting or not self._room():
             return
         try:
             if one.copy and not self._furnish(one):

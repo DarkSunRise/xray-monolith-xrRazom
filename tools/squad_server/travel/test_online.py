@@ -384,6 +384,21 @@ class OnlineTests(unittest.TestCase):
                 self.world._start(self.world.maps[GARBAGE])
                 self.steps()
             self.assertEqual((self.state(GARBAGE), len(self.world.maps[GARBAGE].failures)), ("stopped", 3))
+            self.now += 61  # a minute later it may try once more
+            self.world._start(self.world.maps[GARBAGE])
+            self.steps()
+            self.world._start(self.world.maps[GARBAGE])
+            self.assertEqual((self.state(GARBAGE), len(self.world.maps[GARBAGE].failures)), ("stopped", 4))
+
+    def test_three_falls_do_not_close_the_door_of_the_world(self):
+        self.settle_in(CORDON, record())
+        for _ in range(3):
+            self.server(CORDON).players, self.server(CORDON).dead = 1, True
+            self.steps(3)
+        self.assertEqual(self.state(CORDON), "stopped")
+        self.now += 61
+        self.steps(3)
+        self.assertEqual(self.state(CORDON), "running")
 
     def test_traveller_gets_through_although_the_map_hangs_at_its_first_start(self):
         self.settle_in(CORDON, record())

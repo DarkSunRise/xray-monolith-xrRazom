@@ -475,7 +475,7 @@ class Evening:
         if level != CORDON:
             self.lab.server(level).kill()
         for me in self.players:
-            me.client.result()
+            me.client.result(200)  # nobody waits longer for a map that has fallen
         for me in self.players:
             me.fine()
         return level
