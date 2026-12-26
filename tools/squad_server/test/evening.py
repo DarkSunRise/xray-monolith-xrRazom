@@ -465,7 +465,7 @@ class Evening:
     def crash(self):
         """The map of both dies under them."""
         self.lab.gather(squad=self.dice.random() < 0.5)
-        level = self.dice.choice([CORDON, "l02_garbage", "l05_bar"])
+        level = self.dice.choice([CORDON, "l02_garbage", "k00_marsh"])  # one way from Cordon
         self.lab.place(level)
         for me in self.players:
             me.fine()
@@ -666,6 +666,7 @@ class Evening:
                     if not self.attempt(name, getattr(self, name), "both"):
                         for me in self.players:
                             self.recover(me)
+                self.lab.gather()  # a squad would share the pay of what each does alone
         finally:
             self.over = True
             self.lab.all_alive, self.lab.lua = self.everybody, self.plain
