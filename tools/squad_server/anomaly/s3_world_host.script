@@ -6,6 +6,7 @@ local distance, near = s3_player_host.distance, s3_player_host.near
 
 local ARRIVAL = 15000  -- ms in which everybody around somebody new may appear
 local JUMP = 60        -- m in one look, which nobody walks
+local LOCKED = 60000   -- ms until a squad that has found nowhere to go looks again
 
 -- The game lets no squad appear right in front of the player. In its own world everybody near is there
 -- when the map has loaded, before that rule is asked. Here a player comes into a world that runs, and
@@ -50,6 +51,10 @@ local function respawns()
     local squad = sim_squad_scripted.sim_squad_scripted
     local check = squad.check_online_status
     function squad:check_online_status()
+        -- The game puts a squad that finds nowhere to go to sleep until the next load. This world is never loaded
+        -- again, so the squad would be lost, and the person whom somebody has to find with it.
+        self.s3_locked = self.__lock and (self.s3_locked or time_global()) or nil
+        if self.s3_locked and time_global() - self.s3_locked > LOCKED then self.__lock, self.s3_locked = nil, nil end
         if self.online then return check(self) end
         near(self.position, check, self)
         -- Nobody misses the monsters.

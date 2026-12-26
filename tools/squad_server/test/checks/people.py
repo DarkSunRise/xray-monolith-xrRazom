@@ -1,4 +1,5 @@
-"""Whoever gives work is there when a player arrives, and nothing can kill them, whatever the player's faction."""
+"""Whoever gives work is there when a player arrives, and nothing can kill them, whatever the player's faction.
+A squad that has found nowhere to go does not sleep for ever."""
 from walk import Walk
 
 # In the camps of three factions, next to people whose squads have no name of their own
@@ -25,13 +26,29 @@ FORBID = """(function()
     return n
 end)()"""
 
+# Two squads of people who are asleep, as the game leaves whoever has found no place to go: until the next load.
+STUCK = """(function()
+    local all, gg, sim = {}, game_graph(), alife()
+    for id in pairs(SIMBOARD.squads) do
+        local squad = sim:object(id)
+        if squad and #all < 2 and not squad.online and not squad.__lock and not is_squad_monster[squad.player_id]
+           and squad:get_script_target() == nil and sim:level_name(gg:vertex(squad.m_game_vertex_id):level_id()) == level.name() then
+            squad.__lock = true
+            all[#all + 1] = id
+        end
+    end
+    return table.concat(all, ' ')
+end)()"""
+
 walk = Walk(lab, first)
+stuck = {}
 for level, names in PLACES.items():
     if level == "zaton":
         lab.warm("l04_darkvalley")
     walk.go(names[0])
     require(walk.level() == level, names[0] + " is somewhere else")
     require(int(lab.lua(FORBID, level)) >= 0, "no simulation on " + level)
+    stuck[level] = lab.lua(STUCK, level).split()
     for name in names:
         wait_for(lambda: lab.lua(f"get_story_object('{name}') ~= nil", level) == "true", f"{name} on {level}", 30)
 
@@ -75,3 +92,8 @@ for level, names in PLACES.items():
     end""")
     time.sleep(3)
     require(lab.lua(f"get_story_object('{foe}'):alive()", level) == "true", foe + " was shot by a player")
+    for squad in stuck[level]:
+        wait_for(lambda: lab.lua(f"tostring(alife_object({squad}) == nil or not alife_object({squad}).__lock)", level) == "true",
+                 f"squad {squad} on {level} to look for a place again", 90, 2)
+    print(level, len(stuck[level]), "squads have found their way again", flush=True)
+require(any(stuck.values()), "no squad was asleep")
