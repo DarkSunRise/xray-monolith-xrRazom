@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -58,6 +59,9 @@ def is_open(root):
 def open_world(root, out, plan):
     if is_open(root):
         return live("reload", root, "--new", "--clients", "--plan", plan, out=out)
+    if "copies" in plan.split():  # so that the world has to make its first dungeon again, as a new one does
+        for copies in root.glob("maps/*/copies"):
+            shutil.rmtree(copies)
     with (root / "live.out").open("w", encoding="utf-8") as text:
         world = subprocess.Popen([sys.executable, "-B", "-u", HERE / "live.py", "start", root, "--plan", plan],
                                  stdout=text, stderr=subprocess.STDOUT, **HIDDEN)
