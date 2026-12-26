@@ -53,6 +53,11 @@ THINGS = """(function()
     table.sort(parts)
     return table.concat(parts, ',')
 end)()"""
+GROUND = """(function()
+    local n = 0
+    level.iterate_nearest((%s):position(), 15, function(one) if one:section() == '%s' and not one:parent() then n = n + 1 end end)
+    return n
+end)()"""
 AVATAR = """(function()
     for i = 1, XrrPlayers():GetPeerCount() do
         if XrrPlayers():GetPeerNicknameAt(i) == '%s' then return level.object_by_id(XrrPlayers():GetPeerLocalIdAt(i)) end
@@ -161,6 +166,9 @@ class Player(Worker):
         if home != seen["map"] and not (seen["map"] in self.evening.private and home.startswith(seen["map"] + "_")):
             raise Trouble(f"on {seen['map']}, and the database says {home}")
         now = self.have()
+        if before and now[1] == before[1] and not now[0] - before[0] and all(
+                int(self.lab.lua(GROUND % (AVATAR % self.client.nickname, name))) >= n for name, n in (before[0] - now[0]).items()):
+            return now  # a controller or a burer strikes it out of the hands of who is tired
         if before and now != before:
             raise Trouble(f"lost {before[0] - now[0]}, came {now[0] - before[0]}, money {now[1] - before[1]}")
         return now

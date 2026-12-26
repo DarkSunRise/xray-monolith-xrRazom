@@ -236,7 +236,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `leftover` | Two strangers look into one box at the same time, and nobody takes what belongs to the other one. A forgotten thing of a task waits. A mate brings it for the squad. When they part, the task stays with whoever has taken it, and the other one takes it anew |
 | `parting` | Whoever joins may use a stash that the squad knew before, only until they part. What both have learned is for whoever comes first. Of two same tasks one is left, with the stashes of both |
 | `hired` | A hired companion goes along to the next map with the same things and contract, and does not listen to strangers |
-| `menu` | A player leaves to the main menu, stays there, and comes back with the multiplayer button |
+| `menu` | A player leaves to the main menu in the middle of a talk, stays there, and comes back with the multiplayer button |
 | `calls` | Scripts take calls out of the engine's queue while it runs: their own, earlier and later ones, 300 rounds |
 | `scopes`, `magazine` | For whom a script of the server works. Rounds that a script moves, an unloaded gun, and two guns of a kind on the road |
 | `unlocks`, `news`, `news_crash`, `story` | What the squad learns together, across maps, and across a crash |
