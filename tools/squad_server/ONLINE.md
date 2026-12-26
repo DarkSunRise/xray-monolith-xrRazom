@@ -125,7 +125,7 @@ A character belongs to the pair of `xrrazom_lan_id.bin` and `s3_account.key` in 
 - [Undergrounds and laboratories](ARCHITECTURE.md#dungeons-of-a-squad) belong to the squad that goes down, or to the player alone, and are new after a day. The surface is for everybody.
 - Roads to other maps are learnt as in GAMMA: a faction knows some from the start, guides sell others and tasks show them. They belong to the character on every map. The squad learns them together, also from other maps.
 - Death returns the player to a camp without the backpack, as in the co-op. The bag is for the player and their squad for `stash_hours`, then for everybody, and is gone after `stash_days`. Things of a story stay with the player. If enemies hold the camp, the player is led to another one.
-- Whoever is hit to death with another player within 100 m lies wounded first and can be helped. Alone they die at once.
+- Whoever is hit to death with another player within 100 m lies wounded first and can be helped, for two minutes at most. Alone they die at once.
 - `/unstuck` in the chat leads a player to a friendly camp. It takes 20 seconds without a step or a wound and works once in 10 minutes. Whoever falls out of the map is led back at once.
 - The fights in the arena of the Bar are for one squad at a time. A lost one can be asked for again.
 - Everybody sleeps, waits and travels alone. The clock goes on for all maps together, and so do emissions and psi storms.
@@ -219,7 +219,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 
 | Check | What it asks |
 |---|---|
-| `daily` | Trade, looting, food, a stash of one's own, a repaired gun, and a mate who lifts the wounded. All through the windows of the game |
+| `daily` | Trade, looting, food, a stash of one's own, a repaired gun, a mate who lifts the wounded, and an end for whoever is not lifted. All through the windows of the game |
 | `loot` | A stash opens for whoever has learned of it, from a PDA or a body, and for everybody when it is old. The box is used again. What was taken from the map comes back away from the players |
 | `care` | A bandage, a medkit and a stimulant mend a leg for good, a painkiller does not. A mechanic mends a suit and a helmet with their parts, for money. One player turns both off, and then the server decides for everybody |
 | `bag` | The bag of a dead player opens for them and their squad, is for everybody when it is old, and goes away. A restarted map does not count bodies that it no longer has |

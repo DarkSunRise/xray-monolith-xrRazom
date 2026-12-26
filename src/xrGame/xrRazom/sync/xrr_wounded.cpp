@@ -46,6 +46,7 @@ constexpr float XRR_WND_REVIVE_RAD = 0.30f;  // radiation ceiling after a rescue
 constexpr float XRR_WND_DMG_SCALE  = 0.12f;  // wounded incoming health-damage multiplier
 constexpr float XRR_WND_INVUL_S    = 2.0f;
 constexpr float XRR_WND_BLEED_OUT_S = 60.f;  // min real seconds a full downed budget lasts
+constexpr float XRR_WND_LIE_S      = 120.f;   // server: real seconds that budget lasts without any bleeding
 constexpr float XRR_WND_MOVE_SCALE = 0.35f;  // crawl accel factor (tuned against wounded_walk_*)
 constexpr u32   XRR_RESCUE_HOLD_MS = 3000;
 constexpr float XRR_RESCUE_DIST    = 2.5f;
@@ -950,9 +951,10 @@ void xrr_wounded_on_external_health(CActor* actor)
     {
         // A lethal latch (health re-asserted to -1/0 every tick) has no dt to cap, so
         // it is refused; a drop with a hit behind it is damage, at the staged-path rate.
-        const float landed = from_hit
-            ? _max(sanctioned - (sanctioned - hp) * XRR_WND_DMG_SCALE, 0.f)
-            : sanctioned;
+        // A script that stops at zero hides how hard a deadly hit was. Taken as a share of
+        // what is left, such hits would never end the player.
+        const float drop = hp > 0.f ? sanctioned - hp : _max(sanctioned - hp, XRR_WND_FLOOR_HP);
+        const float landed = from_hit ? _max(sanctioned - drop * XRR_WND_DMG_SCALE, 0.f) : sanctioned;
         cond.SetHealth(landed);
         s_pipeline_hp = landed;
         return;
@@ -1032,8 +1034,12 @@ void xrr_wounded_clamp_bleed(CObject* obj, float dt, float& bleeding_speed)
     // raising time_factor must not shrink the rescue window.
     const float tf = Level().GetGameTimeFactor();
     if (tf <= 0.f) return;
-    const float cap = XRR_WND_FLOOR_HP * (dt / tf) / XRR_WND_BLEED_OUT_S;
+    const float budget = XRR_WND_FLOOR_HP * (dt / tf);
+    const float cap = budget / XRR_WND_BLEED_OUT_S;
     if (bleeding_speed > cap) bleeding_speed = cap;
+
+    // On a server nobody loads a save, so nobody may lie there for good.
+    if (xrr_client_ingame()) bleeding_speed = _max(bleeding_speed, budget / XRR_WND_LIE_S);
 }
 
 pcstr xrr_wounded_full_body_clip(CActor* actor, u32 mstate)

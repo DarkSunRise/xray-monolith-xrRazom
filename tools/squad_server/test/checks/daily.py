@@ -89,10 +89,43 @@ print("repaired", flush=True)
 walk.visit(CORDON, -221.0, -19.9, -168.2)
 mate.visit(CORDON, -219.8, -19.9, -168.2)
 mate.give("medkit")
-protect(first, False)
-first.lua("db.actor:set_health_ex(0.08)")
 DOWN = "XrrPlayers():IsLocalWounded()"
+FALL = "db.actor:set_health_ex(0.08)"
+
+# Nobody helps at first. Whoever lies grows weaker, and blows end it: nobody may lie there for good.
+protect(first, False)
+first.lua(FALL)
 wait_for(lambda: first.lua(DOWN) == "true", "the player to fall", 10)
+time.sleep(3)
+before, began = float(first.lua("db.actor.health")), time.monotonic()
+time.sleep(10)
+lost = before - float(first.lua("db.actor.health"))
+least = 0.1 / 120 * (time.monotonic() - began)
+require(first.lua(DOWN) == "true" and lost > 0.5 * least, f"lies without an end, {lost:.4f} lost and not {least:.4f}")
+DEATHS = "game_statistics.get_statistic_count('deaths')"
+deaths = first.lua(DEATHS)
+for blow in range(1, 25):
+    first.lua("""do
+        local blow = hit()
+        blow.draftsman, blow.type, blow.power, blow.impulse = db.actor, hit.wound, 100, 0
+        blow.direction = vector():set(0, 0, 1)
+        blow:bone('bip01_spine')
+        db.actor:hit(blow)
+    end""")
+    time.sleep(0.7)
+    if first.lua(DEATHS) != deaths:
+        break
+else:
+    require(False, "blows do not end the wounded")
+protect(first)
+wait_for(lambda: first.lua(f"db.actor:alive() and not {DOWN}") == "true", "a return to life", 20)
+print(f"dead after {blow} blows", flush=True)
+
+time.sleep(12)  # nothing hurts whoever has just come back
+walk.visit(CORDON, -221.0, -19.9, -168.2)
+protect(first, False)
+first.lua(FALL)
+wait_for(lambda: first.lua(DOWN) == "true", "the player to fall again", 10)
 AIM = """(function()
     local players = XrrPlayers()
     for i = 1, players:GetPeerCount() do

@@ -609,11 +609,11 @@ end
 
 -- Away from any camp. The co-op may first leave the player wounded for a while.
 function commands.die(t)
-    local fell = vector():set(db.actor:position())
+    local before = game_statistics.get_statistic_count("deaths")
     t.main(function() db.actor:kill(db.actor) end)
     t.wait(1)
     t.wait_until(function()
-        return not XrrPlayers():IsLocalWounded() and db.actor:position():distance_to(fell) > 5
+        return not XrrPlayers():IsLocalWounded() and game_statistics.get_statistic_count("deaths") > before
     end, 240, "a return to life")
     t.wait(3)
     return commands.observe(t)

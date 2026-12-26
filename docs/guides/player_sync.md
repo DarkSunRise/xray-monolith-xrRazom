@@ -1008,6 +1008,7 @@ in `sync/xrr_wounded.cpp`'s constants block:
 | `XRR_WND_DMG_SCALE` | 0.12 | Damage and bleeding factor while wounded |
 | `XRR_WND_INVUL_S` | 2.0 | Invulnerability on entry |
 | `XRR_WND_BLEED_OUT_S` | 60 | Minimum real seconds a full bleed-out lasts |
+| `XRR_WND_LIE_S` | 120 | Client of a dedicated server: real seconds the same budget lasts without any bleeding |
 | `XRR_WND_MOVE_SCALE` | 0.35 | Crawl speed factor |
 | `XRR_RESCUE_HOLD_MS` / `XRR_RESCUE_DIST` | 3000 / 2.5 | Hold length; pick range in metres |
 | `XRR_RESCUE_HOLD_SLACK` | 0.5 | Extra reach once a hold is armed |
@@ -1061,6 +1062,10 @@ once health is above `ENTER_T`. The state is not in PeerDb; it is re-derived fro
   `m_fDeltaHealth` increment by `DMG_SCALE`; never a heal, never the shared `m_fHealthHitPart`.
   `xrr_wounded_clamp_bleed` (in `CEntityCondition::UpdateHealth`) scales bleeding by the same factor,
   then caps it at `FLOOR_HP / BLEED_OUT_S` per real second (it divides out `GetGameTimeFactor`).
+  On a dedicated server it also never falls below `FLOOR_HP / LIE_S`: nobody loads a save there.
+- A script that applies damage itself (`set_health_ex`, all of GAMMA's hits) stops at zero, so the size of
+  a deadly hit is lost. `xrr_wounded_on_external_health` counts it as at least `FLOOR_HP` before `DMG_SCALE`.
+  As a share of the health that is left, such hits would never kill.
 - The crawl comes from `xrr_wounded.omf` (`xrr_wounded_idle`, `_walk_fwd`, `_walk_back`, `_walk_l`,
   `_walk_r`), picked by `xrr_wounded_full_body_clip` from the move direction. `g_SetAnimation` applies
   it only when `xrr_full_body_motion()` gave nothing, with `ID_Cycle_Safe`, so a visual lacking the
