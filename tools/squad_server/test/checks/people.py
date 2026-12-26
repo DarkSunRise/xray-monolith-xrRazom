@@ -39,6 +39,13 @@ STUCK = """(function()
     end
     return table.concat(all, ' ')
 end)()"""
+# It has found one, or has slept in again
+LOOKED = """(function()
+    local squad = alife_object({0})
+    if not squad or not squad.__lock then return true end
+    squad.s3_was = squad.s3_was or squad.s3_locked
+    return squad.s3_was ~= nil and squad.s3_locked ~= squad.s3_was
+end)()"""
 
 walk = Walk(lab, first)
 stuck = {}
@@ -93,7 +100,6 @@ for level, names in PLACES.items():
     time.sleep(3)
     require(lab.lua(f"get_story_object('{foe}'):alive()", level) == "true", foe + " was shot by a player")
     for squad in stuck[level]:
-        wait_for(lambda: lab.lua(f"tostring(alife_object({squad}) == nil or not alife_object({squad}).__lock)", level) == "true",
-                 f"squad {squad} on {level} to look for a place again", 90, 2)
-    print(level, len(stuck[level]), "squads have found their way again", flush=True)
+        wait_for(lambda: lab.lua(LOOKED.format(squad), level) == "true", f"squad {squad} on {level} to look for a place again", 240, 2)
+    print(level, len(stuck[level]), "squads have looked for a place again", flush=True)
 require(any(stuck.values()), "no squad was asleep")

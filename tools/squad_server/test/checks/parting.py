@@ -1,7 +1,7 @@
 """Stashes and one task of two players who join and part: a mate may use what the other one knew before,
 only until they part. What both have learned is for both. Of two same tasks one is left."""
 from market import close
-from stash import CACHE, HAS, INSIDE, ITEM, MARK, STAGE, again, gets, identity, leave, look_into, take, turn_in
+from stash import CACHE, HAS, INSIDE, ITEM, MARK, MARKED, STAGE, again, gets, identity, leave, look_into, take, turn_in
 
 walks = {first: Walk(lab, first), second: Walk(lab, second)}
 lab.gather()
@@ -9,7 +9,13 @@ ids = {player: identity(lab, nick) for player, nick in ((first, TRAVELLER), (sec
 
 
 def learn(player):
-    return gets(lab, ids[player], lambda: player.lua("XrrPda():SendPdaStashReveal(65000, '')"))
+    """-> a box that is new to the other one. After long evenings they may have their own stash in it."""
+    theirs = (second if player is first else first).lua(MARKED).split()
+    for _ in range(30):
+        box = gets(lab, ids[player], lambda: player.lua("XrrPda():SendPdaStashReveal(65000, '')"))
+        if box not in theirs:
+            return box
+    raise RuntimeError("the other one knows every box")
 
 
 def marked(player, box, seen):
