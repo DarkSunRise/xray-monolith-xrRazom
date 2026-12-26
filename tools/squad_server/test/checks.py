@@ -30,7 +30,7 @@ BUILD = HERE.parents[3] / "build"
 # the road that "underground" wants to be unknown. "trust" is the last: it asks whether the server has
 # refused an honest player in any check before it.
 WORLDS = {
-    "lab-online": ["errand", "same_step", "story", "news", "news_crash", "scopes", "calls", "magazine", "unlocks", "owner", "menu",
+    "lab-online": ["errand", "same_step", "story", "news", "news_crash", "scopes", "calls", "magazine", "unlocks", "owner", "menu", "boxes",
                    "daily", "care", "loot", "bag", "share", "leftover", "parting", "hired", "close_up", "unstuck", "cancel",
                    "broken_talk", "own_stories", "actions", "restock", "last_words", "no_free_box", "outlived", "trust"],
     "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "doorstep", "papers", "zones", "scene",

@@ -174,6 +174,9 @@ void XrrPendingRestore::inject_at_world_create()
             xrr_read_item_se_data(rd, se->ID);
             ++riders;
         }
+        // Baked above. The game merges boxes that are not full as they come online, and the
+        // old count, back on the box that is left, would lose the rounds of the others.
+        snap.ammo_count = 0;
         // Client-only fields; 120 s because the drain is gated on game_live, a whole
         // level load away.
         xrr_defer_item_props(se->ID, std::move(snap), u16(-1), 120000);

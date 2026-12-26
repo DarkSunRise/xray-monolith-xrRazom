@@ -375,7 +375,9 @@ Callers: the peer's parented `ITEM_SPAWN` (`spawn_copy`, `sync/xrr_item_facts_pe
 recipient (`xrr_spawn_gift_into_actor`, `sync/xrr_send_to_peer.cpp`), avatar materialisation and
 promotion (`sync/xrr_possession.cpp`). The rejoin restore
 (`XrrPendingRestore::inject_at_world_create`, `player/xrr_pending_restore.cpp`) bakes by hand the same
-way.
+way, but queues no box count: the game merges boxes that are not full as they come online
+(`item_weapon.ammo_aggregation`), and the old count on the box that is left would lose the rounds of
+the others.
 
 **Why bake at all.** Anything that captures the item between its spawn and the deferred apply sees
 section defaults. For example, the recipient's `ADD` would record a gifted weapon without its scope
