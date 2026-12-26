@@ -572,6 +572,8 @@ class Evening:
                 if me.client.process.poll() is None:
                     me.client.process.kill()
                     me.client.process.wait()
+                for one in self.lab.clients.values():  # the other one may be gone too, and comes back after this one
+                    one.finished = one.finished or one.process.poll() is not None
                 self.start(me)
                 wait_for(lambda: me.client.lua("db.actor:alive() and not XrrPlayers():IsLocalWounded()") == "true", "to be up", 260, 2)
                 me.client.lua("do if db.actor:is_talking() then db.actor:stop_talk() end end")
