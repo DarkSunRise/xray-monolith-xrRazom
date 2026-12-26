@@ -604,6 +604,9 @@ void xrr_world_send_time_changed(XrrHost& host)
     XrrWriter writer;
     writer.w_u64(xrr_game_time_now_ms());
     writer.w_f32(alife->time_manager().time_factor());
+    // Nobody sleeps the clock of a lasting world forward. A jump there is a correction, like at a join.
+    if (xrr_level_is_kept())
+        writer.w_u8(1);
     xrr_send(host, XrrMsgType::TIME_SYNC, writer.buf);
 }
 
@@ -615,7 +618,7 @@ static void handle_time_sync(XrrDown& down)
     {
         u64   host_time_ms  = rd.r_u64();
         float host_tf       = rd.r_f32();
-        // Optional trailing flag, present only on the join-phase sync.
+        // Optional trailing flag, on the join-phase sync and on every one of a lasting world.
         bool  is_join       = (rd.end - rd.cursor >= 1) ? (rd.r_u8() != 0) : false;
         // As of now, not of frame start: the join-bulk frame can last seconds.
         u64   local_time_ms = xrr_game_time_now_ms();

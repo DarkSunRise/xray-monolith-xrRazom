@@ -361,7 +361,8 @@ Transit time is not measured, so the peer lands slightly behind. Behind is the s
 apply can correct. `handle_time_sync` then calls Lua's `OnTimeChanged`
 (`xrr_patch_weather.script`), which handles only the sleep latch and `set_time_factor`. On the join's
 sync (`is_join`), `handle_time_sync` also resets the actor's condition time baseline, so the clock jump
-does not land as one large starvation step.
+does not land as one large starvation step. A dedicated server (`xrr_level_is_kept`) sets that flag on every
+`TIME_SYNC`: nobody sleeps the clock of a lasting world forward, so a jump there is always a correction.
 
 **xrRazom: the world-create clock is seeded before the peer's world runs.** The `WORLD_CREATE` handler
 (`net/xrr_rpc_join.cpp`) stores the host's stamp and time factor with the arrival time
