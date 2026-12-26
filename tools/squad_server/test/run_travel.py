@@ -141,7 +141,7 @@ class Client:
 
         def answered():
             self.lab.all_alive()
-            text = path.read_text() if path.exists() else ""
+            text = path.read_text("cp1251", "replace") if path.exists() else ""
             return text.endswith("end=\n") and dict(line.split("=", 1) for line in text.splitlines())
         seen = wait_for(answered, path.name, timeout)
         require("error" not in seen, f"{self.role}: {seen.get('error')}")

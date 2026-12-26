@@ -3,6 +3,7 @@ THING, FACT = "contact_lost_pda", "stalker_rogue_mortal_sin_contact_lost"
 TAKE = "xr_effects.lttz_ms_take_contact_lost_pda(db.actor, nil)"
 lab.gather()
 walk = Walk(lab, first)
+first.lua(f"db.actor:disable_info_portion('{FACT}')")  # from the last time in this world
 for fact in (False, True):
     walk.give(THING)
     first.lua(TAKE)

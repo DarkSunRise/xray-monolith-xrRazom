@@ -612,6 +612,16 @@ function commands.die(t)
     local before = game_statistics.get_statistic_count("deaths")
     t.main(function() db.actor:kill(db.actor) end)
     t.wait(1)
+    -- GAMMA protects whoever has just come back to life for 10 s, and drops this death
+    local spared = t.main(function()
+        return not XrrPlayers():IsLocalWounded() and db.actor.health > 0.9
+            and game_statistics.get_statistic_count("deaths") == before
+    end)
+    if spared then
+        t.wait(11)
+        t.main(function() db.actor:kill(db.actor) end)
+        t.wait(1)
+    end
     t.wait_until(function()
         return not XrrPlayers():IsLocalWounded() and game_statistics.get_statistic_count("deaths") > before
     end, 240, "a return to life")

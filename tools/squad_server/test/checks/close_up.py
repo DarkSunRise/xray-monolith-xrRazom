@@ -85,4 +85,5 @@ try:
 finally:
     first.lua("get_console():execute('r__framelimit 0')")
 require(sum(near for near, _ in seen) > 400, "the player was hardly beside anybody")
-require(sum(jumps for _, jumps in seen) < 10, "the camera shakes")
+# One jump is the way there, and another player may give way late. The fault made it jump all the time
+require(all(jumps <= 1 + near / 20 for near, jumps in seen), "the camera shakes")
