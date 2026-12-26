@@ -1,7 +1,7 @@
 """What was taken from the map comes back on that map, away from the players. The contents of a stash
 wait for the squad that has learned of it, and the box is used again after that."""
 from market import close
-from stash import MARK, PLACE, empty, gets, identity, leave, look_into
+from stash import MARK, MARKED, PLACE, empty, gets, identity, leave, look_into
 
 # Things of game_setup on this map: how many, and those around the village
 THINGS = """(function()
@@ -33,8 +33,9 @@ lab.gather()
 for player in (first, second):
     protect(player)
 
+theirs = second.lua(MARKED).split()
 box = learn(first)
-require(second.lua(MARK.format(box)) == "false", "a stranger sees the mark")
+require(box in theirs or second.lua(MARK.format(box)) == "false", "a stranger sees the mark")
 require(look_into(lab, walks[second], box) == 0, "a stranger has got the contents")
 close(second)
 held = look_into(lab, walks[first], box)
@@ -58,10 +59,11 @@ end)()""")
 wait_for(lambda: first.lua(f"level.object_by_id({body}) ~= nil") == "true", "somebody", 20)
 lab.lua(f"level.object_by_id({body}):kill(level.object_by_id({body}))")
 wait_for(lambda: first.lua(f"level.object_by_id({body}):alive()") == "false", "the body", 10)
+theirs = second.lua(MARKED).split()
 box = gets(lab, ids[first], lambda: first.lua(f"grok_stashes_on_corpses.npc_on_use(level.object_by_id({body}))"))
 lab.lua("do grok_stashes_on_corpses.math = nil end")
 wait_for(lambda: first.lua(MARK.format(box)) == "true", "the mark", 10)
-require(second.lua(MARK.format(box)) == "false", "a stranger sees what the body told")
+require(box in theirs or second.lua(MARK.format(box)) == "false", "a stranger sees what the body told")
 print("a stash from a body", flush=True)
 
 LYING = "(function() local all = {} for id in pairs(game_setup.world_itm_on) do all[#all + 1] = id end return table.concat(all, ' ') end)()"

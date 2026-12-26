@@ -1,7 +1,7 @@
 """Two strangers have the same task, which has put their things into one box. Each finds only their own,
 and the mark stays for whoever has not been there. A stash that nobody needs is gone after its days."""
 from market import close
-from stash import AGE, CACHE, HAS, INSIDE, MARK, SHARES, STAGE, empty, gets, identity, leave, look_into, take, turn_in
+from stash import AGE, CACHE, HAS, INSIDE, MARK, MARKED, SHARES, STAGE, empty, gets, identity, leave, look_into, take, turn_in
 
 walks = {first: Walk(lab, first), second: Walk(lab, second)}
 lab.gather()
@@ -14,9 +14,10 @@ def marked(player, box, seen):
 
 for player in (first, second):
     protect(player)
+theirs = second.lua(MARKED).split()
 box = take(lab, ids[first])
 marked(first, box, "true")
-require(second.lua(MARK.format(box)) == "false", "a stranger sees the mark")
+require(box in theirs or second.lua(MARK.format(box)) == "false", "a stranger sees the mark")
 require(take(lab, ids[second]) == box and lab.lua(SHARES.format(box)) == "2", "the tasks are not in one box")
 marked(second, box, "true")
 

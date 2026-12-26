@@ -30,7 +30,7 @@ from every_task import GIVERS, Worker
 from market import avatar, close, trade
 from run_online import CORDON, HERE, PARTNER, TRAVELLER
 from run_travel import log_for
-from stash import look_into
+from stash import again, identity, look_into
 from travel import processes
 from travel.common import WaitTimeout, require, wait_for
 from travel.database import PSQL, Database
@@ -517,6 +517,8 @@ class Evening:
             # GAMMA draws the box from the maps that the player's own progress has opened
             self.checks = [one for one in self.checks if one not in ("share", "leftover")]
             name += ": two boxes"
+            for me in self.players:
+                again(self.lab, me.client, identity(self.lab, me.client.nickname))
         for me in self.players:
             protect(me.client)
         return name

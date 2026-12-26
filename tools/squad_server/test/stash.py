@@ -5,6 +5,8 @@ from market import close, window
 from run_travel import require, wait_for
 
 MARK = "level.map_has_object_spot({0}, 'treasure') + level.map_has_object_spot({0}, 'treasure_searched') > 0"
+# After long evenings another squad may wait for its own stash in the same box
+MARKED = "(function() local all = {} for id = 1, 65534 do if %s then all[#all + 1] = id end end return table.concat(all, ' ') end)()" % MARK.format("id")
 CACHE = "tostring(treasure_manager.caches[{0}])"
 INSIDE = "(function() local n = 0 level.object_by_id({0}):iterate_inventory_box(function() n = n + 1 end) return n end)()"
 # Releases what lies in the box and is in nobody's share. -> how many. No player may be near the box yet
