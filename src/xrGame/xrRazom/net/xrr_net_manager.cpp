@@ -87,6 +87,8 @@
 #include "xrEngine/xr_ioconsole.h"
 #include "../core/xrr_buf.h"
 #include "../player/xrr_player_roster.h"
+#include "UIGameSP.h"
+#include "ui/UITalkWnd.h"
 #include "ui/UIMessageBoxEx.h"
 #ifdef _WIN32
 #include <steam/isteamfriends.h>
@@ -1803,6 +1805,11 @@ void XrrNetManager::end_session()
     m_link.drain_lost_connection(salvaged);
     for (const xr_vector<u8>& raw : salvaged)
         xrr_peer_msg_handled_inline(raw.data(), (u32)raw.size());
+
+    // Vanilla's net_destroy of an NPC in a talk asks a db.actor that is gone by then. The window tells
+    // the partner when it is hidden, and StopTalk of the actor would leave that to a next frame.
+    if (CUIGameSP* ui = smart_cast<CUIGameSP*>(CurrentGameUI()))
+        ui->TalkMenu->HideDialog();
 
     lua_State* const L = lua_state();
 

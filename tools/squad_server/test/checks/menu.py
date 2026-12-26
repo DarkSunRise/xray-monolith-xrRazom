@@ -1,4 +1,4 @@
-"""A player leaves the world for the main menu, stays there, and comes back by its button."""
+"""A player leaves the world for the main menu in the middle of a talk, stays there, and comes back by its button."""
 app = lab.root / "peer2/appdata"
 
 
@@ -14,6 +14,7 @@ def in_menu(code):
 
 
 lab.gather()
+Walk(lab, second).choose_phrase("esc_2_12_stalker_wolf")  # it stays open
 before = second.do("observe")
 second.send("leave")
 require(in_menu("level.present()") == "false", "still in the world")

@@ -264,7 +264,9 @@ handle), and `service_session_lifecycle` ends the session at the top of the next
 
 The header says "Idempotent", and it is: it returns at once unless a session is active or the link holds a
 lost link not yet torn down (`m_link.has_lost_link()`: a parked remote close, which keeps the mods-diff
-salvage running after the session already reads inactive, or the peer's own `XrrLink::lose_host`). Then, in teardown order:
+salvage running after the session already reads inactive, or the peer's own `XrrLink::lose_host`). It hides an
+open talk window first: the partner has to know that the talk is over before the level unloads, where vanilla's
+`net_destroy` would ask a `db.actor` that is gone. Then, in teardown order:
 
 1. `send_final_peer_reports`: the last pstor, m_data and report flushes.
 2. `notify_and_close_peer_links`: `SESSION_RESET` to every peer, Lua `OnSessionEnd`, the peer's MCM
