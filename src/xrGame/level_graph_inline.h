@@ -221,6 +221,7 @@ IC float CLevelGraph::vertex_plane_y(const CLevelGraph::CVertex& vertex, const f
 	vertex_position(P, vertex.position());
 	PL.build(P, normal);
 	v.set(X, P.y, Z);
+	v1.set(v); // an upright plane is never met: the node's own height, not what the stack had
 	PL.intersectRayPoint(v, DUP, v1);
 	return (v1.y);
 }
