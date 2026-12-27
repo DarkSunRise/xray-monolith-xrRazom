@@ -224,6 +224,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `care` | A bandage, a medkit and a stimulant mend a leg for good, a painkiller does not. A mechanic mends a suit and a helmet with their parts, for money. One player turns both off, and then the server decides for everybody |
 | `bag` | The bag of a dead player opens for them and their squad, is for everybody when it is old, and goes away. A restarted map does not count bodies that it no longer has |
 | `unstuck` | Whoever falls out of the map or asks for help comes to a camp, and that camp has no enemies |
+| `put_down` | Whoever has just been put somewhere by the game is not hurt by the way they land |
 | `cancel` | A cancelled task takes its notes along, for its owner only |
 | `papers` | Two strangers find the same papers of a laboratory, each their own, and no third copy |
 | `arena` | A lost fight in the arena, the same one again, and the first fight of the next squad. Nobody else is taken along or wins with them |
