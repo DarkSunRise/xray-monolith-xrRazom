@@ -45,6 +45,14 @@ function on_game_start()
         RegisterScriptCallback("actor_on_update", look)
         return
     end
+    -- A check may fail because somebody shot at a player between two others. Say who
+    local before = _G.CActor__BeforeHitCallback
+    _G.CActor__BeforeHitCallback = function(actor, blow, ...)
+        local by, at = blow.draftsman, db.actor:position()
+        log(string.format("[s3qa] blow type=%s power=%.3f impulse=%.0f bone=%s by %s %s, weapon %s, at %.1f %.1f %.1f", tostring(blow.type), blow.power,
+            blow.impulse, tostring((...)), by and by:name() or "nobody", by and string.format("%.1f m", by:position():distance_to(at)) or "", tostring(blow.weapon_id), at.x, at.y, at.z))
+        return before(actor, blow, ...)
+    end
     -- What this client does on every map from its first moment there, see protect() of walk.py.
     local path = getFS():update_path("$app_data_root$", "s3-each-map.lua")
     if read(path) then run(path) end
