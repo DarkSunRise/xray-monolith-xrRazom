@@ -5,6 +5,27 @@ local online = args:find("%s%-s3_online%s")
 local server = args:find("%s%-s3_server%s")
 local installed = false
 
+-- The game puts boxes that are not full together each time one is taken. A box it has just emptied is
+-- still in the backpack for a moment: when several come in together, as on the way into a map, the next
+-- one hands its rounds to the emptied box, and they go with it. Here that waits until all are there.
+local function put_boxes_together_once()
+    local merge = item_weapon.ammo_aggregation
+    item_weapon.ammo_aggregation = function(obj, npc)
+        local section = obj:section()
+        local replaced = section == "ammo_12x70_buck_self" or _NO_DAMAGED_AMMO and section:find("bad$")
+        if npc or replaced then return merge(obj, npc) end
+        CreateTimeEvent("s3_boxes", section, 0.3, function()
+            local open
+            db.actor:iterate_inventory(function(_, item)
+                if item:section() == section and item:ammo_get_count() < item:ammo_box_size() then open = item end
+            end, db.actor)
+            if open then merge(open) end
+            return true
+        end)
+        return true
+    end
+end
+
 local function client()
     -- Nobody has to gather first. The server does not move anybody else.
     xrr_group_action.veto_if_ungathered = function() return false end
@@ -68,6 +89,7 @@ end
 
 function on_game_start()
     if not online then return end
+    if not server then put_boxes_together_once() end
     -- After every patch of the co-op, which installs from the same callback.
     RegisterScriptCallback("actor_on_first_update", function()
         if installed then return end

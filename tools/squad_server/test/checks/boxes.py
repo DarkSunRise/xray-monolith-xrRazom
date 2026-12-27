@@ -1,4 +1,4 @@
-"""Boxes that are not full are put together when a player comes in, and no round is lost."""
+"""Boxes that are not full are put together when they are taken and when a player comes in, and no round is lost."""
 SECTION, COUNTS = "ammo_9x19_pbp", (7, 11, 5)
 ROUNDS = """(function()
     local boxes, rounds, owner = 0, 0, %s
@@ -22,10 +22,28 @@ def rounds():
 
 lab.gather()
 had = rounds()[0]
-for count in COUNTS:
-    second.lua(f"alife_create_item('{SECTION}', db.actor, {{ammo = {count}}})")
-    time.sleep(1)
-require(rounds()[0] == had + sum(COUNTS), "the boxes are not as they should be")
+
+
+def give():
+    global had
+    for count in COUNTS:
+        second.lua(f"alife_create_item('{SECTION}', db.actor, {{ammo = {count}}})")
+        time.sleep(1)
+    had += sum(COUNTS)
+    require(rounds()[0] == had, "the boxes are not as they should be")
+
+
+# Three boxes taken in one frame, as when a map has just loaded.
+give()
+second.lua(f"""do
+    local boxes = {{}}
+    db.actor:iterate_inventory(function(_, one) if one:section() == '{SECTION}' then boxes[#boxes + 1] = one end end, db.actor)
+    for _, one in ipairs(boxes) do item_weapon.ammo_aggregation(one) end
+end""")
+time.sleep(5)
+require(rounds() == (had, had), "rounds were lost when boxes were put together")
+
+give()
 time.sleep(5)
 second.process.kill()
 second.process.wait()
@@ -33,4 +51,4 @@ lab.client("peer2", lab.factions.get("peer2", "stalker"))
 second = lab.second = lab.clients["peer2"]
 second.result()
 time.sleep(5)
-require(rounds() == (had + sum(COUNTS),) * 2, "rounds were lost on the way")
+require(rounds() == (had, had), "rounds were lost on the way")
