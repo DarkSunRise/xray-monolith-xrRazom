@@ -195,6 +195,44 @@ local function timers()
     end
 end
 
+-- Scripts keep the number of somebody they want away, and do it as soon as they find them. One who has gone by another
+-- way stayed on such a list for good. Here every player who enters is given free numbers for what they carry, and the
+-- thing that got an old number was taken away. So whoever has gone leaves the lists in the same frame.
+local lists = {}  -- name -> how to get { number = true }
+
+function forget_the_gone(name, get)
+    lists[name] = get
+end
+
+local function releases()
+    local go = safe_release_manager.execute_destroy_callback
+    forget_the_gone("release", function() return xrr_patch_common.upvalue(go, "objects_to_release") end)
+    function safe_release_manager.execute_destroy_callback()
+        for name, get in pairs(lists) do
+            local list = get()
+            for id in pairs(list) do
+                if not alife_object(id) then
+                    list[id] = nil
+                    log(string.format("[s3server] %s: %d has gone already", name, id))
+                end
+            end
+        end
+        return go()
+    end
+
+    -- For the logs: who takes something from a player
+    local release = _G.xrr_release_entity
+    _G.xrr_release_entity = function(id)
+        local one = alife_object(id)
+        local owner = one and one.parent_id ~= 65535 and alife_object(one.parent_id)
+        if owner and owner:section_name() == "xrr_avatar" then
+            log(string.format("[s3server] taken from a player: %d %s%s", id, one:section_name(),
+                              debug.traceback("", 3):sub(1, 400):gsub("%s+", " ")))
+        end
+        return release(id)
+    end
+end
+
 local function install()
     respawns()
     bodies()
@@ -203,6 +241,7 @@ end
 
 function start()
     timers()
+    releases()
     -- Emissions and storms strike players on their own machines.
     level_environment.is_actor_immune = function() return true end
     -- The engine's own actor is not one of the players.

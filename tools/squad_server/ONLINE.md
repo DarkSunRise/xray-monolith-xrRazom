@@ -258,6 +258,7 @@ python -B tools\squad_server\test\live.py stop ROOT
 | `restock` | A map stands it when a trader falls asleep between the order of new goods and their arrival, and one who is there gets them |
 | `no_free_box` | A stash waits for somebody in every box of the map, and the next task still finds a place for its own |
 | `outlived` | A map that fell asleep in the middle of an emission wakes with the clock of the world, and nobody dies from the jump |
+| `old_numbers` | The game wants somebody away who has gone already. The next one with that number, such as a thing that a player brings along, stays |
 | `last_words` | A map stands it when an object plays a sound after the map's own actor has gone |
 | `close_up` | The camera of a player who walks into a stalker, another player or a mutant does not jump |
 | `underground` | A learnt road, a door down and one up. Whoever stays below is not led out after the other player |

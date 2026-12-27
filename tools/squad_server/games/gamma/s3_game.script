@@ -74,6 +74,7 @@ local function install()
     -- It keeps 40 NPCs in one player's sight and deletes others at random. Here
     -- everybody's surroundings are on one map.
     grok_dynamic_despawner.enabled = false
+    s3_world_host.forget_the_gone("phantoms", function() return xcv_phantoms.spawned_phantoms end)
     s3_roads.start_host()
     s3_unlocks_host.start()
 end
