@@ -59,6 +59,16 @@ The receiver stores the direction for `PUSH_RESIDUAL_MS` (`net/xrr_rpc_player_sy
 `player_sync_tick` re-applies it each tick at `PUSH_VEL_CAP` = 150, which lifts the cap to about
 15 m/s (`player/xrr_player_sync.cpp`).
 
+**Vanilla: only a multiplayer game shields an actor that has just been placed.** Two bodies in one
+point are pushed apart by contact. A standing character keeps its walking limit
+(`CPHSimpleCharacter::SafeAndLimitVelocity`), but one just placed has no ground yet (`b_lose_control`),
+so its limit is `default_l_limit` and it leaves at 24-30 m/s. `CPHMovementControl::UpdateCollisionDamage`
+then reads that as a crash. `CActor::ForceTransform` blocks collision damage for 2 seconds, but only
+under `!IsGameTypeSingle()`.
+
+**xrRazom: a session counts as multiplayer there.** Otherwise two players put into one place at once
+lost up to 60% of their health, about once in twenty times.
+
 ### Condition and clock jumps
 
 **Vanilla: a world-clock jump becomes one uncapped condition step.** `CEntityCondition::UpdateConditionTime`

@@ -31,7 +31,7 @@ BUILD = HERE.parents[3] / "build"
 # refused an honest player in any check before it.
 WORLDS = {
     "lab-online": ["errand", "same_step", "story", "news", "news_crash", "scopes", "calls", "magazine", "unlocks", "owner", "menu", "cut_talk", "boxes", "relapse",
-                   "daily", "care", "loot", "bag", "share", "leftover", "parting", "hired", "close_up", "unstuck", "cancel",
+                   "daily", "care", "loot", "bag", "share", "leftover", "parting", "hired", "close_up", "unstuck", "put_down", "cancel",
                    "broken_talk", "own_stories", "actions", "restock", "old_numbers", "last_words", "no_free_box", "outlived", "trust"],
     "lab-full": ["switches", "story_mode", "story_task", "far_task", "people", "story_squads", "companions", "pvp", "underground", "doorstep", "papers", "zones", "scene",
                  "arena", "ambush", "wishes", "copies"],
