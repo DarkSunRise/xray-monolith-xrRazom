@@ -1,10 +1,13 @@
 """Who heals while lying in a psy field gets up and falls again at once. That ends in a camp and not never."""
-from walk import protect
+from walk import Walk, protect
 
 DOWN = "XrrPlayers():IsLocalWounded()"
 DEATHS = "tonumber(game_statistics.get_statistic_count('deaths'))"
 
 lab.gather()
+# A player lies wounded only where somebody is near enough to help.
+Walk(lab, first).visit("l01_escape", -221.0, -19.9, -168.2)
+Walk(lab, second).visit("l01_escape", -219.8, -19.9, -168.2)
 protect(first, False)
 deaths = int(first.lua(DEATHS))
 first.lua("""do
