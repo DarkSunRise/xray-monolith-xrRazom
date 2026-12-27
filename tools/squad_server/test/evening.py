@@ -444,6 +444,10 @@ class Evening:
         """A squad goes down, looks around, fights there, one of them goes out and comes back, and they leave."""
         level = self.dice.choice(sorted(self.private))
         self.lab.gather(squad=True)
+        for me in self.players:  # whoever enters the depth of X16 without it dies at once
+            if me.client.lua("db.actor:object('good_psy_helmet') == nil") == "true":
+                me.client.lua("alife_create_item('good_psy_helmet', db.actor)")
+                me.has("good_psy_helmet")
         before = [me.fine() for me in self.players]
         door = self.doors[level]
         for me in self.players:
