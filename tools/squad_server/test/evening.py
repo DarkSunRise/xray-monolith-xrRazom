@@ -30,7 +30,7 @@ from every_task import GIVERS, Worker
 from market import avatar, close, trade
 from run_online import CORDON, HERE, PARTNER, TRAVELLER
 from run_travel import log_for
-from stash import again, identity, look_into
+from stash import clean_up, identity, look_into
 from travel import processes
 from travel.common import WaitTimeout, require, wait_for
 from travel.database import PSQL, Database
@@ -519,14 +519,14 @@ class Evening:
                  "Walk": Walk, "protect": protect, "press": walk.press, "__name__": "check"}
         try:
             exec(compile((HERE / f"checks/{name}.py").read_text("utf-8"), name, "exec"), space)
-        except RuntimeError as error:
+        except Exception as error:
+            for me in self.players:  # the next check would find what this one has left
+                clean_up(self.lab, me.client, identity(self.lab, me.client.nickname))
             if "not in one box" not in str(error):
                 raise
             # GAMMA draws the box from the maps that the player's own progress has opened
             self.checks = [one for one in self.checks if one not in ("share", "leftover")]
             name += ": two boxes"
-            for me in self.players:
-                again(self.lab, me.client, identity(self.lab, me.client.nickname))
         for me in self.players:
             protect(me.client)
         return name

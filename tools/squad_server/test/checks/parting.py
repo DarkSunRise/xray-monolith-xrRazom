@@ -72,11 +72,12 @@ for box in boxes:
     require(collect(second, box) > 0, "nothing for the squad")
 require(second.lua(HAS) == "2" and first.lua(HAS) == "0", "not the things of both tasks")
 wait_for(lambda: first.lua(STAGE) == second.lua(STAGE) == "1", "the task to go on for both", 15)
+# Before the reward: it may be a new stash in the same box
+for box in boxes:
+    wait_for(lambda: lab.lua(CACHE.format(box)) == "false", "the box to be free", 10)
 turn_in(lab, first, ids[first])
 again(lab, second, ids[second])
 wait_for(lambda: second.lua(HAS) == "1", "one thing to be handed in", 15)
-for box in boxes:
-    wait_for(lambda: lab.lua(CACHE.format(box)) == "false", "the box to be free", 10)
 second.lua(f"alife_release(db.actor:object('{ITEM}'))")
 lab.gather()
 for player in (first, second):

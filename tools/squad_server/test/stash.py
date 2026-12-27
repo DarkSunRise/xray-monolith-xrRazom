@@ -111,6 +111,14 @@ def again(lab, player, player_id):
     player.lua(f"(function() {forget} end)()")
 
 
+def clean_up(lab, player, player_id):
+    """Forgets the task and its things, which a check that has failed leaves with the player."""
+    again(lab, player, player_id)
+    while player.lua(HAS) != "0":
+        player.lua(f"alife_release(db.actor:object('{ITEM}'))")
+        time.sleep(1)
+
+
 def look_into(lab, walk, box):
     """-> what the server has in the box once this player has opened it"""
     player = walk.client
