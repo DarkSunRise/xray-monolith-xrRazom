@@ -62,21 +62,28 @@ FOES = """(function()
     return table.concat(text, ', ')
 end)()"""
 print("away from the other camp:", lab.lua(FOES % "true"), flush=True)
-lab.lua("""do
+ALIVE = "(function() local one = level.object_by_id(s3_foe) return one ~= nil and one:alive() end)()"
+for attempt in range(3):
+    lab.lua("""do
     local place = vector():set(%f, %f, %f)
     local one = alife():create('sim_default_bandit_2', place, level.vertex_id(place), db.actor:game_vertex_id())
     rawset(_G, 's3_foe', one.id)
 end""" % camp)
-wait_for(lambda: lab.lua("level.object_by_id(s3_foe) ~= nil") == "true", "an enemy in the camp", 20)
-lab.lua("level.object_by_id(s3_foe):invulnerable(true)")
-protect(first, False)
-first.do("die")
-protect(first)
-try:
-    wait_for(lambda: away(where(first), camp) > 45, "another camp than that of the enemy", 20)
-except WaitTimeout:
-    print("near the other camp:", lab.lua(FOES % "false"), flush=True)
-    raise
+    wait_for(lambda: lab.lua("level.object_by_id(s3_foe) ~= nil") == "true", "an enemy in the camp", 20)
+    lab.lua("level.object_by_id(s3_foe):invulnerable(true)")
+    protect(first, False)
+    first.do("die")
+    protect(first)
+    try:
+        wait_for(lambda: away(where(first), camp) > 45, "another camp than that of the enemy", 20)
+        break
+    except WaitTimeout:
+        print("near the other camp:", lab.lua(FOES % "false"), flush=True)
+        # Loners who walk by do kill it, the damage of GAMMA is a script. Then the camp is safe and the server right.
+        if attempt == 2 or lab.lua(ALIVE) == "true":
+            raise
+        print("somebody has killed the enemy, once more", flush=True)
+        lab.lua("safe_release_manager.release(alife_object(s3_foe))")
 print("a camp without the enemy:", where(first), flush=True)
 lab.lua("safe_release_manager.release(alife_object(s3_foe))")
 protect(first, False)
