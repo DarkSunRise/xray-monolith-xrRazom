@@ -76,7 +76,7 @@ SMARTS = """(function()
     local all, graph = {}, game_graph()
     for name, smart in pairs(SIMBOARD.smarts_by_names) do
         if alife():level_name(graph:vertex(smart.m_game_vertex_id):level_id()) == level.name() then
-            local p = smart.position
+            local p = level.vertex_position(smart.m_level_vertex_id)  -- the camp itself may be under the ground
             all[#all + 1] = string.format('%s %.2f %.2f %.2f', name, p.x, p.y, p.z)
         end
     end
@@ -288,6 +288,9 @@ class Evening:
         time.sleep(1)
         wait_for(lambda: me.client.lua(UP) == "true", "a return to life", 260, 2)
         protect(me.client)
+        if me.home() != where and me.client.lua(DEATHS) == deaths:
+            me.fine()  # an exit takes whoever a blow pushes into it. Rounds were spent
+            return f"was pushed to {me.level()} by {foe}"
         beaten = sum(me.lab.lua(f"(function() local one = alife_object({number}) local lives = one and one:alive() "
                                 f"if one then alife_release(one) end return not lives end)()", where) == "true" for number in all_)
         said = f"{beaten} of {len(all_)} {foe}"
@@ -329,7 +332,11 @@ class Evening:
                 continue  # one that was emptied a moment ago. What is missing shows below
             me.move(*me.lab.lua(f"(function() local p = alife_object({bag}).position return p.x .. ' ' .. p.y .. ' ' .. p.z end)()").split())
             time.sleep(2)
-            require(look_into(me.lab, me, bag) > 0, "nothing in the bag")
+            if not look_into(me.lab, me, bag):
+                # It lies too far from who fell off the map, and the game leaves them their things after 10 s
+                close(me.client)
+                require(not [one for one in before[0] - me.things() if not one.startswith("ammo_")], "nothing in the bag")
+                continue
             me.client.lua("ui_inventory.GUI:LMode_TakeAll()")
             wait_for(lambda: me.lab.lua(f"(function() local n, one = 0, level.object_by_id({bag}) if one then "
                                         "one:iterate_inventory_box(function() n = n + 1 end) end return n end)()") == "0", "the bag to be empty", 15)
