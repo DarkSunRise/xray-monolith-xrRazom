@@ -5,7 +5,7 @@ import time
 from typing import NamedTuple
 from uuid import uuid4
 
-from .common import WaitTimeout, insist, require, wait_for
+from .common import WaitTimeout, discard, insist, require, wait_for
 from .roster import parse_roster
 
 WORLD = "s3_world"
@@ -55,7 +55,7 @@ def publish(path, data):
         temp.write_bytes(data)
         insist(lambda: temp.replace(path))
     finally:
-        temp.unlink(missing_ok=True)
+        discard(temp)
 
 
 class Host:
@@ -143,7 +143,7 @@ class Host:
         try:
             self.gate("stage", nickname, netid)
         finally:
-            path.unlink(missing_ok=True)
+            discard(path)
 
     def _fresh(self, reader):
         lines = self.events()
@@ -163,7 +163,7 @@ class Host:
             if not path or not path.exists():
                 continue
             text = path.read_text("ascii")
-            path.unlink()
+            discard(path)
             login = re.fullmatch(r"([0-9]{1,20}) ([A-Za-z0-9_]{1,20}) ([0-9a-f]{64})\s*", text)
             if not login or not 0 < int(login[1]) < 2**64:
                 self._skip("login")
@@ -188,7 +188,7 @@ class Host:
             if not path or not path.exists():
                 continue
             text = path.read_text("ascii")
-            path.unlink()
+            discard(path)
             player = r" ([0-9]{1,20}) ([A-Za-z0-9_]{1,20})"
             request = re.fullmatch("join" + player + player + r"\s*", text) or \
                 re.fullmatch("leave" + player + r"\s*", text)
@@ -206,7 +206,7 @@ class Host:
         try:
             self.send("squads", "squads ok", "squads refused")
         finally:
-            path.unlink(missing_ok=True)
+            discard(path)
 
     def news(self):
         """What squadmates elsewhere should hear, as (netid, words), each once.
@@ -219,7 +219,7 @@ class Host:
             if not path or not path.exists():
                 continue
             text = path.read_text("ascii")
-            path.unlink()
+            discard(path)
             for one in text.splitlines():
                 told = re.fullmatch(r"(@[a-z0-9_]{1,64}|[0-9]{1,20}) (want|[a-z0-9_]+(?: [A-Za-z0-9_.,-]{1,200}){1,9})", one)
                 if told and told[1][0] == "@":
@@ -240,7 +240,7 @@ class Host:
         try:
             self.send("news", "news ok")
         finally:
-            path.unlink(missing_ok=True)
+            discard(path)
 
     def departures(self):
         """Exits that this server has validated and not yet denied, each once."""
@@ -252,10 +252,10 @@ class Host:
             nickname, nonce = match.groups()
             path = self.app / f"s3-exit-{nickname}-{nonce}.txt"
             if f"travel denied {nickname} {nonce}" in fresh or not path.exists():
-                path.unlink(missing_ok=True)
+                discard(path)
                 continue
             text = path.read_text("ascii")
-            path.unlink()
+            discard(path)
             number = r" (-?[0-9]+\.[0-9]+)"
             exit_ = re.fullmatch(r"([0-9]{1,20}) ([a-z0-9_]+)(?:" + number * 3 + r")?\s*", text)
             if not exit_ or not 0 < int(exit_[1]) < 2**64:

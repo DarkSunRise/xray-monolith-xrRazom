@@ -17,7 +17,7 @@ import signal
 import sys
 import time
 
-from travel.common import insist, wait_for
+from travel.common import discard, insist, wait_for
 from travel.copies import Settings
 from travel.database import Database, DatabaseLost
 from travel.host import publish
@@ -96,7 +96,7 @@ def serve(root, database, daily, asked):
     world.close()
     with suppress(OSError):
         publish(status, json.dumps(world.status(), indent=1).encode())
-    insist(lambda: restart.unlink(missing_ok=True))
+    discard(restart)
     print("Everything is saved", flush=True)
     return again and not asked
 

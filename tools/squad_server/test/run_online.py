@@ -15,6 +15,7 @@ from uuid import uuid4
 from run_travel import (CORDON, GARBAGE, HERE, PARTNER, TRAVELLER, Client, Lab, distance, log_for, require,
                         same_character, wait_for)
 from headless_assets import check_maps
+from travel.common import discard
 from travel.copies import template
 from travel.database import Database
 from travel.host import publish
@@ -168,7 +169,7 @@ class OnlineLab(Lab):
         try:
             _, verdict, result, _ = wait_for(answered, level + " to answer", 30, 0.05)
         finally:
-            request.unlink()
+            discard(request)
         require(verdict == "ok", result)
         return result
 

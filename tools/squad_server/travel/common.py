@@ -11,7 +11,7 @@ def require(ok, message):
 
 
 def insist(action, seconds=2):
-    """Another program can have a file open for a moment, and Windows then refuses to replace it."""
+    """Another program can have a file open for a moment, and Windows then refuses to replace or delete it."""
     until = time.monotonic() + seconds
     while True:
         try:
@@ -20,6 +20,10 @@ def insist(action, seconds=2):
             if time.monotonic() >= until:
                 raise
             time.sleep(0.02)
+
+
+def discard(path):
+    insist(lambda: path.unlink(missing_ok=True))
 
 
 def wait_for(predicate, label, timeout=90, interval=0.25):
