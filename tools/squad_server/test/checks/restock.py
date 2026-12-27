@@ -5,13 +5,12 @@ SOMEBODY = """(function()
 end)()"""
 ORDER = """do
     rawset(_G, 's3_restocked', nil)
-    local update = trader_autoinject.update
-    trader_autoinject.update = function(npc)
-        trader_autoinject.update = update
-        update(npc)
+    -- Not trader_autoinject.update: the people of the map get goods of their own in the meantime
+    CreateTimeEvent('s3_restock', 'goods', %s, function(npc)
+        trader_autoinject.update(npc)
         rawset(_G, 's3_restocked', npc:section())
-    end
-    CreateTimeEvent('s3_restock', 'goods', %s, trader_autoinject.timed_update, level.object_by_id(%s))
+        return true
+    end, level.object_by_id(%s))
 end"""
 
 lab.gather()
